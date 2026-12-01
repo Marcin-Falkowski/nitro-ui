@@ -11,6 +11,9 @@
 #include <NitroModules/JSIConverter.hpp>
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
+#include <NitroUIRenderer/private/JTextRange.hpp>
+#include <NitroModules/JNIConverter+Optional.hpp>
+#include <NitroModules/JSIConverter+JOptional.hpp>
 
 namespace margelo::nitro::renderer {
 
@@ -20,10 +23,10 @@ namespace margelo::nitro::renderer {
   struct JTextInputEdit final : public jni::JavaClass<JTextInputEdit> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/renderer/TextInputEdit;";
 
-    static jni::local_ref<JTextInputEdit> create(jni::alias_ref<jni::JString> text, jni::alias_ref<jni::JString> proposedText) {
+    static jni::local_ref<JTextInputEdit> create(jni::alias_ref<jni::JString> text, jni::alias_ref<jni::JString> proposedText, jni::alias_ref<JTextRange> range, jni::alias_ref<jni::JString> insertedText, jni::alias_ref<JOptional<JTextRange>> selection) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JTextInputEdit(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>)>("fromCpp");
-      return create(clazz, text, proposedText);
+      static const auto create = clazz->getStaticMethod<JTextInputEdit(jni::alias_ref<jni::JString>, jni::alias_ref<jni::JString>, jni::alias_ref<JTextRange>, jni::alias_ref<jni::JString>, jni::alias_ref<JOptional<JTextRange>>)>("fromCpp");
+      return create(clazz, text, proposedText, range, insertedText, selection);
     }
 
     jni::local_ref<jni::JString> getText() const {
@@ -33,6 +36,21 @@ namespace margelo::nitro::renderer {
 
     jni::local_ref<jni::JString> getProposedText() const {
       static const auto field = javaClassStatic()->getField<jni::JString>("proposedText");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<JTextRange> getRange() const {
+      static const auto field = javaClassStatic()->getField<JTextRange>("range");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<jni::JString> getInsertedText() const {
+      static const auto field = javaClassStatic()->getField<jni::JString>("insertedText");
+      return getFieldValue(field);
+    }
+
+    jni::local_ref<JOptional<JTextRange>> getSelection() const {
+      static const auto field = javaClassStatic()->getField<JOptional<JTextRange>>("selection");
       return getFieldValue(field);
     }
   };

@@ -132,6 +132,18 @@ namespace NitroUIRenderer { class ContentInsetAdjustmentBehavior; }
 namespace NitroUIRenderer { class HybridScrollViewContentSpec_cxx; }
 // Forward declaration of `TextRange` to properly resolve imports.
 namespace NitroUIRenderer { class TextRange; }
+// Forward declaration of `InputMode` to properly resolve imports.
+namespace NitroUIRenderer { class InputMode; }
+// Forward declaration of `AutoCapitalize` to properly resolve imports.
+namespace NitroUIRenderer { class AutoCapitalize; }
+// Forward declaration of `AutoComplete` to properly resolve imports.
+namespace NitroUIRenderer { class AutoComplete; }
+// Forward declaration of `EnterKeyHint` to properly resolve imports.
+namespace NitroUIRenderer { class EnterKeyHint; }
+// Forward declaration of `SubmitBehavior` to properly resolve imports.
+namespace NitroUIRenderer { class SubmitBehavior; }
+// Forward declaration of `TextInputEditResult` to properly resolve imports.
+namespace NitroUIRenderer { class TextInputEditResult; }
 // Forward declaration of `TextInputEdit` to properly resolve imports.
 namespace NitroUIRenderer { class TextInputEdit; }
 // Forward declaration of `TextInputChange` to properly resolve imports.
@@ -458,16 +470,25 @@ namespace margelo::nitro::renderer::swift_bridge {
   std__shared_ptr_margelo__nitro__renderer__HybridScrollViewContentSpec_ create_std__shared_ptr_margelo__nitro__renderer__HybridScrollViewContentSpec_(void* NON_NULL pointer);
   void* NON_NULL get_std__shared_ptr_margelo__nitro__renderer__HybridScrollViewContentSpec_(const std::shared_ptr<HybridObject>& value);
   std::shared_ptr<margelo::nitro::renderer::HybridViewSpecSwift> upcast_ScrollViewContent_to_View(const std__shared_ptr_margelo__nitro__renderer__HybridScrollViewContentSpec_& value);
-  using Callback_swift__String___NitroUIRenderer__TextInputEdit = Callback<swift::String(const ::NitroUIRenderer::TextInputEdit&)>;
-  Result<void, margelo::nitro::renderer::swift_bridge::ResultTag> callSync_Callback_swift__String___NitroUIRenderer__TextInputEdit(const Callback_swift__String___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0, void* NON_NULL __outResult) noexcept;
-  Promise<swift::String> callAsync_Callback_swift__String___NitroUIRenderer__TextInputEdit(const Callback_swift__String___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0);
-  void callAndForget_Callback_swift__String___NitroUIRenderer__TextInputEdit(const Callback_swift__String___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0);
-  Callback_swift__String___NitroUIRenderer__TextInputEdit create_Callback_swift__String___NitroUIRenderer__TextInputEdit(std::function<Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>(const void* NON_NULL param0, void* NON_NULL __outResult)> closure);
+  using Promise___NitroUIRenderer__TextInputEditResult = Promise<::NitroUIRenderer::TextInputEditResult>;
+  Promise___NitroUIRenderer__TextInputEditResult create_Promise___NitroUIRenderer__TextInputEditResult();
+  void reject_Promise___NitroUIRenderer__TextInputEditResult(const Promise___NitroUIRenderer__TextInputEditResult& promise, std::exception_ptr error);
+  void listenRejected_Promise___NitroUIRenderer__TextInputEditResult(const Promise___NitroUIRenderer__TextInputEditResult& promise, std::function<void(const std::exception_ptr&)> listener);
+  void resolve_Promise___NitroUIRenderer__TextInputEditResult(const Promise___NitroUIRenderer__TextInputEditResult& promise, const void* NON_NULL value);
+  void listen_Promise___NitroUIRenderer__TextInputEditResult(const Promise___NitroUIRenderer__TextInputEditResult& promise, std::function<void(const void* NON_NULL)> listener);
+  using Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit = Callback<::NitroUIRenderer::TextInputEditResult(const ::NitroUIRenderer::TextInputEdit&)>;
+  Result<void, margelo::nitro::renderer::swift_bridge::ResultTag> callSync_Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit(const Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0, void* NON_NULL __outResult) noexcept;
+  Promise<::NitroUIRenderer::TextInputEditResult> callAsync_Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit(const Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0);
+  void callAndForget_Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit(const Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0);
+  Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit create_Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit(std::function<Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>(const void* NON_NULL param0, void* NON_NULL __outResult)> closure);
   using Callback_void___NitroUIRenderer__TextInputChange = Callback<void(const ::NitroUIRenderer::TextInputChange&)>;
   Result<void, margelo::nitro::renderer::swift_bridge::ResultTag> callSync_Callback_void___NitroUIRenderer__TextInputChange(const Callback_void___NitroUIRenderer__TextInputChange& callback, const void* NON_NULL param0) noexcept;
   Promise<void> callAsync_Callback_void___NitroUIRenderer__TextInputChange(const Callback_void___NitroUIRenderer__TextInputChange& callback, const void* NON_NULL param0);
   void callAndForget_Callback_void___NitroUIRenderer__TextInputChange(const Callback_void___NitroUIRenderer__TextInputChange& callback, const void* NON_NULL param0);
   Callback_void___NitroUIRenderer__TextInputChange create_Callback_void___NitroUIRenderer__TextInputChange(std::function<Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>(const void* NON_NULL param0)> closure);
+  using Callback_void_bool = Callback<void(bool)>;
+  Result<void, margelo::nitro::renderer::swift_bridge::ResultTag> callSync_Callback_void_bool(const Callback_void_bool& callback, bool param0) noexcept;
+  Callback_void_bool create_Callback_void_bool(std::function<Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>(bool param0)> closure);
   using std__shared_ptr_margelo__nitro__renderer__HybridViewControllerSpec_ = std::shared_ptr<margelo::nitro::renderer::HybridViewControllerSpecSwift>;
   using std__weak_ptr_margelo__nitro__renderer__HybridViewControllerSpec_ = std::weak_ptr<margelo::nitro::renderer::HybridViewControllerSpecSwift>;
   inline std__weak_ptr_margelo__nitro__renderer__HybridViewControllerSpec_ weakify_std__shared_ptr_margelo__nitro__renderer__HybridViewControllerSpec_(const std__shared_ptr_margelo__nitro__renderer__HybridViewControllerSpec_& value) {

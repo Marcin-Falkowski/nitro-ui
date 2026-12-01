@@ -19,14 +19,35 @@ public protocol HybridTextInputSpec_protocol: HybridTextInputSpec_base, HybridOb
   var markedTextRange: TextRange? { get }
   var placeholder: String? { get set }
   var isFocused: Bool { get }
+  var color: Double? { get set }
+  var placeholderColor: Double? { get set }
+  var fontSize: Double? { get set }
+  var fontWeight: FontWeight? { get set }
+  var font: String? { get set }
+  var textAlign: TextAlignment? { get set }
+  var selectionColor: Double? { get set }
+  var inputMode: InputMode? { get set }
+  var autoCapitalize: AutoCapitalize? { get set }
+  var autoCorrect: Bool? { get set }
+  var spellCheck: Bool? { get set }
+  var secureTextEntry: Bool? { get set }
+  var autoComplete: AutoComplete? { get set }
+  var enterKeyHint: EnterKeyHint? { get set }
+  var submitBehavior: SubmitBehavior? { get set }
+  var readOnly: Bool? { get set }
+  var selectTextOnFocus: Bool? { get set }
+  var caretHidden: Bool? { get set }
 
   // Methods
-  func setText(text: String) throws -> Void
-  func setOnBeforeTextChange(callback: (any Callback<(/* edit */ TextInputEdit), String>)?) throws -> Void
+  func setText(text: String, selection: TextRange?) throws -> Void
+  func setSelection(start: Double, end: Double) throws -> Void
+  func setOnBeforeTextChange(callback: (any Callback<(/* edit */ TextInputEdit), TextInputEditResult>)?) throws -> Void
   func focus() throws -> Bool
   func blur() throws -> Bool
   func addOnTextChangedListener(listener: any Callback<(/* change */ TextInputChange), Void>) throws -> ListenerSubscription
   func addOnSelectionChangedListener(listener: any Callback<(/* change */ TextInputChange), Void>) throws -> ListenerSubscription
+  func addOnFocusChangedListener(listener: any Callback<(/* focused */ Bool), Void>) throws -> ListenerSubscription
+  func addOnSubmitEditingListener(listener: any Callback<(/* change */ TextInputChange), Void>) throws -> ListenerSubscription
   func addOnLayoutInvalidatedListener(listener: any Callback<(), Void>) throws -> ListenerSubscription
 
   // Static Properties

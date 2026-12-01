@@ -53,14 +53,126 @@ abstract class HybridTextInputSpec: HybridViewSpec() {
   @get:Keep
   abstract val isFocused: Boolean
 
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var color: Double?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var placeholderColor: Double?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var fontSize: Double?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var fontWeight: FontWeight?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var font: String?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var textAlign: TextAlignment?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var selectionColor: Double?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var inputMode: InputMode?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var autoCapitalize: AutoCapitalize?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var autoCorrect: Boolean?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var spellCheck: Boolean?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var secureTextEntry: Boolean?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var autoComplete: AutoComplete?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var enterKeyHint: EnterKeyHint?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var submitBehavior: SubmitBehavior?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var readOnly: Boolean?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var selectTextOnFocus: Boolean?
+
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var caretHidden: Boolean?
+
   // Methods
   @DoNotStrip
   @Keep
-  abstract fun setText(text: String): Unit
+  abstract fun setText(text: String, selection: TextRange?): Unit
 
   @DoNotStrip
   @Keep
-  abstract fun setOnBeforeTextChange(callback: Callback<(edit: TextInputEdit) -> String>?): Unit
+  abstract fun setSelection(start: Double, end: Double): Unit
+
+  @DoNotStrip
+  @Keep
+  abstract fun setOnBeforeTextChange(callback: Callback<(edit: TextInputEdit) -> TextInputEditResult>?): Unit
 
   @DoNotStrip
   @Keep
@@ -77,6 +189,14 @@ abstract class HybridTextInputSpec: HybridViewSpec() {
   @DoNotStrip
   @Keep
   abstract fun addOnSelectionChangedListener(listener: Callback<(change: TextInputChange) -> Unit>): ListenerSubscription
+
+  @DoNotStrip
+  @Keep
+  abstract fun addOnFocusChangedListener(listener: Callback<(focused: Boolean) -> Unit>): ListenerSubscription
+
+  @DoNotStrip
+  @Keep
+  abstract fun addOnSubmitEditingListener(listener: Callback<(change: TextInputChange) -> Unit>): ListenerSubscription
 
   @DoNotStrip
   @Keep

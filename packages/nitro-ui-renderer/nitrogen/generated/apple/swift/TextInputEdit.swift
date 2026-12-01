@@ -12,15 +12,21 @@ internal import CxxStdlib
 public struct TextInputEdit: Equatable, Hashable, Sendable {
   public let text: String
   public let proposedText: String
+  public let range: TextRange
+  public let insertedText: String
+  public let selection: TextRange?
 
-  public init(text: String, proposedText: String) {
+  public init(text: String, proposedText: String, range: TextRange, insertedText: String, selection: TextRange?) {
     self.text = text
     self.proposedText = proposedText
+    self.range = range
+    self.insertedText = insertedText
+    self.selection = selection
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ text: String, _ proposedText: String) -> Self {
-    return Self(text: text, proposedText: proposedText)
+  public static func init_cxx(_ text: String, _ proposedText: String, _ range: TextRange, _ insertedText: String, _ selection: TextRange?) -> Self {
+    return Self(text: text, proposedText: proposedText, range: range, insertedText: insertedText, selection: selection)
   }
 
   @_spi(NitroCxx)
@@ -31,5 +37,20 @@ public struct TextInputEdit: Equatable, Hashable, Sendable {
   @_spi(NitroCxx)
   public borrowing func getProposedText_cxx() -> String {
     return self.proposedText
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getRange_cxx() -> TextRange {
+    return self.range
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getInsertedText_cxx() -> String {
+    return self.insertedText
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getSelection_cxx() -> TextRange? {
+    return self.selection
   }
 }

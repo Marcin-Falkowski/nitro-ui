@@ -13,12 +13,21 @@
 #include <NitroUIRenderer/private/JTextRange.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
+#include <NitroUIRenderer/private/JFontWeight.hpp>
+#include <NitroUIRenderer/private/JTextAlignment.hpp>
+#include <NitroUIRenderer/private/JInputMode.hpp>
+#include <NitroUIRenderer/private/JAutoCapitalize.hpp>
+#include <NitroUIRenderer/private/JAutoComplete.hpp>
+#include <NitroUIRenderer/private/JEnterKeyHint.hpp>
+#include <NitroUIRenderer/private/JSubmitBehavior.hpp>
 #include <NitroUIRenderer/private/JListenerSubscription.hpp>
-#include <NitroUIRenderer/private/JCallback_std__string_TextInputEdit.hpp>
+#include <NitroUIRenderer/private/JCallback_TextInputEditResult_TextInputEdit.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
+#include <NitroUIRenderer/private/JTextInputEditResult.hpp>
 #include <NitroUIRenderer/private/JTextInputEdit.hpp>
 #include <NitroUIRenderer/private/JCallback_void_TextInputChange.hpp>
 #include <NitroUIRenderer/private/JTextInputChange.hpp>
+#include <NitroUIRenderer/private/JCallback_void_bool.hpp>
 #include <NitroUIRenderer/private/JCallback_void.hpp>
 
 namespace margelo::nitro::renderer {
@@ -35,12 +44,33 @@ namespace margelo::nitro::renderer {
       clazz.registerHybridProperty("markedTextRange", &JHybridTextInputSpec::getMarkedTextRange);
       clazz.registerHybridProperty("placeholder", &JHybridTextInputSpec::getPlaceholder, &JHybridTextInputSpec::setPlaceholder);
       clazz.registerHybridProperty("isFocused", &JHybridTextInputSpec::getIsFocused);
+      clazz.registerHybridProperty("color", &JHybridTextInputSpec::getColor, &JHybridTextInputSpec::setColor);
+      clazz.registerHybridProperty("placeholderColor", &JHybridTextInputSpec::getPlaceholderColor, &JHybridTextInputSpec::setPlaceholderColor);
+      clazz.registerHybridProperty("fontSize", &JHybridTextInputSpec::getFontSize, &JHybridTextInputSpec::setFontSize);
+      clazz.registerHybridProperty("fontWeight", &JHybridTextInputSpec::getFontWeight, &JHybridTextInputSpec::setFontWeight);
+      clazz.registerHybridProperty("font", &JHybridTextInputSpec::getFont, &JHybridTextInputSpec::setFont);
+      clazz.registerHybridProperty("textAlign", &JHybridTextInputSpec::getTextAlign, &JHybridTextInputSpec::setTextAlign);
+      clazz.registerHybridProperty("selectionColor", &JHybridTextInputSpec::getSelectionColor, &JHybridTextInputSpec::setSelectionColor);
+      clazz.registerHybridProperty("inputMode", &JHybridTextInputSpec::getInputMode, &JHybridTextInputSpec::setInputMode);
+      clazz.registerHybridProperty("autoCapitalize", &JHybridTextInputSpec::getAutoCapitalize, &JHybridTextInputSpec::setAutoCapitalize);
+      clazz.registerHybridProperty("autoCorrect", &JHybridTextInputSpec::getAutoCorrect, &JHybridTextInputSpec::setAutoCorrect);
+      clazz.registerHybridProperty("spellCheck", &JHybridTextInputSpec::getSpellCheck, &JHybridTextInputSpec::setSpellCheck);
+      clazz.registerHybridProperty("secureTextEntry", &JHybridTextInputSpec::getSecureTextEntry, &JHybridTextInputSpec::setSecureTextEntry);
+      clazz.registerHybridProperty("autoComplete", &JHybridTextInputSpec::getAutoComplete, &JHybridTextInputSpec::setAutoComplete);
+      clazz.registerHybridProperty("enterKeyHint", &JHybridTextInputSpec::getEnterKeyHint, &JHybridTextInputSpec::setEnterKeyHint);
+      clazz.registerHybridProperty("submitBehavior", &JHybridTextInputSpec::getSubmitBehavior, &JHybridTextInputSpec::setSubmitBehavior);
+      clazz.registerHybridProperty("readOnly", &JHybridTextInputSpec::getReadOnly, &JHybridTextInputSpec::setReadOnly);
+      clazz.registerHybridProperty("selectTextOnFocus", &JHybridTextInputSpec::getSelectTextOnFocus, &JHybridTextInputSpec::setSelectTextOnFocus);
+      clazz.registerHybridProperty("caretHidden", &JHybridTextInputSpec::getCaretHidden, &JHybridTextInputSpec::setCaretHidden);
       clazz.registerHybridMethod("setText", &JHybridTextInputSpec::setText);
+      clazz.registerHybridMethod("setSelection", &JHybridTextInputSpec::setSelection);
       clazz.registerHybridMethod("setOnBeforeTextChange", &JHybridTextInputSpec::setOnBeforeTextChange);
       clazz.registerHybridMethod("focus", &JHybridTextInputSpec::focus);
       clazz.registerHybridMethod("blur", &JHybridTextInputSpec::blur);
       clazz.registerHybridMethod("addOnTextChangedListener", &JHybridTextInputSpec::addOnTextChangedListener);
       clazz.registerHybridMethod("addOnSelectionChangedListener", &JHybridTextInputSpec::addOnSelectionChangedListener);
+      clazz.registerHybridMethod("addOnFocusChangedListener", &JHybridTextInputSpec::addOnFocusChangedListener);
+      clazz.registerHybridMethod("addOnSubmitEditingListener", &JHybridTextInputSpec::addOnSubmitEditingListener);
       clazz.registerHybridMethod("addOnLayoutInvalidatedListener", &JHybridTextInputSpec::addOnLayoutInvalidatedListener);
     });
     return hybridClass;
@@ -112,14 +142,180 @@ namespace margelo::nitro::renderer {
     auto __result = __method(_javaPart);
     return __result;
   }
+  jni::local_ref<JOptional<jni::JDouble>> JHybridTextInputSpec::getColor() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JDouble>>()>("getColor");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setColor(const jni::local_ref<JOptional<jni::JDouble>>& color) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JDouble>> /* color */)>("setColor");
+    __method(_javaPart, color);
+  }
+  jni::local_ref<JOptional<jni::JDouble>> JHybridTextInputSpec::getPlaceholderColor() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JDouble>>()>("getPlaceholderColor");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setPlaceholderColor(const jni::local_ref<JOptional<jni::JDouble>>& placeholderColor) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JDouble>> /* placeholderColor */)>("setPlaceholderColor");
+    __method(_javaPart, placeholderColor);
+  }
+  jni::local_ref<JOptional<jni::JDouble>> JHybridTextInputSpec::getFontSize() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JDouble>>()>("getFontSize");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setFontSize(const jni::local_ref<JOptional<jni::JDouble>>& fontSize) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JDouble>> /* fontSize */)>("setFontSize");
+    __method(_javaPart, fontSize);
+  }
+  jni::local_ref<JOptional<JFontWeight>> JHybridTextInputSpec::getFontWeight() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<JFontWeight>>()>("getFontWeight");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setFontWeight(const jni::local_ref<JOptional<JFontWeight>>& fontWeight) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JFontWeight>> /* fontWeight */)>("setFontWeight");
+    __method(_javaPart, fontWeight);
+  }
+  jni::local_ref<JOptional<jni::JString>> JHybridTextInputSpec::getFont() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JString>>()>("getFont");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setFont(const jni::local_ref<JOptional<jni::JString>>& font) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JString>> /* font */)>("setFont");
+    __method(_javaPart, font);
+  }
+  jni::local_ref<JOptional<JTextAlignment>> JHybridTextInputSpec::getTextAlign() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<JTextAlignment>>()>("getTextAlign");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setTextAlign(const jni::local_ref<JOptional<JTextAlignment>>& textAlign) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JTextAlignment>> /* textAlign */)>("setTextAlign");
+    __method(_javaPart, textAlign);
+  }
+  jni::local_ref<JOptional<jni::JDouble>> JHybridTextInputSpec::getSelectionColor() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JDouble>>()>("getSelectionColor");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setSelectionColor(const jni::local_ref<JOptional<jni::JDouble>>& selectionColor) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JDouble>> /* selectionColor */)>("setSelectionColor");
+    __method(_javaPart, selectionColor);
+  }
+  jni::local_ref<JOptional<JInputMode>> JHybridTextInputSpec::getInputMode() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<JInputMode>>()>("getInputMode");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setInputMode(const jni::local_ref<JOptional<JInputMode>>& inputMode) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JInputMode>> /* inputMode */)>("setInputMode");
+    __method(_javaPart, inputMode);
+  }
+  jni::local_ref<JOptional<JAutoCapitalize>> JHybridTextInputSpec::getAutoCapitalize() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<JAutoCapitalize>>()>("getAutoCapitalize");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setAutoCapitalize(const jni::local_ref<JOptional<JAutoCapitalize>>& autoCapitalize) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JAutoCapitalize>> /* autoCapitalize */)>("setAutoCapitalize");
+    __method(_javaPart, autoCapitalize);
+  }
+  jni::local_ref<JOptional<jni::JBoolean>> JHybridTextInputSpec::getAutoCorrect() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JBoolean>>()>("getAutoCorrect");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setAutoCorrect(const jni::local_ref<JOptional<jni::JBoolean>>& autoCorrect) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JBoolean>> /* autoCorrect */)>("setAutoCorrect");
+    __method(_javaPart, autoCorrect);
+  }
+  jni::local_ref<JOptional<jni::JBoolean>> JHybridTextInputSpec::getSpellCheck() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JBoolean>>()>("getSpellCheck");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setSpellCheck(const jni::local_ref<JOptional<jni::JBoolean>>& spellCheck) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JBoolean>> /* spellCheck */)>("setSpellCheck");
+    __method(_javaPart, spellCheck);
+  }
+  jni::local_ref<JOptional<jni::JBoolean>> JHybridTextInputSpec::getSecureTextEntry() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JBoolean>>()>("getSecureTextEntry");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setSecureTextEntry(const jni::local_ref<JOptional<jni::JBoolean>>& secureTextEntry) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JBoolean>> /* secureTextEntry */)>("setSecureTextEntry");
+    __method(_javaPart, secureTextEntry);
+  }
+  jni::local_ref<JOptional<JAutoComplete>> JHybridTextInputSpec::getAutoComplete() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<JAutoComplete>>()>("getAutoComplete");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setAutoComplete(const jni::local_ref<JOptional<JAutoComplete>>& autoComplete) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JAutoComplete>> /* autoComplete */)>("setAutoComplete");
+    __method(_javaPart, autoComplete);
+  }
+  jni::local_ref<JOptional<JEnterKeyHint>> JHybridTextInputSpec::getEnterKeyHint() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<JEnterKeyHint>>()>("getEnterKeyHint");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setEnterKeyHint(const jni::local_ref<JOptional<JEnterKeyHint>>& enterKeyHint) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JEnterKeyHint>> /* enterKeyHint */)>("setEnterKeyHint");
+    __method(_javaPart, enterKeyHint);
+  }
+  jni::local_ref<JOptional<JSubmitBehavior>> JHybridTextInputSpec::getSubmitBehavior() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<JSubmitBehavior>>()>("getSubmitBehavior");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setSubmitBehavior(const jni::local_ref<JOptional<JSubmitBehavior>>& submitBehavior) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JSubmitBehavior>> /* submitBehavior */)>("setSubmitBehavior");
+    __method(_javaPart, submitBehavior);
+  }
+  jni::local_ref<JOptional<jni::JBoolean>> JHybridTextInputSpec::getReadOnly() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JBoolean>>()>("getReadOnly");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setReadOnly(const jni::local_ref<JOptional<jni::JBoolean>>& readOnly) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JBoolean>> /* readOnly */)>("setReadOnly");
+    __method(_javaPart, readOnly);
+  }
+  jni::local_ref<JOptional<jni::JBoolean>> JHybridTextInputSpec::getSelectTextOnFocus() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JBoolean>>()>("getSelectTextOnFocus");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setSelectTextOnFocus(const jni::local_ref<JOptional<jni::JBoolean>>& selectTextOnFocus) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JBoolean>> /* selectTextOnFocus */)>("setSelectTextOnFocus");
+    __method(_javaPart, selectTextOnFocus);
+  }
+  jni::local_ref<JOptional<jni::JBoolean>> JHybridTextInputSpec::getCaretHidden() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JBoolean>>()>("getCaretHidden");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setCaretHidden(const jni::local_ref<JOptional<jni::JBoolean>>& caretHidden) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JBoolean>> /* caretHidden */)>("setCaretHidden");
+    __method(_javaPart, caretHidden);
+  }
 
   // Methods
-  void JHybridTextInputSpec::setText(const jni::local_ref<jni::JString>& text) {
-    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<jni::JString> /* text */)>("setText");
-    __method(_javaPart, text);
+  void JHybridTextInputSpec::setText(const jni::local_ref<jni::JString>& text, const jni::local_ref<JOptional<JTextRange>>& selection) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<jni::JString> /* text */, jni::alias_ref<JOptional<JTextRange>> /* selection */)>("setText");
+    __method(_javaPart, text, selection);
   }
-  void JHybridTextInputSpec::setOnBeforeTextChange(const jni::local_ref<JOptional<JCallback<margelo::nitro::renderer::JCallback_std__string_TextInputEdit::JavaPart>>>& callback) {
-    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::renderer::JCallback_std__string_TextInputEdit::JavaPart>>> /* callback */)>("setOnBeforeTextChange");
+  void JHybridTextInputSpec::setSelection(jdouble start, jdouble end) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jdouble /* start */, jdouble /* end */)>("setSelection");
+    __method(_javaPart, start, end);
+  }
+  void JHybridTextInputSpec::setOnBeforeTextChange(const jni::local_ref<JOptional<JCallback<margelo::nitro::renderer::JCallback_TextInputEditResult_TextInputEdit::JavaPart>>>& callback) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<JCallback<margelo::nitro::renderer::JCallback_TextInputEditResult_TextInputEdit::JavaPart>>> /* callback */)>("setOnBeforeTextChange");
     __method(_javaPart, callback);
   }
   jboolean JHybridTextInputSpec::focus() {
@@ -139,6 +335,16 @@ namespace margelo::nitro::renderer {
   }
   jni::local_ref<JListenerSubscription> JHybridTextInputSpec::addOnSelectionChangedListener(const jni::local_ref<JCallback<margelo::nitro::renderer::JCallback_void_TextInputChange::JavaPart>>& listener) {
     static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JListenerSubscription>(jni::alias_ref<JCallback<margelo::nitro::renderer::JCallback_void_TextInputChange::JavaPart>> /* listener */)>("addOnSelectionChangedListener");
+    auto __result = __method(_javaPart, listener);
+    return __result;
+  }
+  jni::local_ref<JListenerSubscription> JHybridTextInputSpec::addOnFocusChangedListener(const jni::local_ref<JCallback<margelo::nitro::renderer::JCallback_void_bool::JavaPart>>& listener) {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JListenerSubscription>(jni::alias_ref<JCallback<margelo::nitro::renderer::JCallback_void_bool::JavaPart>> /* listener */)>("addOnFocusChangedListener");
+    auto __result = __method(_javaPart, listener);
+    return __result;
+  }
+  jni::local_ref<JListenerSubscription> JHybridTextInputSpec::addOnSubmitEditingListener(const jni::local_ref<JCallback<margelo::nitro::renderer::JCallback_void_TextInputChange::JavaPart>>& listener) {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JListenerSubscription>(jni::alias_ref<JCallback<margelo::nitro::renderer::JCallback_void_TextInputChange::JavaPart>> /* listener */)>("addOnSubmitEditingListener");
     auto __result = __method(_javaPart, listener);
     return __result;
   }
