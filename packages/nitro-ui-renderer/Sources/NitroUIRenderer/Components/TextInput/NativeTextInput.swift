@@ -3,11 +3,34 @@ internal import UIKit
 /// The UIKit surface shared by the single-line and multiline implementations.
 protocol NativeTextInput: UITextInput {
   var inputText: String { get set }
-  var placeholder: String? { get set }
+  var placeholder: String? { get }
   var font: UIFont? { get set }
+  var textColor: UIColor? { get set }
+  var textAlignment: NSTextAlignment { get set }
   var contentInsets: UIEdgeInsets { get set }
+  /// Draws no caret while true. Selection still works.
+  var caretHidden: Bool { get set }
   var onBeforeTextChange: ((NSRange, String) -> Bool)? { get set }
+  var onFocusChange: ((Bool) -> Void)? { get set }
+  /// Runs when a single-line input's return key is pressed. Multiline inputs report a newline edit instead.
+  var onReturn: (() -> Void)? { get set }
+  var onWindowChange: (() -> Void)? { get set }
 
   func observeChanges(_ listener: @escaping () -> Void)
   func updatePlaceholder()
+  func setPlaceholder(_ text: String?, color: UIColor?)
+  func apply(traits: InputTraits)
+}
+
+/// Keyboard and autofill settings resolved from the web-style props.
+struct InputTraits: Equatable {
+  var keyboardType: UIKeyboardType = .default
+  var returnKeyType: UIReturnKeyType = .default
+  var autocapitalizationType: UITextAutocapitalizationType = .sentences
+  var autocorrectionType: UITextAutocorrectionType = .default
+  var spellCheckingType: UITextSpellCheckingType = .default
+  var textContentType: UITextContentType?
+  var isSecureTextEntry = false
+  /// Replaces the keyboard with an empty input view, for read-only inputs and inputMode none.
+  var hidesKeyboard = false
 }

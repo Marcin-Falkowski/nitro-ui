@@ -1,7 +1,11 @@
 internal import UIKit
 
 final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDelegate {
+  var caretHidden = false
   var onBeforeTextChange: ((NSRange, String) -> Bool)?
+  var onFocusChange: ((Bool) -> Void)?
+  var onReturn: (() -> Void)?
+  var onWindowChange: (() -> Void)?
   private let placeholderLabel = UILabel()
   private var onChange: (() -> Void)?
 
@@ -23,6 +27,10 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
     set { textContainerInset = newValue }
   }
 
+  override var textAlignment: NSTextAlignment {
+    didSet { placeholderLabel.textAlignment = textAlignment }
+  }
+
   func observeChanges(_ listener: @escaping () -> Void) {
     onChange = listener
     delegate = self
@@ -37,6 +45,39 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
 
   func updatePlaceholder() {
     placeholderLabel.isHidden = hasText
+  }
+
+  func setPlaceholder(_ text: String?, color: UIColor?) {
+    placeholder = text
+    placeholderLabel.textColor = color ?? .placeholderText
+    setNeedsLayout()
+  }
+
+  func apply(traits: InputTraits) {
+    keyboardType = traits.keyboardType
+    returnKeyType = traits.returnKeyType
+    autocapitalizationType = traits.autocapitalizationType
+    autocorrectionType = traits.autocorrectionType
+    spellCheckingType = traits.spellCheckingType
+    textContentType = traits.textContentType
+    isSecureTextEntry = traits.isSecureTextEntry
+    let keyboardView = traits.hidesKeyboard ? UIView(frame: .zero) : nil
+    // A suppressed keyboard keeps its empty input view; restoring it brings back this one.
+    if KeyboardDismissal.shared.replaceSuppressedInputView(keyboardView, for: self) == false {
+      inputView = keyboardView
+    }
+    if isFirstResponder {
+      reloadInputViews()
+    }
+  }
+
+  override func caretRect(for position: UITextPosition) -> CGRect {
+    return caretHidden ? .zero : super.caretRect(for: position)
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    onWindowChange?()
   }
 
   override func sizeThatFits(_ size: CGSize) -> CGSize {
@@ -70,5 +111,13 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
 
   func textViewDidChangeSelection(_ textView: UITextView) {
     onChange?()
+  }
+
+  func textViewDidBeginEditing(_ textView: UITextView) {
+    onFocusChange?(true)
+  }
+
+  func textViewDidEndEditing(_ textView: UITextView) {
+    onFocusChange?(false)
   }
 }

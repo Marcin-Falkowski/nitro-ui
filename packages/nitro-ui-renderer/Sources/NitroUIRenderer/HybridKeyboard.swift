@@ -80,6 +80,13 @@ final class KeyboardDismissal: NSObject {
     }
   }
 
+  /// Stores the input view to restore when the keyboard of view is suppressed. Returns false when it is not.
+  func replaceSuppressedInputView(_ inputView: UIView?, for view: UIView) -> Bool {
+    guard let suppressedInput, suppressedInput.input === view else { return false }
+    suppressedInput.originalInputView = inputView
+    return true
+  }
+
   @objc private func willShow(_ notification: Notification) {
     if keyboardIsOnScreen(notification) == true {
       isVisible = true
@@ -139,7 +146,7 @@ extension UITextView: KeyboardInput {}
 /// Temporarily substitutes an empty input view while UIKit leaves the editor focused.
 private final class SuppressedKeyboardInput: NSObject, UIGestureRecognizerDelegate {
   private(set) weak var input: (any KeyboardInput)?
-  private let originalInputView: UIView?
+  var originalInputView: UIView?
   private let originalAccessoryView: UIView?
   private let onRestore: () -> Void
   private lazy var revealTap = UITapGestureRecognizer(target: self, action: #selector(reveal))
