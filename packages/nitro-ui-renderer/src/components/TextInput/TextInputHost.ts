@@ -8,7 +8,7 @@ import type { TextInputProps } from './TextInputProps'
 type ForwardedProps = Pick<TextInputProps,
   'placeholder' | 'color' | 'placeholderColor' | 'selectionColor' | 'fontSize' | 'fontWeight' | 'font' | 'textAlign' |
   'inputMode' | 'autoCapitalize' | 'autoCorrect' | 'spellCheck' | 'secureTextEntry' | 'autoComplete' |
-  'enterKeyHint' | 'submitBehavior' | 'readOnly' | 'selectTextOnFocus' | 'caretHidden'
+  'enterKeyHint' | 'submitBehavior' | 'readOnly' | 'selectTextOnFocus' | 'caretHidden' | 'maxLength'
 >
 
 /** Construction and view props for the internal TextInput host. */
@@ -45,4 +45,5 @@ export const TextInputHost = registerView('TextInput', (props: TextInputHostProp
   readOnly(input, value) { input.readOnly = value },
   selectTextOnFocus(input, value) { input.selectTextOnFocus = value },
   caretHidden(input, value) { input.caretHidden = value },
+  maxLength(input, value) { input.maxLength = value },
 })

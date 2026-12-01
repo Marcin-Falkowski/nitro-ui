@@ -18,7 +18,6 @@ export function TextInput(props: TextInputProps) {
   const {
     defaultValue,
     multiline = false,
-    maxLength,
     autoFocus,
     onBeforeTextChange,
     onTextChanged,
@@ -34,14 +33,14 @@ export function TextInput(props: TextInputProps) {
   if (requestLayout === undefined) {
     throw new Error('TextInput must be used inside a NitroUI root created by renderRoot().')
   }
-  if (maxLength !== undefined && (Number.isInteger(maxLength) === false || maxLength < 0)) {
+  if (props.maxLength !== undefined && (Number.isInteger(props.maxLength) === false || props.maxLength < 0)) {
     throw new Error('TextInput.maxLength must be a nonnegative integer.')
   }
   if (multiline && props.secureTextEntry === true) {
     throw new Error('TextInput.secureTextEntry requires a single-line TextInput.')
   }
   const observesSelection = onSelectionChanged !== undefined
-  const decidesEdits = onBeforeTextChange !== undefined || maxLength !== undefined
+  const decidesEdits = onBeforeTextChange !== undefined
   const inputRef = useRef<NativeTextInput | null>(null)
   const initialText = useRef(defaultValue ?? '')
   const initialMultiline = useRef(multiline)
@@ -87,10 +86,8 @@ export function TextInput(props: TextInputProps) {
     if (input === null || decidesEdits === false) {
       return
     }
-    input.setOnBeforeTextChange((edit) => {
-      const current = committedProps.current
-      return decideEdit(limitEdit(edit, current.maxLength), current.onBeforeTextChange)
-    })
+    // Native code applies maxLength before the edit reaches this callback.
+    input.setOnBeforeTextChange((edit) => decideEdit(edit, committedProps.current.onBeforeTextChange))
     return () => input.setOnBeforeTextChange(undefined)
   }, [decidesEdits])
 
@@ -142,20 +139,4 @@ function decideEdit(
   }
   const result = decide(edit)
   return typeof result === 'string' ? { text: result } : result
-}
-
-/** Cuts the inserted text so the result fits maxLength, without splitting a surrogate pair. */
-function limitEdit(edit: TextInputEdit, maxLength: number | undefined): TextInputEdit {
-  if (maxLength === undefined || edit.proposedText.length <= maxLength) {
-    return edit
-  }
-  const kept = edit.text.length - (edit.range.end - edit.range.start)
-  let room = Math.max(0, maxLength - kept)
-  const code = edit.insertedText.charCodeAt(room - 1)
-  if (room > 0 && code >= 0xd800 && code <= 0xdbff) {
-    room -= 1
-  }
-  const insertedText = edit.insertedText.slice(0, room)
-  const proposedText = edit.text.slice(0, edit.range.start) + insertedText + edit.text.slice(edit.range.end)
-  return { ...edit, insertedText, proposedText }
 }

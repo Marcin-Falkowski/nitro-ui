@@ -264,6 +264,15 @@ private constructor(
       editor.isCursorVisible = value != true
     }
 
+  override var maxLength: Double? = null
+    set(value) {
+      require(value == null || (value >= 0 && value % 1 == 0.0 && value <= Int.MAX_VALUE)) {
+        "maxLength must be a nonnegative integer."
+      }
+      field = value
+      editor.maxLength = value?.toInt()
+    }
+
   override fun afterUpdate() {
     nativeState.afterUpdate()
     if (needsFontUpdate) {

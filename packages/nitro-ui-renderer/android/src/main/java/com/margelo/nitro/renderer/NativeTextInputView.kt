@@ -11,6 +11,7 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -27,6 +28,28 @@ internal class ProposedEdit(
   val selection: IntArray?,
 ) {
   val proposed: String = text.replaceRange(start, end, inserted)
+
+  /** This edit with the insertion cut so the result has at most [maxLength] UTF-16 units, never splitting a surrogate pair. */
+  fun limited(maxLength: Int?): ProposedEdit {
+    if (maxLength == null || proposed.length <= maxLength) return this
+    var room = maxOf(0, maxLength - (text.length - (end - start))).coerceAtMost(inserted.length)
+    if (room > 0 && inserted[room - 1].isHighSurrogate()) room--
+    return ProposedEdit(text, start, end, inserted.substring(0, room), selection)
+  }
+}
+
+/** The smallest UTF-16 range of [old] that [new] replaces, never splitting a surrogate pair. */
+internal class TextDifference(val start: Int, val end: Int, val inserted: String)
+
+internal fun textDifference(old: String, new: String): TextDifference {
+  val shorter = minOf(old.length, new.length)
+  var prefix = 0
+  while (prefix < shorter && old[prefix] == new[prefix]) prefix++
+  if (prefix > 0 && old[prefix - 1].isHighSurrogate()) prefix--
+  var suffix = 0
+  while (suffix < shorter - prefix && old[old.length - 1 - suffix] == new[new.length - 1 - suffix]) suffix++
+  if (suffix > 0 && old[old.length - suffix].isLowSurrogate()) suffix--
+  return TextDifference(prefix, old.length - suffix, new.substring(prefix, new.length - suffix))
 }
 
 /** The text to keep, and the selection to apply after it, or null to let the caret follow the edit. */
@@ -39,6 +62,10 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
   /** Called instead of inserting a newline when the enter key submits. */
   var onEnterSubmit: (() -> Unit)? = null
   var readOnly = false
+  /** The most UTF-16 units user edits may produce, or null for no limit. */
+  var maxLength: Int? = null
+  /** The error accessibility services report, or null while the content is valid. Reserved for the accessibility API. */
+  var accessibilityError: CharSequence? = null
   /** Whether the enter key submits instead of inserting a newline in a multiline input. */
   var multilineSubmits = false
   var applyingText = false
@@ -138,16 +165,9 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
   private fun confirmComposition(original: String, proposed: String) {
     val decide = decideEdit ?: return
     if (original == proposed) return
-    var prefix = 0
-    val shorter = minOf(original.length, proposed.length)
-    while (prefix < shorter && original[prefix] == proposed[prefix]) prefix++
-    var suffix = 0
-    while (
-      suffix < shorter - prefix &&
-        original[original.length - 1 - suffix] == proposed[proposed.length - 1 - suffix]
-    ) suffix++
-    val edit = ProposedEdit(original, prefix, original.length - suffix, proposed.substring(prefix, proposed.length - suffix), null)
-    val decision = if (readOnly) EditDecision(original, null) else decide(edit)
+    val change = textDifference(original, proposed)
+    val edit = ProposedEdit(original, change.start, change.end, change.inserted, null)
+    val decision = if (readOnly) EditDecision(original, null) else decide(edit.limited(maxLength))
     if (decision.text == proposed && decision.selection == null) return
     val selection = decision.selection ?: followingCaret(edit, decision.text)
     replaceText(decision.text, selection[0], selection[1])
@@ -194,15 +214,26 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
     }
     val decide = decideEdit ?: return null
     val selection = if (selectionStart >= 0 && selectionEnd >= 0) intArrayOf(minOf(selectionStart, selectionEnd), maxOf(selectionStart, selectionEnd)) else null
-    return decide(ProposedEdit(current, start, end, inserted.toString(), selection))
+    return decide(ProposedEdit(current, start, end, inserted.toString(), selection).limited(maxLength))
   }
 
+  /**
+   * The one path for text changed by code: setText, transformed edits and confirmed composition.
+   * Replaces only the range that differs, so accessibility services receive the change as an edit
+   * instead of a whole new text.
+   */
   fun replaceText(value: String, start: Int? = null, end: Int? = null) {
     val previousStart = selectionStart
     val previousEnd = selectionEnd
     applyingText = true
     try {
-      setText(value)
+      val editable = text
+      if (editable == null) {
+        setText(value)
+      } else {
+        val change = textDifference(editable.toString(), value)
+        editable.replace(change.start, change.end, change.inserted)
+      }
       val first = start ?: previousStart
       val last = end ?: previousEnd
       if (first >= 0 && last >= 0) {
@@ -257,6 +288,23 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
     }
   }
 
+  /** Describes this input to accessibility services. A View-level accessibility API extends this. */
+  override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+    super.onInitializeAccessibilityNodeInfo(info)
+    maxLength?.let { info.maxTextLength = it }
+    if (readOnly) {
+      info.isEditable = false
+      info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_TEXT)
+      info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_PASTE)
+      info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CUT)
+    }
+    val error = accessibilityError
+    if (error != null) {
+      info.isContentInvalid = true
+      info.error = error
+    }
+  }
+
   override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? {
     val connection = super.onCreateInputConnection(outAttrs) ?: return null
     if (readOnly) {
@@ -300,7 +348,9 @@ private class DecisionEditable(source: CharSequence, private val editor: NativeT
         decision.selection?.let(editor::deferSelection)
         return this
       }
-      super.replace(0, length, accepted, 0, accepted.length)
+      // Only the range that differs is replaced, so accessibility services hear an edit, not a new text.
+      val change = textDifference(current, accepted)
+      super.replace(change.start, change.end, change.inserted, 0, change.inserted.length)
       val edit = ProposedEdit(current, start, end, replacement.toString(), null)
       val selection = decision.selection ?: followingCaret(edit, accepted)
       Selection.setSelection(this, selection[0].coerceIn(0, length), selection[1].coerceIn(0, length))

@@ -62,6 +62,7 @@ namespace margelo::nitro::renderer {
       clazz.registerHybridProperty("readOnly", &JHybridTextInputSpec::getReadOnly, &JHybridTextInputSpec::setReadOnly);
       clazz.registerHybridProperty("selectTextOnFocus", &JHybridTextInputSpec::getSelectTextOnFocus, &JHybridTextInputSpec::setSelectTextOnFocus);
       clazz.registerHybridProperty("caretHidden", &JHybridTextInputSpec::getCaretHidden, &JHybridTextInputSpec::setCaretHidden);
+      clazz.registerHybridProperty("maxLength", &JHybridTextInputSpec::getMaxLength, &JHybridTextInputSpec::setMaxLength);
       clazz.registerHybridMethod("setText", &JHybridTextInputSpec::setText);
       clazz.registerHybridMethod("setSelection", &JHybridTextInputSpec::setSelection);
       clazz.registerHybridMethod("setOnBeforeTextChange", &JHybridTextInputSpec::setOnBeforeTextChange);
@@ -303,6 +304,15 @@ namespace margelo::nitro::renderer {
   void JHybridTextInputSpec::setCaretHidden(const jni::local_ref<JOptional<jni::JBoolean>>& caretHidden) {
     static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JBoolean>> /* caretHidden */)>("setCaretHidden");
     __method(_javaPart, caretHidden);
+  }
+  jni::local_ref<JOptional<jni::JDouble>> JHybridTextInputSpec::getMaxLength() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JOptional<jni::JDouble>>()>("getMaxLength");
+    auto __result = __method(_javaPart);
+    return __result;
+  }
+  void JHybridTextInputSpec::setMaxLength(const jni::local_ref<JOptional<jni::JDouble>>& maxLength) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JOptional<jni::JDouble>> /* maxLength */)>("setMaxLength");
+    __method(_javaPart, maxLength);
   }
 
   // Methods

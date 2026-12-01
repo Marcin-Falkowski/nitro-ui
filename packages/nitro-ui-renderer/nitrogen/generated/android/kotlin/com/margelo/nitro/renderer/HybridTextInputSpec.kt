@@ -161,6 +161,12 @@ abstract class HybridTextInputSpec: HybridViewSpec() {
   @set:Keep
   abstract var caretHidden: Boolean?
 
+  @get:DoNotStrip
+  @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var maxLength: Double?
+
   // Methods
   @DoNotStrip
   @Keep

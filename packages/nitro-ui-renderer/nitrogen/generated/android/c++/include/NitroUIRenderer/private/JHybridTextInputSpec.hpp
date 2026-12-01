@@ -120,6 +120,8 @@ namespace margelo::nitro::renderer {
     void setSelectTextOnFocus(const jni::local_ref<JOptional<jni::JBoolean>>& selectTextOnFocus);
     jni::local_ref<JOptional<jni::JBoolean>> getCaretHidden();
     void setCaretHidden(const jni::local_ref<JOptional<jni::JBoolean>>& caretHidden);
+    jni::local_ref<JOptional<jni::JDouble>> getMaxLength();
+    void setMaxLength(const jni::local_ref<JOptional<jni::JDouble>>& maxLength);
 
   public:
     // Methods

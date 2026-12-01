@@ -2,6 +2,8 @@ internal import UIKit
 
 final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDelegate {
   var caretHidden = false
+  var isReadOnly = false
+  var accessibilityError: String?
   var onBeforeTextChange: ((NSRange, String) -> Bool)?
   var onFocusChange: ((Bool) -> Void)?
   var onReturn: (() -> Void)?
@@ -16,10 +18,7 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
 
   var placeholder: String? {
     get { return placeholderLabel.text }
-    set {
-      placeholderLabel.text = newValue
-      accessibilityLabel = newValue
-    }
+    set { placeholderLabel.text = newValue }
   }
 
   var contentInsets: UIEdgeInsets {
@@ -69,6 +68,15 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
     if isFirstResponder {
       reloadInputViews()
     }
+  }
+
+  /// Appends the accessibility error, when there is one, to the value VoiceOver reads.
+  override var accessibilityValue: String? {
+    get {
+      guard let accessibilityError else { return super.accessibilityValue }
+      return [super.accessibilityValue, accessibilityError].compactMap { $0 }.filter { $0.isEmpty == false }.joined(separator: ", ")
+    }
+    set { super.accessibilityValue = newValue }
   }
 
   override func caretRect(for position: UITextPosition) -> CGRect {

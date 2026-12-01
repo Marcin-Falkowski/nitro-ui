@@ -190,6 +190,14 @@ namespace margelo::nitro::renderer {
     return _swiftPart.setCaretHidden(caretHidden);
   }
 
+  swift::Optional<double> HybridTextInputSpecSwift::getMaxLength() {
+    return _swiftPart.getMaxLength();
+  }
+
+  void HybridTextInputSpecSwift::setMaxLength(const swift::Optional<double>& maxLength) {
+    return _swiftPart.setMaxLength(maxLength);
+  }
+
   // Methods
 
   void HybridTextInputSpecSwift::setText(const swift::String& text, const swift::Optional<::NitroUIRenderer::TextRange>& selection) {
@@ -315,6 +323,7 @@ namespace margelo::nitro::renderer {
       clazz.registerHybridProperty("readOnly", &HybridTextInputSpecSwift::getReadOnly, &HybridTextInputSpecSwift::setReadOnly);
       clazz.registerHybridProperty("selectTextOnFocus", &HybridTextInputSpecSwift::getSelectTextOnFocus, &HybridTextInputSpecSwift::setSelectTextOnFocus);
       clazz.registerHybridProperty("caretHidden", &HybridTextInputSpecSwift::getCaretHidden, &HybridTextInputSpecSwift::setCaretHidden);
+      clazz.registerHybridProperty("maxLength", &HybridTextInputSpecSwift::getMaxLength, &HybridTextInputSpecSwift::setMaxLength);
       clazz.registerHybridMethod("setText", &HybridTextInputSpecSwift::setText);
       clazz.registerHybridMethod("setSelection", &HybridTextInputSpecSwift::setSelection);
       clazz.registerHybridMethod("setOnBeforeTextChange", &HybridTextInputSpecSwift::setOnBeforeTextChange);

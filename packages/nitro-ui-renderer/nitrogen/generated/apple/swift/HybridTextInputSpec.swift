@@ -37,6 +37,7 @@ public protocol HybridTextInputSpec_protocol: HybridTextInputSpec_base, HybridOb
   var readOnly: Bool? { get set }
   var selectTextOnFocus: Bool? { get set }
   var caretHidden: Bool? { get set }
+  var maxLength: Double? { get set }
 
   // Methods
   func setText(text: String, selection: TextRange?) throws -> Void

@@ -3,6 +3,8 @@ internal import UIKit
 final class SingleLineTextInputView: UITextField, NativeTextInput, UITextFieldDelegate {
   var contentInsets: UIEdgeInsets = .zero
   var caretHidden = false
+  var isReadOnly = false
+  var accessibilityError: String?
   var onBeforeTextChange: ((NSRange, String) -> Bool)?
   var onFocusChange: ((Bool) -> Void)?
   var onReturn: (() -> Void)?
@@ -48,6 +50,15 @@ final class SingleLineTextInputView: UITextField, NativeTextInput, UITextFieldDe
     if isFirstResponder {
       reloadInputViews()
     }
+  }
+
+  /// Appends the accessibility error, when there is one, to the value VoiceOver reads.
+  override var accessibilityValue: String? {
+    get {
+      guard let accessibilityError else { return super.accessibilityValue }
+      return [super.accessibilityValue, accessibilityError].compactMap { $0 }.filter { $0.isEmpty == false }.joined(separator: ", ")
+    }
+    set { super.accessibilityValue = newValue }
   }
 
   override func caretRect(for position: UITextPosition) -> CGRect {

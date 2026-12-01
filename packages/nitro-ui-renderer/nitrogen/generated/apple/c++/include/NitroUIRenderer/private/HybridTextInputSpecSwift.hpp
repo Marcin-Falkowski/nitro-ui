@@ -99,6 +99,8 @@ namespace margelo::nitro::renderer {
     void setSelectTextOnFocus(const swift::Optional<bool>& selectTextOnFocus);
     swift::Optional<bool> getCaretHidden();
     void setCaretHidden(const swift::Optional<bool>& caretHidden);
+    swift::Optional<double> getMaxLength();
+    void setMaxLength(const swift::Optional<double>& maxLength);
     // Methods
     void setText(const swift::String& text, const swift::Optional<::NitroUIRenderer::TextRange>& selection);
     void setSelection(double start, double end);

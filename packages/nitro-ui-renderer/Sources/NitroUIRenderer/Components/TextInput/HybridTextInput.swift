@@ -46,6 +46,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     }
     view.onWindowChange = { [weak self] in self?.focusIfPending() }
     view.observeChanges { [weak self] in self?.didChange() }
+    updateAccessibility()
   }
 
   private static var defaultFontSize: CGFloat { 17 }
@@ -73,6 +74,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     set {
       guard view.placeholder != newValue else { return }
       view.setPlaceholder(newValue, color: resolvedPlaceholderColor)
+      updateAccessibility()
       invalidateLayout()
     }
   }
@@ -99,7 +101,13 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
   var secureTextEntry: Bool? { didSet { needsTraitsUpdate = true } }
   var autoComplete: AutoComplete? { didSet { needsTraitsUpdate = true } }
   var enterKeyHint: EnterKeyHint? { didSet { needsTraitsUpdate = true } }
-  var readOnly: Bool? { didSet { needsTraitsUpdate = true } }
+  var readOnly: Bool? {
+    didSet {
+      view.isReadOnly = readOnly == true
+      needsTraitsUpdate = true
+    }
+  }
+  var maxLength: Double?
   var submitBehavior: SubmitBehavior?
   var selectTextOnFocus: Bool?
 
@@ -116,6 +124,9 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     if needsTraitsUpdate {
       guard secureTextEntry != true || multiline == false else {
         throw RuntimeError("secureTextEntry requires a single-line TextInput.")
+      }
+      if let maxLength, maxLength < 0 || Int(exactly: maxLength) == nil {
+        throw RuntimeError("maxLength must be a nonnegative integer.")
       }
       view.apply(traits: resolvedTraits())
       needsTraitsUpdate = false
@@ -264,6 +275,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     beforeTextChange = callback
   }
 
+  /// The one native path into focus, used by focus(), autoFocus and focus deferred until the view is in a window.
   func focus() throws -> Bool {
     guard view.window != nil else {
       // A freshly created input is not in a window yet; focus once it is.
@@ -275,6 +287,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     return view.becomeFirstResponder()
   }
 
+  /// The one native path out of focus, used by blur() and blurAndSubmit.
   func blur() throws -> Bool {
     pendingFocus = false
     view.resignFirstResponder()
@@ -284,10 +297,8 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
   private func focusIfPending() {
     guard pendingFocus, view.window != nil else { return }
     DispatchQueue.main.async { [weak self] in
-      guard let self, self.pendingFocus, self.view.window != nil else { return }
-      self.pendingFocus = false
-      KeyboardDismissal.shared.restoreInput(for: self.view)
-      self.view.becomeFirstResponder()
+      guard let self, self.pendingFocus else { return }
+      _ = try? self.focus()
     }
   }
 
@@ -319,12 +330,12 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
 
   private func shouldChangeText(in range: NSRange, replacement: String) -> Bool {
     guard isApplyingText == false else { return true }
-    if readOnly == true { return false }
+    if view.isReadOnly { return false }
     if multilineSubmits && replacement == "\n" {
       submit(blurs: submitBehavior == .blurandsubmit)
       return false
     }
-    guard view.markedTextRange == nil, beforeTextChange != nil else { return true }
+    guard view.markedTextRange == nil, beforeTextChange != nil || maxLength != nil else { return true }
     let currentText = text
     let proposedText = (currentText as NSString).replacingCharacters(in: range, with: replacement)
     let edit = TextInputEdit(
@@ -334,7 +345,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
       insertedText: replacement,
       selection: selectedTextRange
     )
-    let decision = decide(edit)
+    let decision = decide(limited(edit))
     if decision.selection == nil {
       if decision.text == proposedText { return true }
       if decision.text == currentText { return false }
@@ -343,6 +354,19 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     replaceText(text: decision.text, selection: decision.selection ?? Self.caret(after: editEnd, proposed: proposedText, accepted: decision.text))
     didChange()
     return false
+  }
+
+  /// Cuts the insertion so the result has at most maxLength UTF-16 units, never splitting a surrogate pair.
+  private func limited(_ edit: TextInputEdit) -> TextInputEdit {
+    guard let maxLength, let limit = Int(exactly: maxLength), edit.proposedText.utf16.count > limit else { return edit }
+    let start = Int(edit.range.start)
+    let end = Int(edit.range.end)
+    let inserted = Array(edit.insertedText.utf16)
+    var room = min(inserted.count, max(0, limit - (edit.text.utf16.count - (end - start))))
+    if room > 0, UTF16.isLeadSurrogate(inserted[room - 1]) { room -= 1 }
+    let insertedText = String(decoding: inserted[0..<room], as: UTF16.self)
+    let proposedText = (edit.text as NSString).replacingCharacters(in: NSRange(location: start, length: end - start), with: insertedText)
+    return TextInputEdit(text: edit.text, proposedText: proposedText, range: edit.range, insertedText: insertedText, selection: edit.selection)
   }
 
   /// The caret follows the edit, shifted by however much the decision grew or shrank the text.
@@ -362,11 +386,11 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     compositionStartText = nil
     let proposedText = text
     guard proposedText != startText else { return }
-    if readOnly == true {
+    if view.isReadOnly {
       replaceText(text: startText, selection: nil)
       return
     }
-    guard beforeTextChange != nil else { return }
+    guard beforeTextChange != nil || maxLength != nil else { return }
     let change = Self.difference(from: startText, to: proposedText)
     let edit = TextInputEdit(
       text: startText,
@@ -375,7 +399,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
       insertedText: change.inserted,
       selection: nil
     )
-    let decision = decide(edit)
+    let decision = decide(limited(edit))
     guard decision.text != proposedText || decision.selection != nil else { return }
     let editEnd = change.start + change.inserted.utf16.count
     replaceText(text: decision.text, selection: decision.selection ?? Self.caret(after: editEnd, proposed: proposedText, accepted: decision.text))
@@ -395,7 +419,9 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     return (prefix, a.count - suffix, inserted)
   }
 
+  /// The one path for text changed by code: setText, transformed edits and confirmed composition.
   /// Replaces the text without asking the hook. A nil selection keeps the current offsets.
+  /// An accessibility layer announces programmatic changes from here; UIKit does not.
   private func replaceText(text: String, selection: (Int, Int)?) {
     isApplyingText = true
     defer { isApplyingText = false }
@@ -424,6 +450,16 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     }
   }
 
+  // MARK: Accessibility
+
+  /// Describes this input to VoiceOver. A View-level accessibility API extends this.
+  private func updateAccessibility() {
+    // UITextField reads its own placeholder. UITextView does not, so a multiline input is named by it.
+    if multiline {
+      view.accessibilityLabel = view.placeholder
+    }
+  }
+
   // MARK: Focus and submit
 
   private func focusChanged(_ focused: Bool) {
@@ -448,8 +484,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
       listener.callAndForget(change)
     }
     if blurs {
-      pendingFocus = false
-      view.resignFirstResponder()
+      _ = try? blur()
     }
   }
 

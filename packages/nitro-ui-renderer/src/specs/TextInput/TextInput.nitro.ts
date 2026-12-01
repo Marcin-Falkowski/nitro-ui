@@ -68,6 +68,12 @@ export declare class TextInput extends View {
   selectTextOnFocus?: boolean
   /** Hides the caret. Undefined means false. */
   caretHidden?: boolean
+  /**
+   * The most UTF-16 code units user edits may produce. Insertions are cut to fit before the edit
+   * decision callback sees them, and a surrogate pair is never split. Programmatic setText is not limited.
+   * Undefined means no limit.
+   */
+  maxLength?: number
 
   /**
    * Replaces the text without emitting a native edit event. Equal values are ignored.

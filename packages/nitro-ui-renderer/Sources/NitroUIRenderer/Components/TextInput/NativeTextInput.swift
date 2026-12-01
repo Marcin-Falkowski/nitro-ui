@@ -10,6 +10,10 @@ protocol NativeTextInput: UITextInput {
   var contentInsets: UIEdgeInsets { get set }
   /// Draws no caret while true. Selection still works.
   var caretHidden: Bool { get set }
+  /** Rejects user edits while keeping the text focusable and selectable. */
+  var isReadOnly: Bool { get set }
+  /// The error VoiceOver reads after the value, or nil while the content is valid. Reserved for the accessibility API.
+  var accessibilityError: String? { get set }
   var onBeforeTextChange: ((NSRange, String) -> Bool)? { get set }
   var onFocusChange: ((Bool) -> Void)? { get set }
   /// Runs when a single-line input's return key is pressed. Multiline inputs report a newline edit instead.

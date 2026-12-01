@@ -327,6 +327,15 @@ public final class HybridTextInputSpec_cxx: HybridViewSpec_cxx {
     __implementation.caretHidden = caretHidden
   }
 
+  public final func getMaxLength() -> Double? {
+    let value = __implementation.maxLength
+    return value
+  }
+
+  public final func setMaxLength(maxLength: Double?) -> Void {
+    __implementation.maxLength = maxLength
+  }
+
   // Methods
 
   public final func setText(text: String, selection: TextRange?) -> bridge.Result_void {
