@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
-import { Keyboard, ScrollView, ScrollViewContent, TapGestureRecognizer, TextInput, View, useKeyboardInset, useSafeAreaInsets, type KeyboardDismissOptions, type TextInputRef, type TextRange } from 'nitro-ui-renderer'
+import { Keyboard, KeyboardType, ScrollView, ScrollViewContent, TapGestureRecognizer, TextInput, View, useKeyboardInset, useSafeAreaInsets, type KeyboardDismissOptions, type TextInputRef, type TextRange } from 'nitro-ui-renderer'
 import { Text } from './Text'
 
 const initialMessage = 'First line\nSecond line'
@@ -131,7 +131,7 @@ export function TextInputScreen() {
           <Text>{`Name: ${name}`}</Text>
           <Text layout={{ marginTop: 16 }}>Decimal keyboard</Text>
           <TextInput
-            keyboardType="decimal-pad"
+            keyboardType={KeyboardType.DecimalPad}
             placeholder="Amount"
             layout={{ padding: 10, marginTop: 8, marginBottom: 8 }}
             style={{ background: 0xf0f0f0ff, cornerRadius: 6 }}

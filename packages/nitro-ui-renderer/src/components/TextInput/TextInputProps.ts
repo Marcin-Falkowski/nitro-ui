@@ -10,7 +10,7 @@ export type TextInputProps = Omit<SharedViewProps, 'children'> & RefAttributes<T
   multiline?: boolean
   /** The text displayed while empty. */
   placeholder?: string
-  /** The keyboard shown while editing. @default 'default' */
+  /** The keyboard shown while editing. @default KeyboardType.Default */
   keyboardType?: KeyboardType
   /** Reports native text or marked-text changes, including provisional keyboard input. */
   onTextChanged?: (change: TextInputChange) => void

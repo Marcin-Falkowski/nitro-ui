@@ -37,14 +37,14 @@ namespace margelo::nitro::renderer {
           return instance_DEFAULT;
         }
         case 1: {
-          static const auto field_NUMBER_PAD = clazz->getStaticField<JKeyboardType>("NUMBER_PAD");
-          static const auto instance_NUMBER_PAD = jni::make_global(clazz->getStaticFieldValue(field_NUMBER_PAD));
-          return instance_NUMBER_PAD;
+          static const auto field_NUMBERPAD = clazz->getStaticField<JKeyboardType>("NUMBERPAD");
+          static const auto instance_NUMBERPAD = jni::make_global(clazz->getStaticFieldValue(field_NUMBERPAD));
+          return instance_NUMBERPAD;
         }
         case 2: {
-          static const auto field_DECIMAL_PAD = clazz->getStaticField<JKeyboardType>("DECIMAL_PAD");
-          static const auto instance_DECIMAL_PAD = jni::make_global(clazz->getStaticFieldValue(field_DECIMAL_PAD));
-          return instance_DECIMAL_PAD;
+          static const auto field_DECIMALPAD = clazz->getStaticField<JKeyboardType>("DECIMALPAD");
+          static const auto instance_DECIMALPAD = jni::make_global(clazz->getStaticFieldValue(field_DECIMALPAD));
+          return instance_DECIMALPAD;
         }
         default: [[unlikely]]
           throw std::invalid_argument("Invalid KeyboardType value: " + std::to_string(value));

@@ -21,35 +21,27 @@ namespace margelo::nitro {
   }
 
   int32_t JSIConverter<jni::local_ref<margelo::nitro::renderer::JKeyboardType>>::valueFromJSI(jsi::Runtime& runtime, const jsi::Value& value) {
-    const auto string = value.asString(runtime).utf8(runtime);
-    switch (hashString(string)) {
-      case hashString("default"): return 0;
-      case hashString("number-pad"): return 1;
-      case hashString("decimal-pad"): return 2;
+    const auto integer = doubleToInt(value.asNumber());
+    switch (integer) {
+      case 0: return 0;
+      case 1: return 1;
+      case 2: return 2;
       default: [[unlikely]]
-        throw std::invalid_argument("Cannot convert \"" + string + "\" to enum KeyboardType - invalid value!");
+        throw std::invalid_argument("Cannot convert " + value.toString(runtime).utf8(runtime) + " to enum KeyboardType - invalid value!");
     }
   }
 
   jsi::Value JSIConverter<jni::local_ref<margelo::nitro::renderer::JKeyboardType>>::toJSI(jsi::Runtime& runtime, jni::alias_ref<margelo::nitro::renderer::JKeyboardType> value) {
-    switch (value->value()) {
-      case 0: return createJSIString<"default">(runtime);
-      case 1: return createJSIString<"number-pad">(runtime);
-      case 2: return createJSIString<"decimal-pad">(runtime);
-      default: [[unlikely]]
-        throw std::invalid_argument("Cannot convert KeyboardType to JS - invalid value: " + std::to_string(value->value()) + "!");
-    }
+    return jsi::Value(value->value());
   }
 
   bool JSIConverter<jni::local_ref<margelo::nitro::renderer::JKeyboardType>>::canConvert(jsi::Runtime& runtime, const jsi::Value& value) {
-    if (!value.isString()) return false;
-    const auto string = value.getString(runtime).utf8(runtime);
-    switch (hashString(string)) {
-      case hashString("default"): return true;
-      case hashString("number-pad"): return true;
-      case hashString("decimal-pad"): return true;
-      default: return false;
-    }
+    if (!value.isNumber()) return false;
+    const double number = value.getNumber();
+    if (!(number >= 0 && number <= 2)) return false;
+    const auto integer = static_cast<int32_t>(number);
+    if (number != integer) return false;
+    return true;
   }
 
 } // namespace margelo::nitro

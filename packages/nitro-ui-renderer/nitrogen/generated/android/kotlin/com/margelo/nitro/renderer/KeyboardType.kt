@@ -17,8 +17,8 @@ import com.facebook.proguard.annotations.DoNotStrip
 @Keep
 enum class KeyboardType(@DoNotStrip @Keep val value: Int) {
   DEFAULT(0),
-  NUMBER_PAD(1),
-  DECIMAL_PAD(2);
+  NUMBERPAD(1),
+  DECIMALPAD(2);
 
   /**
    * Get the String value this KeyboardType represents.
@@ -26,9 +26,9 @@ enum class KeyboardType(@DoNotStrip @Keep val value: Int) {
   val stringValue: String
     get() =
       when (this) {
-        DEFAULT -> "default"
-        NUMBER_PAD -> "number-pad"
-        DECIMAL_PAD -> "decimal-pad"
+        DEFAULT -> "Default"
+        NUMBERPAD -> "NumberPad"
+        DECIMALPAD -> "DecimalPad"
       }
 
   override fun toString(): String = stringValue
@@ -40,9 +40,9 @@ enum class KeyboardType(@DoNotStrip @Keep val value: Int) {
      */
     fun fromString(value: String): KeyboardType? =
       when (value) {
-        "default" -> DEFAULT
-        "number-pad" -> NUMBER_PAD
-        "decimal-pad" -> DECIMAL_PAD
+        "Default" -> DEFAULT
+        "NumberPad" -> NUMBERPAD
+        "DecimalPad" -> DECIMALPAD
         else -> null
       }
   }

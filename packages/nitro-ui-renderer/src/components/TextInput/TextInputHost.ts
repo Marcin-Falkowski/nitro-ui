@@ -2,7 +2,7 @@ import { Application } from '../../hybrids'
 import { registerView } from '../../ViewRegistry'
 import { viewPropsSetters } from '../../ViewPropSetters'
 import type { SharedViewProps } from '../View'
-import type { KeyboardType } from '../../specs/TextInput/TextInput.nitro'
+import { KeyboardType } from '../../specs/TextInput/TextInput.nitro'
 
 /** Construction and view props for the internal TextInput host. */
 export type TextInputHostProps = Omit<SharedViewProps, 'children'> & {
@@ -27,6 +27,6 @@ export const TextInputHost = registerView('TextInput', (props) => {
     input.placeholder = value
   },
   keyboardType(input, value) {
-    input.keyboardType = value ?? 'default'
+    input.keyboardType = value ?? KeyboardType.Default
   },
 })

@@ -174,8 +174,8 @@ private constructor(
         KeyboardType.DEFAULT ->
           if (multiline) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
           else InputType.TYPE_CLASS_TEXT
-        KeyboardType.NUMBER_PAD -> InputType.TYPE_CLASS_NUMBER
-        KeyboardType.DECIMAL_PAD -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        KeyboardType.NUMBERPAD -> InputType.TYPE_CLASS_NUMBER
+        KeyboardType.DECIMALPAD -> InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
       }
 
     fun create(multiline: Boolean): HybridTextInput {

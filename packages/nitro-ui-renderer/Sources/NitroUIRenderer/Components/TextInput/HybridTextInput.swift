@@ -61,8 +61,8 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
       guard keyboardType != oldValue else { return }
       view.keyboardType = switch keyboardType {
       case .default: .default
-      case .numberPad: .numberPad
-      case .decimalPad: .decimalPad
+      case .numberpad: .numberPad
+      case .decimalpad: .decimalPad
       }
       if view.isFirstResponder { view.reloadInputViews() }
     }

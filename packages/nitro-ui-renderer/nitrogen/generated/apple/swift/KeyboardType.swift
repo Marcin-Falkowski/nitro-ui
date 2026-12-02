@@ -8,13 +8,13 @@
 
 
 /**
- * Represents the JS union `KeyboardType`.
+ * Represents the JS enum `KeyboardType`.
  */
 @_expose(Cxx)
 public enum KeyboardType: Int32, CaseIterable, Sendable, CustomStringConvertible {
   case `default` = 0
-  case `numberPad` = 1
-  case `decimalPad` = 2
+  case `numberpad` = 1
+  case `decimalpad` = 2
 
   public static func fromRawValue(_ value: Int32) -> Self {
     return Self(rawValue: value)!
@@ -28,12 +28,12 @@ public extension KeyboardType {
    */
   init?(fromString string: String) {
     switch string {
-      case "default":
+      case "Default":
         self = .default
-      case "number-pad":
-        self = .numberPad
-      case "decimal-pad":
-        self = .decimalPad
+      case "NumberPad":
+        self = .numberpad
+      case "DecimalPad":
+        self = .decimalpad
       default:
         return nil
     }
@@ -45,11 +45,11 @@ public extension KeyboardType {
   var stringValue: String {
     switch self {
       case .default:
-        return "default"
-      case .numberPad:
-        return "number-pad"
-      case .decimalPad:
-        return "decimal-pad"
+        return "Default"
+      case .numberpad:
+        return "NumberPad"
+      case .decimalpad:
+        return "DecimalPad"
     }
   }
 
