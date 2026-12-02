@@ -8,11 +8,20 @@
 namespace margelo::nitro::storage {
 namespace {
 
-  MMKVStore& openStore(const std::string& id) {
+  MMKVStore& openStore(const std::string& id, bool hashId) {
     if (id.empty()) {
       throw std::invalid_argument("MMKV ID must be a nonempty string.");
     }
     initializeMMKVPlatform();
+
+    if (!hashId) {
+      // react-native-mmkv names a store's file after its ID, in the same directory.
+      auto* store = MMKVStore::mmkvWithID(id);
+      if (store == nullptr) {
+        throw std::runtime_error("Could not open MMKV.");
+      }
+      return *store;
+    }
 
     const auto digest = digestMMKVId(id);
     constexpr std::string_view hex = "0123456789abcdef";
@@ -33,7 +42,8 @@ namespace {
 } // namespace
 
 HybridMMKV::HybridMMKV(const std::optional<Configuration>& configuration)
-    : _id(configuration && configuration->id ? *configuration->id : "mmkv.default"), _store(openStore(_id)) {}
+    : _id(configuration && configuration->id ? *configuration->id : "mmkv.default"),
+      _store(openStore(_id, !configuration || configuration->hashId.value_or(true))) {}
 
 std::string HybridMMKV::getId() {
   return _id;
