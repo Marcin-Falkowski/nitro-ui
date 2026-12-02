@@ -114,20 +114,63 @@ NLFrame pixelFrame(NLNode& node, double scale) {
   };
 }
 
-void apply(NLNode& node, const NLNode& root) {
-  if (!node.IsDirty())
-    return;
+NLInsets pixelInsets(NLNode& node, double scale) {
+  const auto edges = unroundedEdges(node);
+  const double left = roundToPixel(edges.left, scale);
+  const double right = roundToPixel(edges.right, scale);
+  const double top = roundToPixel(edges.top, scale);
+  const double bottom = roundToPixel(edges.bottom, scale);
+  // Starlight derives the rounded padding from the rounded absolute content
+  // edges, so the border width cancels out of the combined inset. Rounding the
+  // content edges with the same pure edge function keeps the measured content
+  // size intact inside the padding.
+  const double contentLeft = roundToPixel(edges.left + node.GetLayoutPaddingLeft() + node.GetLayoutBorderLeftWidth(), scale);
+  const double contentRight = roundToPixel(edges.right - node.GetLayoutPaddingRight() - node.GetLayoutBorderRightWidth(), scale);
+  const double contentTop = roundToPixel(edges.top + node.GetLayoutPaddingTop() + node.GetLayoutBorderTopWidth(), scale);
+  const double contentBottom = roundToPixel(edges.bottom - node.GetLayoutPaddingBottom() - node.GetLayoutBorderBottomWidth(), scale);
+  return {
+      static_cast<float>((contentTop - top) / scale),
+      static_cast<float>((right - contentRight) / scale),
+      static_cast<float>((bottom - contentBottom) / scale),
+      static_cast<float>((contentLeft - left) / scale),
+  };
+}
 
-  // Starlight dirties the ancestor path when a descendant changes frame.
-  // Read its result flag before acknowledging the node and descending.
-  const bool changed = node.GetHasNewLayout();
+bool sameFrame(const NLFrame& a, const NLFrame& b) {
+  return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height;
+}
+
+bool sameInsets(const NLInsets& a, const NLInsets& b) {
+  return a.top == b.top && a.right == b.right && a.bottom == b.bottom && a.left == b.left;
+}
+
+void apply(NLNode& node, const NLNode& root) {
   node.MarkUpdated();
-  if (changed && node.applyFrame != nullptr) {
-    const auto frame = pixelFrame(node, node.style.PhysicalPixelsPerLayoutUnit());
-    const float x = &node == &root ? 0.f : frame.x;
-    const float y = &node == &root ? 0.f : frame.y;
-    node.applyFrame(node.frameContext, x, y, frame.width, frame.height);
+  if (node.applyFrame != nullptr) {
+    // Starlight's new-layout flag tracks its own rounded output, but the frame
+    // sent to the view system is rounded independently above. The two can
+    // diverge by a pixel near half-pixel ties, and a frame can also change for
+    // a node Starlight considers unchanged when an ancestor shifted the
+    // subtree by a fraction of a pixel. Compare the corrected output against
+    // the last emitted values instead, like the Yoga provider's applied
+    // frame, so emission follows exactly what the view system was told.
+    const double scale = node.style.PhysicalPixelsPerLayoutUnit();
+    const auto corrected = pixelFrame(node, scale);
+    const NLFrame frame = {
+        &node == &root ? 0.f : corrected.x,
+        &node == &root ? 0.f : corrected.y,
+        corrected.width,
+        corrected.height,
+    };
+    const auto insets = pixelInsets(node, scale);
+    if (!sameFrame(frame, node.appliedFrame) || !sameInsets(insets, node.appliedInsets)) {
+      node.applyFrame(node.frameContext, frame.x, frame.y, frame.width, frame.height);
+      node.appliedFrame = frame;
+      node.appliedInsets = insets;
+    }
   }
+  // Dirty flags propagate towards the ancestors, not towards the descendants
+  // that move with them, so the walk cannot prune clean subtrees.
   for (auto* child = node.FirstChild(); child; child = child->Next()) {
     apply(*static_cast<NLNode*>(child), root);
   }
@@ -191,26 +234,7 @@ NLFrame NLGetFrame(NLNodeRef node) {
 }
 
 NLInsets NLGetInsets(NLNodeRef node) {
-  const double scale = node->style.PhysicalPixelsPerLayoutUnit();
-  const auto edges = unroundedEdges(*node);
-  const double left = roundToPixel(edges.left, scale);
-  const double right = roundToPixel(edges.right, scale);
-  const double top = roundToPixel(edges.top, scale);
-  const double bottom = roundToPixel(edges.bottom, scale);
-  // Starlight derives the rounded padding from the rounded absolute content
-  // edges, so the border width cancels out of the combined inset. Rounding the
-  // content edges with the same pure edge function keeps the measured content
-  // size intact inside the padding.
-  const double contentLeft = roundToPixel(edges.left + node->GetLayoutPaddingLeft() + node->GetLayoutBorderLeftWidth(), scale);
-  const double contentRight = roundToPixel(edges.right - node->GetLayoutPaddingRight() - node->GetLayoutBorderRightWidth(), scale);
-  const double contentTop = roundToPixel(edges.top + node->GetLayoutPaddingTop() + node->GetLayoutBorderTopWidth(), scale);
-  const double contentBottom = roundToPixel(edges.bottom - node->GetLayoutPaddingBottom() - node->GetLayoutBorderBottomWidth(), scale);
-  return {
-      static_cast<float>((contentTop - top) / scale),
-      static_cast<float>((right - contentRight) / scale),
-      static_cast<float>((bottom - contentBottom) / scale),
-      static_cast<float>((contentLeft - left) / scale),
-  };
+  return pixelInsets(*node, node->style.PhysicalPixelsPerLayoutUnit());
 }
 
 NLNodeRef NLParent(NLNodeRef node) {
