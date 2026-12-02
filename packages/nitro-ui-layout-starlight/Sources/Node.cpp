@@ -45,6 +45,15 @@ FloatSize measureView(void* context, const sl::Constraints& constraints, bool) {
   return {size.width, size.height};
 }
 
+float measuredAxisSize(float solved, float rendered, float scale) {
+  constexpr double tolerance = 0.0001;
+  const double solvedPixels = static_cast<double>(solved) * scale;
+  const double renderedPixels = static_cast<double>(rendered) * scale;
+  if (renderedPixels + tolerance >= solvedPixels)
+    return rendered;
+  return static_cast<float>(std::ceil(solvedPixels - tolerance) / scale);
+}
+
 void apply(NLNode& node, const NLNode& root) {
   if (!node.IsDirty())
     return;
@@ -55,9 +64,10 @@ void apply(NLNode& node, const NLNode& root) {
   node.MarkUpdated();
   if (changed && node.applyFrame != nullptr) {
     const auto& frame = node.GetLayoutResult();
+    const auto size = node.renderingSize();
     const float x = &node == &root ? 0.f : frame.offset_.X();
     const float y = &node == &root ? 0.f : frame.offset_.Y();
-    node.applyFrame(node.frameContext, x, y, frame.size_.width_, frame.size_.height_);
+    node.applyFrame(node.frameContext, x, y, size.width_, size.height_);
   }
   for (auto* child = node.FirstChild(); child; child = child->Next()) {
     apply(*static_cast<NLNode*>(child), root);
@@ -74,6 +84,20 @@ NLNode::NLNode(float pixelsPerPoint) : LayoutObject(layoutConfig()), style(defau
   SetLayoutStyle(&style);
   SetContext(this);
   MarkDirty();
+}
+
+FloatSize NLNode::renderingSize() const {
+  auto size = layout_result_.size_;
+  if (measure == nullptr)
+    return size;
+  const float scale = style.PhysicalPixelsPerLayoutUnit();
+  if (!std::isfinite(scale) || scale <= 0.f)
+    return size;
+  // TODO: Remove when Starlight preserves measured leaf sizes in RoundToPixelGrid.
+  // Upstream issue: https://github.com/lynx-family/lynx/issues/11496
+  size.width_ = measuredAxisSize(GetBorderBoundWidth(), size.width_, scale);
+  size.height_ = measuredAxisSize(GetBorderBoundHeight(), size.height_, scale);
+  return size;
 }
 
 NLNodeRef NLCreate(float pixelsPerPoint) {
@@ -119,7 +143,8 @@ bool NLIsDirty(NLNodeRef node) {
 
 NLFrame NLGetFrame(NLNodeRef node) {
   const auto& frame = node->GetLayoutResult();
-  return {frame.offset_.X(), frame.offset_.Y(), frame.size_.width_, frame.size_.height_};
+  const auto size = node->renderingSize();
+  return {frame.offset_.X(), frame.offset_.Y(), size.width_, size.height_};
 }
 
 NLInsets NLGetInsets(NLNodeRef node) {
