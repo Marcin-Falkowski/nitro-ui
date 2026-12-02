@@ -40,9 +40,8 @@
 #include <NitroUIRenderer/private/JHybridScreenSpec.hpp>
 #include <NitroUIRenderer/private/JHybridScrollViewSpec.hpp>
 #include <NitroUIRenderer/private/JHybridScrollViewContentSpec.hpp>
-#include <NitroUIRenderer/private/JCallback_TextInputEditResult_TextInputEdit.hpp>
+#include <NitroUIRenderer/private/JCallback_std__string_TextInputEdit.hpp>
 #include <NitroUIRenderer/private/JCallback_void_TextInputChange.hpp>
-#include <NitroUIRenderer/private/JCallback_void_bool.hpp>
 #include <NitroUIRenderer/private/JHybridViewControllerSpec.hpp>
 #include <NitroUIRenderer/private/JCallback_void_double.hpp>
 #include <NitroUIRenderer/private/JCallback_void_EdgeInsets.hpp>
@@ -83,9 +82,8 @@ namespace margelo::nitro::renderer {
     margelo::nitro::renderer::JHybridScreenSpec::CxxPart::registerNatives();
     margelo::nitro::renderer::JHybridScrollViewSpec::CxxPart::registerNatives();
     margelo::nitro::renderer::JHybridScrollViewContentSpec::CxxPart::registerNatives();
-    margelo::nitro::renderer::JCallback_TextInputEditResult_TextInputEdit::registerNatives();
+    margelo::nitro::renderer::JCallback_std__string_TextInputEdit::registerNatives();
     margelo::nitro::renderer::JCallback_void_TextInputChange::registerNatives();
-    margelo::nitro::renderer::JCallback_void_bool::registerNatives();
     margelo::nitro::renderer::JHybridViewControllerSpec::CxxPart::registerNatives();
     margelo::nitro::renderer::JCallback_void_double::registerNatives();
     margelo::nitro::renderer::JCallback_void_EdgeInsets::registerNatives();

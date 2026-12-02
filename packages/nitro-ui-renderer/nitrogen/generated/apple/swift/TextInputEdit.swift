@@ -12,23 +12,15 @@ internal import CxxStdlib
 public struct TextInputEdit: Equatable, Hashable, Sendable {
   public let text: String
   public let proposedText: String
-  public let range: TextRange
-  public let insertedText: String
-  public let inputType: EditInputType
-  public let selection: TextRange?
 
-  public init(text: String, proposedText: String, range: TextRange, insertedText: String, inputType: EditInputType, selection: TextRange?) {
+  public init(text: String, proposedText: String) {
     self.text = text
     self.proposedText = proposedText
-    self.range = range
-    self.insertedText = insertedText
-    self.inputType = inputType
-    self.selection = selection
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ text: String, _ proposedText: String, _ range: TextRange, _ insertedText: String, _ inputType: EditInputType, _ selection: TextRange?) -> Self {
-    return Self(text: text, proposedText: proposedText, range: range, insertedText: insertedText, inputType: inputType, selection: selection)
+  public static func init_cxx(_ text: String, _ proposedText: String) -> Self {
+    return Self(text: text, proposedText: proposedText)
   }
 
   @_spi(NitroCxx)
@@ -39,25 +31,5 @@ public struct TextInputEdit: Equatable, Hashable, Sendable {
   @_spi(NitroCxx)
   public borrowing func getProposedText_cxx() -> String {
     return self.proposedText
-  }
-
-  @_spi(NitroCxx)
-  public borrowing func getRange_cxx() -> TextRange {
-    return self.range
-  }
-
-  @_spi(NitroCxx)
-  public borrowing func getInsertedText_cxx() -> String {
-    return self.insertedText
-  }
-
-  @_spi(NitroCxx)
-  public borrowing func getInputType_cxx() -> EditInputType {
-    return self.inputType
-  }
-
-  @_spi(NitroCxx)
-  public borrowing func getSelection_cxx() -> TextRange? {
-    return self.selection
   }
 }

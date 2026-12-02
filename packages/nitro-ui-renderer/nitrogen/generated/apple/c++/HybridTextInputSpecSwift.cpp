@@ -46,175 +46,16 @@ namespace margelo::nitro::renderer {
     return _swiftPart.getIsFocused();
   }
 
-  swift::Optional<double> HybridTextInputSpecSwift::getColor() {
-    return _swiftPart.getColor();
-  }
-
-  void HybridTextInputSpecSwift::setColor(const swift::Optional<double>& color) {
-    return _swiftPart.setColor(color);
-  }
-
-  swift::Optional<double> HybridTextInputSpecSwift::getPlaceholderColor() {
-    return _swiftPart.getPlaceholderColor();
-  }
-
-  void HybridTextInputSpecSwift::setPlaceholderColor(const swift::Optional<double>& placeholderColor) {
-    return _swiftPart.setPlaceholderColor(placeholderColor);
-  }
-
-  swift::Optional<double> HybridTextInputSpecSwift::getFontSize() {
-    return _swiftPart.getFontSize();
-  }
-
-  void HybridTextInputSpecSwift::setFontSize(const swift::Optional<double>& fontSize) {
-    return _swiftPart.setFontSize(fontSize);
-  }
-
-  swift::Optional<::NitroUIRenderer::FontWeight> HybridTextInputSpecSwift::getFontWeight() {
-    return _swiftPart.getFontWeight();
-  }
-
-  void HybridTextInputSpecSwift::setFontWeight(const swift::Optional<::NitroUIRenderer::FontWeight>& fontWeight) {
-    return _swiftPart.setFontWeight(fontWeight);
-  }
-
-  swift::Optional<swift::String> HybridTextInputSpecSwift::getFont() {
-    return _swiftPart.getFont();
-  }
-
-  void HybridTextInputSpecSwift::setFont(const swift::Optional<swift::String>& font) {
-    return _swiftPart.setFont(font);
-  }
-
-  swift::Optional<::NitroUIRenderer::TextAlignment> HybridTextInputSpecSwift::getTextAlign() {
-    return _swiftPart.getTextAlign();
-  }
-
-  void HybridTextInputSpecSwift::setTextAlign(const swift::Optional<::NitroUIRenderer::TextAlignment>& textAlign) {
-    return _swiftPart.setTextAlign(textAlign);
-  }
-
-  swift::Optional<double> HybridTextInputSpecSwift::getSelectionColor() {
-    return _swiftPart.getSelectionColor();
-  }
-
-  void HybridTextInputSpecSwift::setSelectionColor(const swift::Optional<double>& selectionColor) {
-    return _swiftPart.setSelectionColor(selectionColor);
-  }
-
-  swift::Optional<::NitroUIRenderer::InputMode> HybridTextInputSpecSwift::getInputMode() {
-    return _swiftPart.getInputMode();
-  }
-
-  void HybridTextInputSpecSwift::setInputMode(const swift::Optional<::NitroUIRenderer::InputMode>& inputMode) {
-    return _swiftPart.setInputMode(inputMode);
-  }
-
-  swift::Optional<::NitroUIRenderer::AutoCapitalize> HybridTextInputSpecSwift::getAutoCapitalize() {
-    return _swiftPart.getAutoCapitalize();
-  }
-
-  void HybridTextInputSpecSwift::setAutoCapitalize(const swift::Optional<::NitroUIRenderer::AutoCapitalize>& autoCapitalize) {
-    return _swiftPart.setAutoCapitalize(autoCapitalize);
-  }
-
-  swift::Optional<bool> HybridTextInputSpecSwift::getAutoCorrect() {
-    return _swiftPart.getAutoCorrect();
-  }
-
-  void HybridTextInputSpecSwift::setAutoCorrect(const swift::Optional<bool>& autoCorrect) {
-    return _swiftPart.setAutoCorrect(autoCorrect);
-  }
-
-  swift::Optional<bool> HybridTextInputSpecSwift::getSpellCheck() {
-    return _swiftPart.getSpellCheck();
-  }
-
-  void HybridTextInputSpecSwift::setSpellCheck(const swift::Optional<bool>& spellCheck) {
-    return _swiftPart.setSpellCheck(spellCheck);
-  }
-
-  swift::Optional<bool> HybridTextInputSpecSwift::getSecureTextEntry() {
-    return _swiftPart.getSecureTextEntry();
-  }
-
-  void HybridTextInputSpecSwift::setSecureTextEntry(const swift::Optional<bool>& secureTextEntry) {
-    return _swiftPart.setSecureTextEntry(secureTextEntry);
-  }
-
-  swift::Optional<::NitroUIRenderer::AutoComplete> HybridTextInputSpecSwift::getAutoComplete() {
-    return _swiftPart.getAutoComplete();
-  }
-
-  void HybridTextInputSpecSwift::setAutoComplete(const swift::Optional<::NitroUIRenderer::AutoComplete>& autoComplete) {
-    return _swiftPart.setAutoComplete(autoComplete);
-  }
-
-  swift::Optional<::NitroUIRenderer::EnterKeyHint> HybridTextInputSpecSwift::getEnterKeyHint() {
-    return _swiftPart.getEnterKeyHint();
-  }
-
-  void HybridTextInputSpecSwift::setEnterKeyHint(const swift::Optional<::NitroUIRenderer::EnterKeyHint>& enterKeyHint) {
-    return _swiftPart.setEnterKeyHint(enterKeyHint);
-  }
-
-  swift::Optional<::NitroUIRenderer::SubmitBehavior> HybridTextInputSpecSwift::getSubmitBehavior() {
-    return _swiftPart.getSubmitBehavior();
-  }
-
-  void HybridTextInputSpecSwift::setSubmitBehavior(const swift::Optional<::NitroUIRenderer::SubmitBehavior>& submitBehavior) {
-    return _swiftPart.setSubmitBehavior(submitBehavior);
-  }
-
-  swift::Optional<bool> HybridTextInputSpecSwift::getReadOnly() {
-    return _swiftPart.getReadOnly();
-  }
-
-  void HybridTextInputSpecSwift::setReadOnly(const swift::Optional<bool>& readOnly) {
-    return _swiftPart.setReadOnly(readOnly);
-  }
-
-  swift::Optional<bool> HybridTextInputSpecSwift::getSelectTextOnFocus() {
-    return _swiftPart.getSelectTextOnFocus();
-  }
-
-  void HybridTextInputSpecSwift::setSelectTextOnFocus(const swift::Optional<bool>& selectTextOnFocus) {
-    return _swiftPart.setSelectTextOnFocus(selectTextOnFocus);
-  }
-
-  swift::Optional<bool> HybridTextInputSpecSwift::getCaretHidden() {
-    return _swiftPart.getCaretHidden();
-  }
-
-  void HybridTextInputSpecSwift::setCaretHidden(const swift::Optional<bool>& caretHidden) {
-    return _swiftPart.setCaretHidden(caretHidden);
-  }
-
-  swift::Optional<double> HybridTextInputSpecSwift::getMaxLength() {
-    return _swiftPart.getMaxLength();
-  }
-
-  void HybridTextInputSpecSwift::setMaxLength(const swift::Optional<double>& maxLength) {
-    return _swiftPart.setMaxLength(maxLength);
-  }
-
   // Methods
 
-  void HybridTextInputSpecSwift::setText(const swift::String& text, const swift::Optional<::NitroUIRenderer::TextRange>& selection) {
-    auto __result = _swiftPart.setText(text, selection);
+  void HybridTextInputSpecSwift::setText(const swift::String& text) {
+    auto __result = _swiftPart.setText(text);
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
     }
   }
 
-  void HybridTextInputSpecSwift::setSelection(double start, double end) {
-    auto __result = _swiftPart.setSelection(start, end);
-    if (__result.hasError()) [[unlikely]] {
-      std::rethrow_exception(__result.error());
-    }
-  }
-
-  void HybridTextInputSpecSwift::setOnBeforeTextChange(const swift::Optional<Callback<::NitroUIRenderer::TextInputEditResult(const ::NitroUIRenderer::TextInputEdit&)>>& callback) {
+  void HybridTextInputSpecSwift::setOnBeforeTextChange(const swift::Optional<Callback<swift::String(const ::NitroUIRenderer::TextInputEdit&)>>& callback) {
     auto __result = _swiftPart.setOnBeforeTextChange(callback);
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
@@ -261,30 +102,6 @@ namespace margelo::nitro::renderer {
     return std::move(__result.value());
   }
 
-  ::NitroUIRenderer::ListenerSubscription HybridTextInputSpecSwift::addOnFocusChangedListener(const Callback<void(bool)>& listener) {
-    auto __result = ([&](const void* listener) {
-      return receiveSwiftResult<::NitroUIRenderer::ListenerSubscription>([&](const void* __onResult) {
-        return _swiftPart.addOnFocusChangedListener(listener, __onResult);
-      });
-    })(std::addressof(listener));
-    if (__result.hasError()) [[unlikely]] {
-      std::rethrow_exception(__result.error());
-    }
-    return std::move(__result.value());
-  }
-
-  ::NitroUIRenderer::ListenerSubscription HybridTextInputSpecSwift::addOnSubmitEditingListener(const Callback<void(const ::NitroUIRenderer::TextInputChange&)>& listener) {
-    auto __result = ([&](const void* listener) {
-      return receiveSwiftResult<::NitroUIRenderer::ListenerSubscription>([&](const void* __onResult) {
-        return _swiftPart.addOnSubmitEditingListener(listener, __onResult);
-      });
-    })(std::addressof(listener));
-    if (__result.hasError()) [[unlikely]] {
-      std::rethrow_exception(__result.error());
-    }
-    return std::move(__result.value());
-  }
-
   ::NitroUIRenderer::ListenerSubscription HybridTextInputSpecSwift::addOnLayoutInvalidatedListener(const Callback<void()>& listener) {
     auto __result = ([&](const void* listener) {
       return receiveSwiftResult<::NitroUIRenderer::ListenerSubscription>([&](const void* __onResult) {
@@ -305,34 +122,12 @@ namespace margelo::nitro::renderer {
       clazz.registerHybridProperty("markedTextRange", &HybridTextInputSpecSwift::getMarkedTextRange);
       clazz.registerHybridProperty("placeholder", &HybridTextInputSpecSwift::getPlaceholder, &HybridTextInputSpecSwift::setPlaceholder);
       clazz.registerHybridProperty("isFocused", &HybridTextInputSpecSwift::getIsFocused);
-      clazz.registerHybridProperty("color", &HybridTextInputSpecSwift::getColor, &HybridTextInputSpecSwift::setColor);
-      clazz.registerHybridProperty("placeholderColor", &HybridTextInputSpecSwift::getPlaceholderColor, &HybridTextInputSpecSwift::setPlaceholderColor);
-      clazz.registerHybridProperty("fontSize", &HybridTextInputSpecSwift::getFontSize, &HybridTextInputSpecSwift::setFontSize);
-      clazz.registerHybridProperty("fontWeight", &HybridTextInputSpecSwift::getFontWeight, &HybridTextInputSpecSwift::setFontWeight);
-      clazz.registerHybridProperty("font", &HybridTextInputSpecSwift::getFont, &HybridTextInputSpecSwift::setFont);
-      clazz.registerHybridProperty("textAlign", &HybridTextInputSpecSwift::getTextAlign, &HybridTextInputSpecSwift::setTextAlign);
-      clazz.registerHybridProperty("selectionColor", &HybridTextInputSpecSwift::getSelectionColor, &HybridTextInputSpecSwift::setSelectionColor);
-      clazz.registerHybridProperty("inputMode", &HybridTextInputSpecSwift::getInputMode, &HybridTextInputSpecSwift::setInputMode);
-      clazz.registerHybridProperty("autoCapitalize", &HybridTextInputSpecSwift::getAutoCapitalize, &HybridTextInputSpecSwift::setAutoCapitalize);
-      clazz.registerHybridProperty("autoCorrect", &HybridTextInputSpecSwift::getAutoCorrect, &HybridTextInputSpecSwift::setAutoCorrect);
-      clazz.registerHybridProperty("spellCheck", &HybridTextInputSpecSwift::getSpellCheck, &HybridTextInputSpecSwift::setSpellCheck);
-      clazz.registerHybridProperty("secureTextEntry", &HybridTextInputSpecSwift::getSecureTextEntry, &HybridTextInputSpecSwift::setSecureTextEntry);
-      clazz.registerHybridProperty("autoComplete", &HybridTextInputSpecSwift::getAutoComplete, &HybridTextInputSpecSwift::setAutoComplete);
-      clazz.registerHybridProperty("enterKeyHint", &HybridTextInputSpecSwift::getEnterKeyHint, &HybridTextInputSpecSwift::setEnterKeyHint);
-      clazz.registerHybridProperty("submitBehavior", &HybridTextInputSpecSwift::getSubmitBehavior, &HybridTextInputSpecSwift::setSubmitBehavior);
-      clazz.registerHybridProperty("readOnly", &HybridTextInputSpecSwift::getReadOnly, &HybridTextInputSpecSwift::setReadOnly);
-      clazz.registerHybridProperty("selectTextOnFocus", &HybridTextInputSpecSwift::getSelectTextOnFocus, &HybridTextInputSpecSwift::setSelectTextOnFocus);
-      clazz.registerHybridProperty("caretHidden", &HybridTextInputSpecSwift::getCaretHidden, &HybridTextInputSpecSwift::setCaretHidden);
-      clazz.registerHybridProperty("maxLength", &HybridTextInputSpecSwift::getMaxLength, &HybridTextInputSpecSwift::setMaxLength);
       clazz.registerHybridMethod("setText", &HybridTextInputSpecSwift::setText);
-      clazz.registerHybridMethod("setSelection", &HybridTextInputSpecSwift::setSelection);
       clazz.registerHybridMethod("setOnBeforeTextChange", &HybridTextInputSpecSwift::setOnBeforeTextChange);
       clazz.registerHybridMethod("focus", &HybridTextInputSpecSwift::focus);
       clazz.registerHybridMethod("blur", &HybridTextInputSpecSwift::blur);
       clazz.registerHybridMethod("addOnTextChangedListener", &HybridTextInputSpecSwift::addOnTextChangedListener);
       clazz.registerHybridMethod("addOnSelectionChangedListener", &HybridTextInputSpecSwift::addOnSelectionChangedListener);
-      clazz.registerHybridMethod("addOnFocusChangedListener", &HybridTextInputSpecSwift::addOnFocusChangedListener);
-      clazz.registerHybridMethod("addOnSubmitEditingListener", &HybridTextInputSpecSwift::addOnSubmitEditingListener);
       clazz.registerHybridMethod("addOnLayoutInvalidatedListener", &HybridTextInputSpecSwift::addOnLayoutInvalidatedListener);
     });
     return hybridClass;

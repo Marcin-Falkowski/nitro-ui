@@ -19,21 +19,12 @@
 #include <NitroUIRenderer/private/JTextRange.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
-#include <NitroUIRenderer/private/JFontWeight.hpp>
-#include <NitroUIRenderer/private/JTextAlignment.hpp>
-#include <NitroUIRenderer/private/JInputMode.hpp>
-#include <NitroUIRenderer/private/JAutoCapitalize.hpp>
-#include <NitroUIRenderer/private/JAutoComplete.hpp>
-#include <NitroUIRenderer/private/JEnterKeyHint.hpp>
-#include <NitroUIRenderer/private/JSubmitBehavior.hpp>
 #include <NitroUIRenderer/private/JListenerSubscription.hpp>
-#include <NitroUIRenderer/private/JCallback_TextInputEditResult_TextInputEdit.hpp>
+#include <NitroUIRenderer/private/JCallback_std__string_TextInputEdit.hpp>
 #include <NitroModules/JNIConverter+Callback.hpp>
-#include <NitroUIRenderer/private/JTextInputEditResult.hpp>
 #include <NitroUIRenderer/private/JTextInputEdit.hpp>
 #include <NitroUIRenderer/private/JCallback_void_TextInputChange.hpp>
 #include <NitroUIRenderer/private/JTextInputChange.hpp>
-#include <NitroUIRenderer/private/JCallback_void_bool.hpp>
 #include <NitroUIRenderer/private/JCallback_void.hpp>
 #include <NitroUIRenderer/private/JHybridViewSpec.hpp>
 
@@ -84,56 +75,15 @@ namespace margelo::nitro::renderer {
     jni::local_ref<JOptional<jni::JString>> getPlaceholder();
     void setPlaceholder(const jni::local_ref<JOptional<jni::JString>>& placeholder);
     jboolean getIsFocused();
-    jni::local_ref<JOptional<jni::JDouble>> getColor();
-    void setColor(const jni::local_ref<JOptional<jni::JDouble>>& color);
-    jni::local_ref<JOptional<jni::JDouble>> getPlaceholderColor();
-    void setPlaceholderColor(const jni::local_ref<JOptional<jni::JDouble>>& placeholderColor);
-    jni::local_ref<JOptional<jni::JDouble>> getFontSize();
-    void setFontSize(const jni::local_ref<JOptional<jni::JDouble>>& fontSize);
-    jni::local_ref<JOptional<JFontWeight>> getFontWeight();
-    void setFontWeight(const jni::local_ref<JOptional<JFontWeight>>& fontWeight);
-    jni::local_ref<JOptional<jni::JString>> getFont();
-    void setFont(const jni::local_ref<JOptional<jni::JString>>& font);
-    jni::local_ref<JOptional<JTextAlignment>> getTextAlign();
-    void setTextAlign(const jni::local_ref<JOptional<JTextAlignment>>& textAlign);
-    jni::local_ref<JOptional<jni::JDouble>> getSelectionColor();
-    void setSelectionColor(const jni::local_ref<JOptional<jni::JDouble>>& selectionColor);
-    jni::local_ref<JOptional<JInputMode>> getInputMode();
-    void setInputMode(const jni::local_ref<JOptional<JInputMode>>& inputMode);
-    jni::local_ref<JOptional<JAutoCapitalize>> getAutoCapitalize();
-    void setAutoCapitalize(const jni::local_ref<JOptional<JAutoCapitalize>>& autoCapitalize);
-    jni::local_ref<JOptional<jni::JBoolean>> getAutoCorrect();
-    void setAutoCorrect(const jni::local_ref<JOptional<jni::JBoolean>>& autoCorrect);
-    jni::local_ref<JOptional<jni::JBoolean>> getSpellCheck();
-    void setSpellCheck(const jni::local_ref<JOptional<jni::JBoolean>>& spellCheck);
-    jni::local_ref<JOptional<jni::JBoolean>> getSecureTextEntry();
-    void setSecureTextEntry(const jni::local_ref<JOptional<jni::JBoolean>>& secureTextEntry);
-    jni::local_ref<JOptional<JAutoComplete>> getAutoComplete();
-    void setAutoComplete(const jni::local_ref<JOptional<JAutoComplete>>& autoComplete);
-    jni::local_ref<JOptional<JEnterKeyHint>> getEnterKeyHint();
-    void setEnterKeyHint(const jni::local_ref<JOptional<JEnterKeyHint>>& enterKeyHint);
-    jni::local_ref<JOptional<JSubmitBehavior>> getSubmitBehavior();
-    void setSubmitBehavior(const jni::local_ref<JOptional<JSubmitBehavior>>& submitBehavior);
-    jni::local_ref<JOptional<jni::JBoolean>> getReadOnly();
-    void setReadOnly(const jni::local_ref<JOptional<jni::JBoolean>>& readOnly);
-    jni::local_ref<JOptional<jni::JBoolean>> getSelectTextOnFocus();
-    void setSelectTextOnFocus(const jni::local_ref<JOptional<jni::JBoolean>>& selectTextOnFocus);
-    jni::local_ref<JOptional<jni::JBoolean>> getCaretHidden();
-    void setCaretHidden(const jni::local_ref<JOptional<jni::JBoolean>>& caretHidden);
-    jni::local_ref<JOptional<jni::JDouble>> getMaxLength();
-    void setMaxLength(const jni::local_ref<JOptional<jni::JDouble>>& maxLength);
 
   public:
     // Methods
-    void setText(const jni::local_ref<jni::JString>& text, const jni::local_ref<JOptional<JTextRange>>& selection);
-    void setSelection(jdouble start, jdouble end);
-    void setOnBeforeTextChange(const jni::local_ref<JOptional<JCallback<margelo::nitro::renderer::JCallback_TextInputEditResult_TextInputEdit::JavaPart>>>& callback);
+    void setText(const jni::local_ref<jni::JString>& text);
+    void setOnBeforeTextChange(const jni::local_ref<JOptional<JCallback<margelo::nitro::renderer::JCallback_std__string_TextInputEdit::JavaPart>>>& callback);
     jboolean focus();
     jboolean blur();
     jni::local_ref<JListenerSubscription> addOnTextChangedListener(const jni::local_ref<JCallback<margelo::nitro::renderer::JCallback_void_TextInputChange::JavaPart>>& listener);
     jni::local_ref<JListenerSubscription> addOnSelectionChangedListener(const jni::local_ref<JCallback<margelo::nitro::renderer::JCallback_void_TextInputChange::JavaPart>>& listener);
-    jni::local_ref<JListenerSubscription> addOnFocusChangedListener(const jni::local_ref<JCallback<margelo::nitro::renderer::JCallback_void_bool::JavaPart>>& listener);
-    jni::local_ref<JListenerSubscription> addOnSubmitEditingListener(const jni::local_ref<JCallback<margelo::nitro::renderer::JCallback_void_TextInputChange::JavaPart>>& listener);
     jni::local_ref<JListenerSubscription> addOnLayoutInvalidatedListener(const jni::local_ref<JCallback<margelo::nitro::renderer::JCallback_void::JavaPart>>& listener);
 
   public:

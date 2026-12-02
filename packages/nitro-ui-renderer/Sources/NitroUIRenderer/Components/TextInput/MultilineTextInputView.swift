@@ -1,14 +1,7 @@
 internal import UIKit
 
 final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDelegate {
-  var caretHidden = false
-  var isReadOnly = false
-  var accessibilityError: String?
   var onBeforeTextChange: ((NSRange, String) -> Bool)?
-  var pendingInputType: EditInputType?
-  var onFocusChange: ((Bool) -> Void)?
-  var onReturn: (() -> Void)?
-  var onWindowChange: (() -> Void)?
   private let placeholderLabel = UILabel()
   private var onChange: (() -> Void)?
 
@@ -19,16 +12,15 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
 
   var placeholder: String? {
     get { return placeholderLabel.text }
-    set { placeholderLabel.text = newValue }
+    set {
+      placeholderLabel.text = newValue
+      accessibilityLabel = newValue
+    }
   }
 
   var contentInsets: UIEdgeInsets {
     get { return textContainerInset }
     set { textContainerInset = newValue }
-  }
-
-  override var textAlignment: NSTextAlignment {
-    didSet { placeholderLabel.textAlignment = textAlignment }
   }
 
   func observeChanges(_ listener: @escaping () -> Void) {
@@ -45,69 +37,6 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
 
   func updatePlaceholder() {
     placeholderLabel.isHidden = hasText
-  }
-
-  func setPlaceholder(_ text: String?, color: UIColor?) {
-    placeholder = text
-    placeholderLabel.textColor = color ?? .placeholderText
-    setNeedsLayout()
-  }
-
-  func apply(traits: InputTraits) {
-    keyboardType = traits.keyboardType
-    returnKeyType = traits.returnKeyType
-    autocapitalizationType = traits.autocapitalizationType
-    autocorrectionType = traits.autocorrectionType
-    spellCheckingType = traits.spellCheckingType
-    textContentType = traits.textContentType
-    isSecureTextEntry = traits.isSecureTextEntry
-    let keyboardView = traits.hidesKeyboard ? UIView(frame: .zero) : nil
-    // A suppressed keyboard keeps its empty input view; restoring it brings back this one.
-    if KeyboardDismissal.shared.replaceSuppressedInputView(keyboardView, for: self) == false {
-      inputView = keyboardView
-    }
-    if isFirstResponder {
-      reloadInputViews()
-    }
-  }
-
-  /// Appends the accessibility error, when there is one, to the value VoiceOver reads.
-  override var accessibilityValue: String? {
-    get {
-      guard let accessibilityError else { return super.accessibilityValue }
-      return [super.accessibilityValue, accessibilityError].compactMap { $0 }.filter { $0.isEmpty == false }.joined(separator: ", ")
-    }
-    set { super.accessibilityValue = newValue }
-  }
-
-  override func deleteBackward() {
-    withInputType(.deletecontentbackward) { super.deleteBackward() }
-  }
-
-  override func paste(_ sender: Any?) {
-    withInputType(.insertfrompaste) { super.paste(sender) }
-  }
-
-  override func pasteAndMatchStyle(_ sender: Any?) {
-    withInputType(.insertfrompaste) { super.pasteAndMatchStyle(sender) }
-  }
-
-  override func cut(_ sender: Any?) {
-    withInputType(.deletebycut) { super.cut(sender) }
-  }
-
-  override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-    guard isForwardDelete(presses) else { return super.pressesBegan(presses, with: event) }
-    withInputType(.deletecontentforward) { super.pressesBegan(presses, with: event) }
-  }
-
-  override func caretRect(for position: UITextPosition) -> CGRect {
-    return caretHidden ? .zero : super.caretRect(for: position)
-  }
-
-  override func didMoveToWindow() {
-    super.didMoveToWindow()
-    onWindowChange?()
   }
 
   override func sizeThatFits(_ size: CGSize) -> CGSize {
@@ -141,13 +70,5 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
 
   func textViewDidChangeSelection(_ textView: UITextView) {
     onChange?()
-  }
-
-  func textViewDidBeginEditing(_ textView: UITextView) {
-    onFocusChange?(true)
-  }
-
-  func textViewDidEndEditing(_ textView: UITextView) {
-    onFocusChange?(false)
   }
 }

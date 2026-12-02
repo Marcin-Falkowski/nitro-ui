@@ -22,38 +22,18 @@ data class TextInputEdit(
   val text: String,
   @DoNotStrip
   @Keep
-  val proposedText: String,
-  @DoNotStrip
-  @Keep
-  val range: TextRange,
-  @DoNotStrip
-  @Keep
-  val insertedText: String,
-  @DoNotStrip
-  @Keep
-  val inputType: EditInputType,
-  @DoNotStrip
-  @Keep
-  val selection: TextRange?
+  val proposedText: String
 ) {
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
     if (other !is TextInputEdit) return false
     return this.text == other.text
       && this.proposedText == other.proposedText
-      && this.range == other.range
-      && this.insertedText == other.insertedText
-      && this.inputType == other.inputType
-      && (this.selection == null && other.selection == null || this.selection != null && other.selection != null && this.selection == other.selection)
   }
 
   override fun hashCode(): Int {
     var result = this.text.hashCode()
     result = 31 * result + this.proposedText.hashCode()
-    result = 31 * result + this.range.hashCode()
-    result = 31 * result + this.insertedText.hashCode()
-    result = 31 * result + this.inputType.hashCode()
-    result = 31 * result + (if (this.selection != null) this.selection.hashCode() else 0)
     return result
   }
 
@@ -65,8 +45,8 @@ data class TextInputEdit(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(text: String, proposedText: String, range: TextRange, insertedText: String, inputType: EditInputType, selection: TextRange?): TextInputEdit {
-      return TextInputEdit(text, proposedText, range, insertedText, inputType, selection)
+    private fun fromCpp(text: String, proposedText: String): TextInputEdit {
+      return TextInputEdit(text, proposedText)
     }
   }
 }

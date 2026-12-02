@@ -53,22 +53,11 @@ internal class TextInputConnection(
   }
 
   override fun deleteSurroundingText(beforeLength: Int, afterLength: Int) = mutate {
-    editor.withInputType(deleteDirection(beforeLength, afterLength)) {
-      super.deleteSurroundingText(beforeLength, afterLength)
-    }
+    super.deleteSurroundingText(beforeLength, afterLength)
   }
 
   override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int) = mutate {
-    editor.withInputType(deleteDirection(beforeLength, afterLength)) {
-      super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
-    }
-  }
-
-  /** The direction of an IME delete, or null when it removes text on both sides of the caret. */
-  private fun deleteDirection(beforeLength: Int, afterLength: Int): EditInputType? = when {
-    beforeLength > 0 && afterLength == 0 -> EditInputType.DELETECONTENTBACKWARD
-    afterLength > 0 && beforeLength == 0 -> EditInputType.DELETECONTENTFORWARD
-    else -> null
+    super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
   }
 
   override fun setSelection(start: Int, end: Int) = mutate { super.setSelection(start, end) }
@@ -98,9 +87,5 @@ internal class TextInputConnection(
     text: CharSequence,
     newCursorPosition: Int,
     textAttribute: TextAttribute?,
-  ) = mutate {
-    editor.withInputType(EditInputType.INSERTREPLACEMENTTEXT) {
-      super.replaceText(start, end, text, newCursorPosition, textAttribute)
-    }
-  }
+  ) = mutate { super.replaceText(start, end, text, newCursorPosition, textAttribute) }
 }

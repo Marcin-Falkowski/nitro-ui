@@ -50,11 +50,9 @@
 #include <NitroUIRenderer/private/HybridScreenSpecSwift.hpp>
 #include <NitroUIRenderer/private/HybridScrollViewSpecSwift.hpp>
 #include <NitroUIRenderer/private/HybridScrollViewContentSpecSwift.hpp>
+#include <NitroUIRenderer/private/TextInputEdit-Swift.hpp>
 #include <NitroUIRenderer/private/TextRange-Swift.hpp>
 #include <NitroModules/JSIConverter+SwiftOptional.hpp>
-#include <NitroUIRenderer/private/TextInputEditResult-Swift.hpp>
-#include <NitroUIRenderer/private/EditInputType-Swift.hpp>
-#include <NitroUIRenderer/private/TextInputEdit-Swift.hpp>
 #include <NitroUIRenderer/private/TextInputChange-Swift.hpp>
 #include <NitroUIRenderer/private/HybridViewControllerSpecSwift.hpp>
 #include <NitroUIRenderer/private/EdgeInsets-Swift.hpp>
@@ -694,25 +692,7 @@ namespace margelo::nitro::renderer::swift_bridge {
     return value;
   }
 
-  Promise___NitroUIRenderer__TextInputEditResult create_Promise___NitroUIRenderer__TextInputEditResult() { return Promise___NitroUIRenderer__TextInputEditResult::pending(); }
-
-  void reject_Promise___NitroUIRenderer__TextInputEditResult(const Promise___NitroUIRenderer__TextInputEditResult& promise, std::exception_ptr error) { promise.reject(std::move(error)); }
-
-  void listenRejected_Promise___NitroUIRenderer__TextInputEditResult(const Promise___NitroUIRenderer__TextInputEditResult& promise, std::function<void(const std::exception_ptr&)> listener) { promise.addOnRejectedListener(std::move(listener)); }
-
-  void resolve_Promise___NitroUIRenderer__TextInputEditResult(const Promise___NitroUIRenderer__TextInputEditResult& promise, const void* NON_NULL value) {
-    promise.resolve(NitroModules::copySwiftValue<::NitroUIRenderer::TextInputEditResult>(value));
-  }
-
-  void listen_Promise___NitroUIRenderer__TextInputEditResult(const Promise___NitroUIRenderer__TextInputEditResult& promise, std::function<void(const void* NON_NULL)> listener) {
-    promise.addOnResolvedListener([listener = std::move(listener)](const ::NitroUIRenderer::TextInputEditResult& value) {
-      NitroModules::withSwiftValue(value, [&](const void* pointer) {
-        listener(pointer);
-      });
-    });
-  }
-
-  Result<void, margelo::nitro::renderer::swift_bridge::ResultTag> callSync_Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit(const Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0, void* NON_NULL __outResult) noexcept {
+  Result<void, margelo::nitro::renderer::swift_bridge::ResultTag> callSync_Callback_swift__String___NitroUIRenderer__TextInputEdit(const Callback_swift__String___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0, void* NON_NULL __outResult) noexcept {
     try {
       NitroModules::initializeSwiftValue(__outResult, callback.callSync(NitroModules::copySwiftValue<::NitroUIRenderer::TextInputEdit>(param0)));
       return Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>::withValue();
@@ -721,18 +701,18 @@ namespace margelo::nitro::renderer::swift_bridge {
     }
   }
 
-  Promise<::NitroUIRenderer::TextInputEditResult> callAsync_Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit(const Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0) {
+  Promise<swift::String> callAsync_Callback_swift__String___NitroUIRenderer__TextInputEdit(const Callback_swift__String___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0) {
     return callback.callAsync(NitroModules::copySwiftValue<::NitroUIRenderer::TextInputEdit>(param0));
   }
 
-  void callAndForget_Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit(const Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0) {
+  void callAndForget_Callback_swift__String___NitroUIRenderer__TextInputEdit(const Callback_swift__String___NitroUIRenderer__TextInputEdit& callback, const void* NON_NULL param0) {
     callback.callAndForget(NitroModules::copySwiftValue<::NitroUIRenderer::TextInputEdit>(param0));
   }
 
-  Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit create_Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit(std::function<Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>(const void* NON_NULL param0, void* NON_NULL __outResult)> closure) {
-    return Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit::make([closure = std::move(closure)](const ::NitroUIRenderer::TextInputEdit& param0) -> ::NitroUIRenderer::TextInputEditResult {
+  Callback_swift__String___NitroUIRenderer__TextInputEdit create_Callback_swift__String___NitroUIRenderer__TextInputEdit(std::function<Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>(const void* NON_NULL param0, void* NON_NULL __outResult)> closure) {
+    return Callback_swift__String___NitroUIRenderer__TextInputEdit::make([closure = std::move(closure)](const ::NitroUIRenderer::TextInputEdit& param0) -> swift::String {
       auto __result = borrowSwiftValue(param0, [&](const void* param0) {
-        return withSwiftResult<::NitroUIRenderer::TextInputEditResult>([&](void* __outResult) {
+        return withSwiftResult<swift::String>([&](void* __outResult) {
           return closure(param0, __outResult);
         });
       });
@@ -765,24 +745,6 @@ namespace margelo::nitro::renderer::swift_bridge {
       auto __result = borrowSwiftValue(param0, [&](const void* param0) {
         return closure(param0);
       });
-      if (__result.hasError()) [[unlikely]] {
-        std::rethrow_exception(__result.error());
-      }
-    });
-  }
-
-  Result<void, margelo::nitro::renderer::swift_bridge::ResultTag> callSync_Callback_void_bool(const Callback_void_bool& callback, bool param0) noexcept {
-    try {
-      callback.callSync(param0);
-      return Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>::withValue();
-    } catch (...) {
-      return Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>::withError(std::current_exception());
-    }
-  }
-
-  Callback_void_bool create_Callback_void_bool(std::function<Result<void, margelo::nitro::renderer::swift_bridge::ResultTag>(bool param0)> closure) {
-    return Callback_void_bool::make([closure = std::move(closure)](bool param0) -> void {
-      auto __result = closure(param0);
       if (__result.hasError()) [[unlikely]] {
         std::rethrow_exception(__result.error());
       }

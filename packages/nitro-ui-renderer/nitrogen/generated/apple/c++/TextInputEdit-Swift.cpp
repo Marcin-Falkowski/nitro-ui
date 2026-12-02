@@ -13,17 +13,13 @@ namespace margelo::nitro {
 
   ::NitroUIRenderer::TextInputEdit JSIConverter<::NitroUIRenderer::TextInputEdit>::fromJSI(jsi::Runtime& runtime, const jsi::Value& value) {
     auto object = value.asObject(runtime);
-    return ::NitroUIRenderer::TextInputEdit::init_cxx(JSIConverter<swift::String>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "text"))), JSIConverter<swift::String>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "proposedText"))), JSIConverter<::NitroUIRenderer::TextRange>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "range"))), JSIConverter<swift::String>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "insertedText"))), JSIConverter<::NitroUIRenderer::EditInputType>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "inputType"))), JSIConverter<swift::Optional<::NitroUIRenderer::TextRange>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "selection"))));
+    return ::NitroUIRenderer::TextInputEdit::init_cxx(JSIConverter<swift::String>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "text"))), JSIConverter<swift::String>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "proposedText"))));
   }
 
   jsi::Value JSIConverter<::NitroUIRenderer::TextInputEdit>::toJSI(jsi::Runtime& runtime, const ::NitroUIRenderer::TextInputEdit& value) {
     jsi::Object object(runtime);
     object.setProperty(runtime, PropNameIDCache::get(runtime, "text"), JSIConverter<swift::String>::toJSI(runtime, value.getText_cxx()));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "proposedText"), JSIConverter<swift::String>::toJSI(runtime, value.getProposedText_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "range"), JSIConverter<::NitroUIRenderer::TextRange>::toJSI(runtime, value.getRange_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "insertedText"), JSIConverter<swift::String>::toJSI(runtime, value.getInsertedText_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "inputType"), JSIConverter<::NitroUIRenderer::EditInputType>::toJSI(runtime, value.getInputType_cxx()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "selection"), JSIConverter<swift::Optional<::NitroUIRenderer::TextRange>>::toJSI(runtime, value.getSelection_cxx()));
     return object;
   }
 
@@ -31,7 +27,7 @@ namespace margelo::nitro {
     if (!value.isObject()) return false;
     auto object = value.getObject(runtime);
     if (!isPlainObject(runtime, object)) return false;
-    return JSIConverter<swift::String>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "text"))) && JSIConverter<swift::String>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "proposedText"))) && JSIConverter<::NitroUIRenderer::TextRange>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "range"))) && JSIConverter<swift::String>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "insertedText"))) && JSIConverter<::NitroUIRenderer::EditInputType>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "inputType"))) && JSIConverter<swift::Optional<::NitroUIRenderer::TextRange>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "selection")));
+    return JSIConverter<swift::String>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "text"))) && JSIConverter<swift::String>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "proposedText")));
   }
 
 } // namespace margelo::nitro

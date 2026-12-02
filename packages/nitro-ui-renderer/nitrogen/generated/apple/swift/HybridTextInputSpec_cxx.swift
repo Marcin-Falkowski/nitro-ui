@@ -165,198 +165,18 @@ public final class HybridTextInputSpec_cxx: HybridViewSpec_cxx {
     return value
   }
 
-  public final func getColor() -> Double? {
-    let value = __implementation.color
-    return value
-  }
-
-  public final func setColor(color: Double?) -> Void {
-    __implementation.color = color
-  }
-
-  public final func getPlaceholderColor() -> Double? {
-    let value = __implementation.placeholderColor
-    return value
-  }
-
-  public final func setPlaceholderColor(placeholderColor: Double?) -> Void {
-    __implementation.placeholderColor = placeholderColor
-  }
-
-  public final func getFontSize() -> Double? {
-    let value = __implementation.fontSize
-    return value
-  }
-
-  public final func setFontSize(fontSize: Double?) -> Void {
-    __implementation.fontSize = fontSize
-  }
-
-  public final func getFontWeight() -> FontWeight? {
-    let value = __implementation.fontWeight
-    return value
-  }
-
-  public final func setFontWeight(fontWeight: FontWeight?) -> Void {
-    __implementation.fontWeight = fontWeight
-  }
-
-  public final func getFont() -> String? {
-    let value = __implementation.font
-    return value
-  }
-
-  public final func setFont(font: String?) -> Void {
-    __implementation.font = font
-  }
-
-  public final func getTextAlign() -> TextAlignment? {
-    let value = __implementation.textAlign
-    return value
-  }
-
-  public final func setTextAlign(textAlign: TextAlignment?) -> Void {
-    __implementation.textAlign = textAlign
-  }
-
-  public final func getSelectionColor() -> Double? {
-    let value = __implementation.selectionColor
-    return value
-  }
-
-  public final func setSelectionColor(selectionColor: Double?) -> Void {
-    __implementation.selectionColor = selectionColor
-  }
-
-  public final func getInputMode() -> InputMode? {
-    let value = __implementation.inputMode
-    return value
-  }
-
-  public final func setInputMode(inputMode: InputMode?) -> Void {
-    __implementation.inputMode = inputMode
-  }
-
-  public final func getAutoCapitalize() -> AutoCapitalize? {
-    let value = __implementation.autoCapitalize
-    return value
-  }
-
-  public final func setAutoCapitalize(autoCapitalize: AutoCapitalize?) -> Void {
-    __implementation.autoCapitalize = autoCapitalize
-  }
-
-  public final func getAutoCorrect() -> Bool? {
-    let value = __implementation.autoCorrect
-    return value
-  }
-
-  public final func setAutoCorrect(autoCorrect: Bool?) -> Void {
-    __implementation.autoCorrect = autoCorrect
-  }
-
-  public final func getSpellCheck() -> Bool? {
-    let value = __implementation.spellCheck
-    return value
-  }
-
-  public final func setSpellCheck(spellCheck: Bool?) -> Void {
-    __implementation.spellCheck = spellCheck
-  }
-
-  public final func getSecureTextEntry() -> Bool? {
-    let value = __implementation.secureTextEntry
-    return value
-  }
-
-  public final func setSecureTextEntry(secureTextEntry: Bool?) -> Void {
-    __implementation.secureTextEntry = secureTextEntry
-  }
-
-  public final func getAutoComplete() -> AutoComplete? {
-    let value = __implementation.autoComplete
-    return value
-  }
-
-  public final func setAutoComplete(autoComplete: AutoComplete?) -> Void {
-    __implementation.autoComplete = autoComplete
-  }
-
-  public final func getEnterKeyHint() -> EnterKeyHint? {
-    let value = __implementation.enterKeyHint
-    return value
-  }
-
-  public final func setEnterKeyHint(enterKeyHint: EnterKeyHint?) -> Void {
-    __implementation.enterKeyHint = enterKeyHint
-  }
-
-  public final func getSubmitBehavior() -> SubmitBehavior? {
-    let value = __implementation.submitBehavior
-    return value
-  }
-
-  public final func setSubmitBehavior(submitBehavior: SubmitBehavior?) -> Void {
-    __implementation.submitBehavior = submitBehavior
-  }
-
-  public final func getReadOnly() -> Bool? {
-    let value = __implementation.readOnly
-    return value
-  }
-
-  public final func setReadOnly(readOnly: Bool?) -> Void {
-    __implementation.readOnly = readOnly
-  }
-
-  public final func getSelectTextOnFocus() -> Bool? {
-    let value = __implementation.selectTextOnFocus
-    return value
-  }
-
-  public final func setSelectTextOnFocus(selectTextOnFocus: Bool?) -> Void {
-    __implementation.selectTextOnFocus = selectTextOnFocus
-  }
-
-  public final func getCaretHidden() -> Bool? {
-    let value = __implementation.caretHidden
-    return value
-  }
-
-  public final func setCaretHidden(caretHidden: Bool?) -> Void {
-    __implementation.caretHidden = caretHidden
-  }
-
-  public final func getMaxLength() -> Double? {
-    let value = __implementation.maxLength
-    return value
-  }
-
-  public final func setMaxLength(maxLength: Double?) -> Void {
-    __implementation.maxLength = maxLength
-  }
-
   // Methods
 
-  public final func setText(text: String, selection: TextRange?) -> bridge.Result_void {
+  public final func setText(text: String) -> bridge.Result_void {
     do {
-      try __implementation.setText(text: text, selection: selection)
+      try __implementation.setText(text: text)
       return bridge.Result_void.withValue()
     } catch {
       return bridge.Result_void.withError(error.toCpp())
     }
   }
 
-  public final func setSelection(start: Double, end: Double) -> bridge.Result_void {
-    do {
-      try __implementation.setSelection(start: start, end: end)
-      return bridge.Result_void.withValue()
-    } catch {
-      return bridge.Result_void.withError(error.toCpp())
-    }
-  }
-
-  public final func setOnBeforeTextChange(callback: (margelo.nitro.renderer.swift_bridge.Callback___NitroUIRenderer__TextInputEditResult___NitroUIRenderer__TextInputEdit)?) -> bridge.Result_void {
+  public final func setOnBeforeTextChange(callback: (margelo.nitro.renderer.swift_bridge.Callback_swift__String___NitroUIRenderer__TextInputEdit)?) -> bridge.Result_void {
     do {
       try __implementation.setOnBeforeTextChange(callback: callback.map { $0 })
       return bridge.Result_void.withValue()
@@ -398,30 +218,6 @@ public final class HybridTextInputSpec_cxx: HybridViewSpec_cxx {
   public final func addOnSelectionChangedListener(listener: UnsafeRawPointer, __onResult: UnsafeRawPointer) -> bridge.Result_void {
     do {
       let value = try __implementation.addOnSelectionChangedListener(listener: listener.load(as: margelo.nitro.renderer.swift_bridge.Callback_void___NitroUIRenderer__TextInputChange.self))
-      withUnsafePointer(to: value) { pointer in
-        margelo.nitro.SwiftResultConsumer.consume(__onResult, UnsafeRawPointer(pointer))
-      }
-      return bridge.Result_void.withValue()
-    } catch {
-      return bridge.Result_void.withError(error.toCpp())
-    }
-  }
-
-  public final func addOnFocusChangedListener(listener: UnsafeRawPointer, __onResult: UnsafeRawPointer) -> bridge.Result_void {
-    do {
-      let value = try __implementation.addOnFocusChangedListener(listener: listener.load(as: margelo.nitro.renderer.swift_bridge.Callback_void_bool.self))
-      withUnsafePointer(to: value) { pointer in
-        margelo.nitro.SwiftResultConsumer.consume(__onResult, UnsafeRawPointer(pointer))
-      }
-      return bridge.Result_void.withValue()
-    } catch {
-      return bridge.Result_void.withError(error.toCpp())
-    }
-  }
-
-  public final func addOnSubmitEditingListener(listener: UnsafeRawPointer, __onResult: UnsafeRawPointer) -> bridge.Result_void {
-    do {
-      let value = try __implementation.addOnSubmitEditingListener(listener: listener.load(as: margelo.nitro.renderer.swift_bridge.Callback_void___NitroUIRenderer__TextInputChange.self))
       withUnsafePointer(to: value) { pointer in
         margelo.nitro.SwiftResultConsumer.consume(__onResult, UnsafeRawPointer(pointer))
       }
