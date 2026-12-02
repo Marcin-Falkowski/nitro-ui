@@ -350,7 +350,7 @@ class ViewState(
       is VisibleImageView -> view.hasDropShadows
       else -> false
     }
-    view.clipToOutline = clipsToBounds && cornerRadius > 0 && !paintsOutside
+    view.clipToOutline = clipsToBounds && !paintsOutside
     // Both containers clip at their own edge in dispatchDraw.
     if (view is ViewGroup && view !is NitroViewGroup && view !is NitroScrollView) {
       view.clipChildren = clipsToBounds
