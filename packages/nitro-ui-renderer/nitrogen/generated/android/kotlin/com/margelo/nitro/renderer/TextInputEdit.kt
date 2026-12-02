@@ -31,6 +31,9 @@ data class TextInputEdit(
   val insertedText: String,
   @DoNotStrip
   @Keep
+  val inputType: EditInputType,
+  @DoNotStrip
+  @Keep
   val selection: TextRange?
 ) {
   override fun equals(other: Any?): Boolean {
@@ -40,6 +43,7 @@ data class TextInputEdit(
       && this.proposedText == other.proposedText
       && this.range == other.range
       && this.insertedText == other.insertedText
+      && this.inputType == other.inputType
       && (this.selection == null && other.selection == null || this.selection != null && other.selection != null && this.selection == other.selection)
   }
 
@@ -48,6 +52,7 @@ data class TextInputEdit(
     result = 31 * result + this.proposedText.hashCode()
     result = 31 * result + this.range.hashCode()
     result = 31 * result + this.insertedText.hashCode()
+    result = 31 * result + this.inputType.hashCode()
     result = 31 * result + (if (this.selection != null) this.selection.hashCode() else 0)
     return result
   }
@@ -60,8 +65,8 @@ data class TextInputEdit(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(text: String, proposedText: String, range: TextRange, insertedText: String, selection: TextRange?): TextInputEdit {
-      return TextInputEdit(text, proposedText, range, insertedText, selection)
+    private fun fromCpp(text: String, proposedText: String, range: TextRange, insertedText: String, inputType: EditInputType, selection: TextRange?): TextInputEdit {
+      return TextInputEdit(text, proposedText, range, insertedText, inputType, selection)
     }
   }
 }

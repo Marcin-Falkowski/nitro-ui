@@ -14,19 +14,21 @@ public struct TextInputEdit: Equatable, Hashable, Sendable {
   public let proposedText: String
   public let range: TextRange
   public let insertedText: String
+  public let inputType: EditInputType
   public let selection: TextRange?
 
-  public init(text: String, proposedText: String, range: TextRange, insertedText: String, selection: TextRange?) {
+  public init(text: String, proposedText: String, range: TextRange, insertedText: String, inputType: EditInputType, selection: TextRange?) {
     self.text = text
     self.proposedText = proposedText
     self.range = range
     self.insertedText = insertedText
+    self.inputType = inputType
     self.selection = selection
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ text: String, _ proposedText: String, _ range: TextRange, _ insertedText: String, _ selection: TextRange?) -> Self {
-    return Self(text: text, proposedText: proposedText, range: range, insertedText: insertedText, selection: selection)
+  public static func init_cxx(_ text: String, _ proposedText: String, _ range: TextRange, _ insertedText: String, _ inputType: EditInputType, _ selection: TextRange?) -> Self {
+    return Self(text: text, proposedText: proposedText, range: range, insertedText: insertedText, inputType: inputType, selection: selection)
   }
 
   @_spi(NitroCxx)
@@ -47,6 +49,11 @@ public struct TextInputEdit: Equatable, Hashable, Sendable {
   @_spi(NitroCxx)
   public borrowing func getInsertedText_cxx() -> String {
     return self.insertedText
+  }
+
+  @_spi(NitroCxx)
+  public borrowing func getInputType_cxx() -> EditInputType {
+    return self.inputType
   }
 
   @_spi(NitroCxx)

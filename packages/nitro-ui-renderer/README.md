@@ -358,6 +358,13 @@ however much the returned text grew or shrank, so a formatter that adds a group
 separator before the caret moves the caret past it. Selection offsets must be
 integers and are clamped to the accepted text.
 
+`inputType` says what caused the edit, using the HTML `InputEvent.inputType`
+names: `insertText`, `insertLineBreak`, `insertFromPaste`, `insertCompositionText`,
+`insertReplacementText`, `deleteContentBackward`, `deleteContentForward` or
+`deleteByCut`. A formatter can use it to skip a separator in the direction of a
+delete. iOS reports a forward delete only from a hardware keyboard and does not
+report `insertReplacementText`.
+
 ```tsx
 <TextInput
   inputMode="decimal"

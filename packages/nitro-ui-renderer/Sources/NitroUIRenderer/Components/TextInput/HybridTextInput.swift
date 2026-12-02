@@ -343,6 +343,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
       proposedText: proposedText,
       range: TextRange(start: Double(range.location), end: Double(range.location + range.length)),
       insertedText: replacement,
+      inputType: view.pendingInputType ?? Self.inferredInputType(replacement),
       selection: selectedTextRange
     )
     let decision = decide(limited(edit))
@@ -366,7 +367,14 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
     if room > 0, UTF16.isLeadSurrogate(inserted[room - 1]) { room -= 1 }
     let insertedText = String(decoding: inserted[0..<room], as: UTF16.self)
     let proposedText = (edit.text as NSString).replacingCharacters(in: NSRange(location: start, length: end - start), with: insertedText)
-    return TextInputEdit(text: edit.text, proposedText: proposedText, range: edit.range, insertedText: insertedText, selection: edit.selection)
+    return TextInputEdit(text: edit.text, proposedText: proposedText, range: edit.range, insertedText: insertedText, inputType: edit.inputType, selection: edit.selection)
+  }
+
+  /// The input type of an edit no UIKit action announced: typing, a newline, or a backspace.
+  private static func inferredInputType(_ replacement: String) -> EditInputType {
+    if replacement.isEmpty { return .deletecontentbackward }
+    if replacement == "\n" { return .insertlinebreak }
+    return .inserttext
   }
 
   /// The caret follows the edit, shifted by however much the decision grew or shrank the text.
@@ -397,6 +405,7 @@ final class HybridTextInput<InputView: UIView & NativeTextInput>: HybridTextInpu
       proposedText: proposedText,
       range: TextRange(start: Double(change.start), end: Double(change.end)),
       insertedText: change.inserted,
+      inputType: .insertcompositiontext,
       selection: nil
     )
     let decision = decide(limited(edit))

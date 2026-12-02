@@ -26,6 +26,7 @@ internal class ProposedEdit(
   val inserted: String,
   /** The selection before the edit, or null after composition. */
   val selection: IntArray?,
+  val inputType: EditInputType = inferredInputType(inserted),
 ) {
   val proposed: String = text.replaceRange(start, end, inserted)
 
@@ -34,8 +35,15 @@ internal class ProposedEdit(
     if (maxLength == null || proposed.length <= maxLength) return this
     var room = maxOf(0, maxLength - (text.length - (end - start))).coerceAtMost(inserted.length)
     if (room > 0 && inserted[room - 1].isHighSurrogate()) room--
-    return ProposedEdit(text, start, end, inserted.substring(0, room), selection)
+    return ProposedEdit(text, start, end, inserted.substring(0, room), selection, inputType)
   }
+}
+
+/** The input type of an edit no key, menu or IME call announced: typing, a newline, or a backspace. */
+internal fun inferredInputType(inserted: String): EditInputType = when {
+  inserted.isEmpty() -> EditInputType.DELETECONTENTBACKWARD
+  inserted == "\n" -> EditInputType.INSERTLINEBREAK
+  else -> EditInputType.INSERTTEXT
 }
 
 /** The smallest UTF-16 range of [old] that [new] replaces, never splitting a surrogate pair. */
@@ -72,6 +80,8 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
   private var mutationDepth = 0
   private var compositionStart: String? = null
   private var pendingSelection: IntArray? = null
+  /** What caused the edit about to be decided, set while a delete key, paste, cut or IME call runs. */
+  private var pendingInputType: EditInputType? = null
   private val defaultGravity = gravity and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK
   private val defaultAlignment = textAlignment
 
@@ -134,7 +144,9 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
   override fun setText(text: CharSequence?, type: TextView.BufferType?) {
     val current = getText()?.toString() ?: ""
     val proposed = text?.toString() ?: ""
-    val accepted = acceptedText(current, 0, current.length, proposed)?.text ?: proposed
+    val accepted = withInputType(EditInputType.INSERTREPLACEMENTTEXT) {
+      acceptedText(current, 0, current.length, proposed)?.text ?: proposed
+    }
     super.setText(accepted, type)
   }
 
@@ -166,11 +178,25 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
     val decide = decideEdit ?: return
     if (original == proposed) return
     val change = textDifference(original, proposed)
-    val edit = ProposedEdit(original, change.start, change.end, change.inserted, null)
+    val edit = ProposedEdit(original, change.start, change.end, change.inserted, null, EditInputType.INSERTCOMPOSITIONTEXT)
     val decision = if (readOnly) EditDecision(original, null) else decide(edit.limited(maxLength))
     if (decision.text == proposed && decision.selection == null) return
     val selection = decision.selection ?: followingCaret(edit, decision.text)
     replaceText(decision.text, selection[0], selection[1])
+  }
+
+  /**
+   * Runs [action] with the input type its edit reports. The outermost call wins, so an IME
+   * delete that arrives as a key event still reports the IME's direction.
+   */
+  internal inline fun <T> withInputType(inputType: EditInputType?, action: () -> T): T {
+    if (inputType == null || pendingInputType != null) return action()
+    pendingInputType = inputType
+    try {
+      return action()
+    } finally {
+      pendingInputType = null
+    }
   }
 
   internal fun beginMutation(composing: Boolean = false) {
@@ -214,7 +240,8 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
     }
     val decide = decideEdit ?: return null
     val selection = if (selectionStart >= 0 && selectionEnd >= 0) intArrayOf(minOf(selectionStart, selectionEnd), maxOf(selectionStart, selectionEnd)) else null
-    return decide(ProposedEdit(current, start, end, inserted.toString(), selection).limited(maxLength))
+    val inputType = pendingInputType ?: inferredInputType(inserted.toString())
+    return decide(ProposedEdit(current, start, end, inserted.toString(), selection, inputType).limited(maxLength))
   }
 
   /**
@@ -249,7 +276,7 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
     if (isEnter(keyCode)) enterKeyDown = true
     beginMutation()
     try {
-      return super.onKeyDown(keyCode, event)
+      return withInputType(keyInputType(keyCode)) { super.onKeyDown(keyCode, event) }
     } finally {
       endMutation()
     }
@@ -268,12 +295,18 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
     return super.onKeyUp(keyCode, event)
   }
 
+  private fun keyInputType(keyCode: Int): EditInputType? = when (keyCode) {
+    KeyEvent.KEYCODE_DEL -> EditInputType.DELETECONTENTBACKWARD
+    KeyEvent.KEYCODE_FORWARD_DEL -> EditInputType.DELETECONTENTFORWARD
+    else -> null
+  }
+
   private fun isEnter(keyCode: Int) = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
 
   override fun onKeyMultiple(keyCode: Int, repeatCount: Int, event: KeyEvent?): Boolean {
     beginMutation()
     try {
-      return super.onKeyMultiple(keyCode, repeatCount, event)
+      return withInputType(keyInputType(keyCode)) { super.onKeyMultiple(keyCode, repeatCount, event) }
     } finally {
       endMutation()
     }
@@ -282,7 +315,13 @@ internal class NativeTextInputView(context: Context) : EditText(context) {
   override fun onTextContextMenuItem(id: Int): Boolean {
     beginMutation()
     try {
-      return super.onTextContextMenuItem(id)
+      val inputType = when (id) {
+        android.R.id.paste, android.R.id.pasteAsPlainText -> EditInputType.INSERTFROMPASTE
+        android.R.id.cut -> EditInputType.DELETEBYCUT
+        android.R.id.replaceText -> EditInputType.INSERTREPLACEMENTTEXT
+        else -> null
+      }
+      return withInputType(inputType) { super.onTextContextMenuItem(id) }
     } finally {
       endMutation()
     }

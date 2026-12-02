@@ -144,6 +144,8 @@ namespace NitroUIRenderer { class EnterKeyHint; }
 namespace NitroUIRenderer { class SubmitBehavior; }
 // Forward declaration of `TextInputEditResult` to properly resolve imports.
 namespace NitroUIRenderer { class TextInputEditResult; }
+// Forward declaration of `EditInputType` to properly resolve imports.
+namespace NitroUIRenderer { class EditInputType; }
 // Forward declaration of `TextInputEdit` to properly resolve imports.
 namespace NitroUIRenderer { class TextInputEdit; }
 // Forward declaration of `TextInputChange` to properly resolve imports.

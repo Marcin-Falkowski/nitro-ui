@@ -5,6 +5,7 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
   var isReadOnly = false
   var accessibilityError: String?
   var onBeforeTextChange: ((NSRange, String) -> Bool)?
+  var pendingInputType: EditInputType?
   var onFocusChange: ((Bool) -> Void)?
   var onReturn: (() -> Void)?
   var onWindowChange: (() -> Void)?
@@ -77,6 +78,27 @@ final class MultilineTextInputView: UITextView, NativeTextInput, UITextViewDeleg
       return [super.accessibilityValue, accessibilityError].compactMap { $0 }.filter { $0.isEmpty == false }.joined(separator: ", ")
     }
     set { super.accessibilityValue = newValue }
+  }
+
+  override func deleteBackward() {
+    withInputType(.deletecontentbackward) { super.deleteBackward() }
+  }
+
+  override func paste(_ sender: Any?) {
+    withInputType(.insertfrompaste) { super.paste(sender) }
+  }
+
+  override func pasteAndMatchStyle(_ sender: Any?) {
+    withInputType(.insertfrompaste) { super.pasteAndMatchStyle(sender) }
+  }
+
+  override func cut(_ sender: Any?) {
+    withInputType(.deletebycut) { super.cut(sender) }
+  }
+
+  override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+    guard isForwardDelete(presses) else { return super.pressesBegan(presses, with: event) }
+    withInputType(.deletecontentforward) { super.pressesBegan(presses, with: event) }
   }
 
   override func caretRect(for position: UITextPosition) -> CGRect {

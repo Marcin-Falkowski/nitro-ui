@@ -40,6 +40,7 @@ target_sources(NitroUIRenderer PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JCornerCurve.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JDropShadowOptions.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JEdgeInsets.cpp"
+  "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JEditInputType.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JEllipsizeMode.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JEncodedImageData.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/../android/c++/JEnterKeyHint.cpp"

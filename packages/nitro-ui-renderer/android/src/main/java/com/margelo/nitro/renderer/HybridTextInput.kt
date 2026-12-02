@@ -79,6 +79,7 @@ private constructor(
       edit.proposed,
       TextRange(edit.start.toDouble(), edit.end.toDouble()),
       edit.inserted,
+      edit.inputType,
       edit.selection?.let { TextRange(it[0].toDouble(), it[1].toDouble()) },
     )
     return try {

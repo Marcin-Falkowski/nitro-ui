@@ -53,6 +53,7 @@
 #include <NitroUIRenderer/private/TextRange-Swift.hpp>
 #include <NitroModules/JSIConverter+SwiftOptional.hpp>
 #include <NitroUIRenderer/private/TextInputEditResult-Swift.hpp>
+#include <NitroUIRenderer/private/EditInputType-Swift.hpp>
 #include <NitroUIRenderer/private/TextInputEdit-Swift.hpp>
 #include <NitroUIRenderer/private/TextInputChange-Swift.hpp>
 #include <NitroUIRenderer/private/HybridViewControllerSpecSwift.hpp>

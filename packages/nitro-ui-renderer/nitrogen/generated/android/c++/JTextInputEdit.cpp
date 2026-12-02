@@ -9,6 +9,7 @@
 #include <NitroModules/JNIConverter+String.hpp>
 #include <NitroModules/JSIConverter+JString.hpp>
 #include <NitroUIRenderer/private/JTextRange.hpp>
+#include <NitroUIRenderer/private/JEditInputType.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
 #include <NitroModules/PropNameIDCache.hpp>
@@ -18,7 +19,7 @@ namespace margelo::nitro {
 
   jni::local_ref<margelo::nitro::renderer::JTextInputEdit> JSIConverter<jni::local_ref<margelo::nitro::renderer::JTextInputEdit>>::fromJSI(jsi::Runtime& runtime, const jsi::Value& value) {
     auto object = value.asObject(runtime);
-    return margelo::nitro::renderer::JTextInputEdit::create(JSIConverter<jni::local_ref<jni::JString>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "text"))), JSIConverter<jni::local_ref<jni::JString>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "proposedText"))), JSIConverter<jni::local_ref<margelo::nitro::renderer::JTextRange>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "range"))), JSIConverter<jni::local_ref<jni::JString>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "insertedText"))), JSIConverter<jni::local_ref<JOptional<margelo::nitro::renderer::JTextRange>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "selection"))));
+    return margelo::nitro::renderer::JTextInputEdit::create(JSIConverter<jni::local_ref<jni::JString>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "text"))), JSIConverter<jni::local_ref<jni::JString>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "proposedText"))), JSIConverter<jni::local_ref<margelo::nitro::renderer::JTextRange>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "range"))), JSIConverter<jni::local_ref<jni::JString>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "insertedText"))), JSIConverter<jni::local_ref<margelo::nitro::renderer::JEditInputType>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "inputType"))), JSIConverter<jni::local_ref<JOptional<margelo::nitro::renderer::JTextRange>>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "selection"))));
   }
 
   jsi::Value JSIConverter<jni::local_ref<margelo::nitro::renderer::JTextInputEdit>>::toJSI(jsi::Runtime& runtime, jni::alias_ref<margelo::nitro::renderer::JTextInputEdit> value) {
@@ -27,6 +28,7 @@ namespace margelo::nitro {
     object.setProperty(runtime, PropNameIDCache::get(runtime, "proposedText"), JSIConverter<jni::local_ref<jni::JString>>::toJSI(runtime, value->getProposedText()));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "range"), JSIConverter<jni::local_ref<margelo::nitro::renderer::JTextRange>>::toJSI(runtime, value->getRange()));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "insertedText"), JSIConverter<jni::local_ref<jni::JString>>::toJSI(runtime, value->getInsertedText()));
+    object.setProperty(runtime, PropNameIDCache::get(runtime, "inputType"), JSIConverter<jni::local_ref<margelo::nitro::renderer::JEditInputType>>::toJSI(runtime, value->getInputType()));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "selection"), JSIConverter<jni::local_ref<JOptional<margelo::nitro::renderer::JTextRange>>>::toJSI(runtime, value->getSelection()));
     return object;
   }
@@ -35,7 +37,7 @@ namespace margelo::nitro {
     if (!value.isObject()) return false;
     auto object = value.getObject(runtime);
     if (!isPlainObject(runtime, object)) return false;
-    return JSIConverter<jni::local_ref<jni::JString>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "text"))) && JSIConverter<jni::local_ref<jni::JString>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "proposedText"))) && JSIConverter<jni::local_ref<margelo::nitro::renderer::JTextRange>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "range"))) && JSIConverter<jni::local_ref<jni::JString>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "insertedText"))) && JSIConverter<jni::local_ref<JOptional<margelo::nitro::renderer::JTextRange>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "selection")));
+    return JSIConverter<jni::local_ref<jni::JString>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "text"))) && JSIConverter<jni::local_ref<jni::JString>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "proposedText"))) && JSIConverter<jni::local_ref<margelo::nitro::renderer::JTextRange>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "range"))) && JSIConverter<jni::local_ref<jni::JString>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "insertedText"))) && JSIConverter<jni::local_ref<margelo::nitro::renderer::JEditInputType>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "inputType"))) && JSIConverter<jni::local_ref<JOptional<margelo::nitro::renderer::JTextRange>>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "selection")));
   }
 
 } // namespace margelo::nitro
