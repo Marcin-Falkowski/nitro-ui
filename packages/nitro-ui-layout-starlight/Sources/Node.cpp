@@ -45,13 +45,73 @@ FloatSize measureView(void* context, const sl::Constraints& constraints, bool) {
   return {size.width, size.height};
 }
 
-float measuredAxisSize(float solved, float rendered, float scale) {
-  constexpr double tolerance = 0.0001;
-  const double solvedPixels = static_cast<double>(solved) * scale;
-  const double renderedPixels = static_cast<double>(rendered) * scale;
-  if (renderedPixels + tolerance >= solvedPixels)
-    return rendered;
-  return static_cast<float>(std::ceil(solvedPixels - tolerance) / scale);
+// Starlight's RoundToPixelGrid rounds each edge with plain roundf. Measured
+// leaf sizes are exact pixel multiples, so both edges of a measured size share
+// the same fractional offset and should always round in the same direction.
+// Float arithmetic can straddle an exact half-pixel tie and round one edge
+// down instead, shrinking measured text by a pixel. Rounding edges as a pure
+// function of their absolute position keeps shared edges between siblings
+// intact, and snapping near-ties up makes the rounding direction consistent
+// for both edges despite float noise.
+// TODO: Remove when Starlight preserves measured leaf sizes in RoundToPixelGrid.
+// Upstream issue: https://github.com/lynx-family/lynx/issues/11496
+double roundToPixel(double value, double scale) {
+  const double scaled = value * scale;
+  constexpr double tolerance = 0.001;
+  const double floored = std::floor(scaled);
+  const double fractional = scaled - floored;
+  if (fractional > 0.5 - tolerance && fractional < 0.5 + tolerance)
+    return floored + 1;
+  return std::round(scaled);
+}
+
+float unroundedAbsoluteLeft(const NLNode& node) {
+  auto* parent = node.ParentLayoutObject();
+  if (parent == nullptr)
+    return node.GetBoundLeftFrom(nullptr, sl::BoundType::kBorder, sl::BoundType::kBorder);
+  return unroundedAbsoluteLeft(*static_cast<const NLNode*>(parent)) +
+         node.GetBoundLeftFrom(parent, sl::BoundType::kBorder, sl::BoundType::kBorder);
+}
+
+float unroundedAbsoluteTop(const NLNode& node) {
+  auto* parent = node.ParentLayoutObject();
+  if (parent == nullptr)
+    return node.GetBoundTopFrom(nullptr, sl::BoundType::kBorder, sl::BoundType::kBorder);
+  return unroundedAbsoluteTop(*static_cast<const NLNode*>(parent)) +
+         node.GetBoundTopFrom(parent, sl::BoundType::kBorder, sl::BoundType::kBorder);
+}
+
+struct AbsoluteEdges {
+  float left, top, right, bottom;
+};
+
+// The solved border-box edges in layout units before pixel rounding,
+// accumulated in the same top-down order Starlight uses.
+AbsoluteEdges unroundedEdges(const NLNode& node) {
+  const float left = unroundedAbsoluteLeft(node);
+  const float top = unroundedAbsoluteTop(node);
+  return {left, top, left + node.GetBorderBoundWidth(), top + node.GetBorderBoundHeight()};
+}
+
+NLFrame pixelFrame(NLNode& node, double scale) {
+  const auto edges = unroundedEdges(node);
+  const double left = roundToPixel(edges.left, scale);
+  const double top = roundToPixel(edges.top, scale);
+  const double width = roundToPixel(edges.right, scale) - left;
+  const double height = roundToPixel(edges.bottom, scale) - top;
+  double x = 0;
+  double y = 0;
+  if (auto* parent = node.ParentLayoutObject()) {
+    const auto& parentNode = *static_cast<const NLNode*>(parent);
+    x = left - roundToPixel(unroundedAbsoluteLeft(parentNode), scale);
+    y = top - roundToPixel(unroundedAbsoluteTop(parentNode), scale);
+  }
+  return {
+      static_cast<float>(x / scale),
+      static_cast<float>(y / scale),
+      static_cast<float>(width / scale),
+      static_cast<float>(height / scale),
+  };
 }
 
 void apply(NLNode& node, const NLNode& root) {
@@ -63,11 +123,10 @@ void apply(NLNode& node, const NLNode& root) {
   const bool changed = node.GetHasNewLayout();
   node.MarkUpdated();
   if (changed && node.applyFrame != nullptr) {
-    const auto& frame = node.GetLayoutResult();
-    const auto size = node.renderingSize();
-    const float x = &node == &root ? 0.f : frame.offset_.X();
-    const float y = &node == &root ? 0.f : frame.offset_.Y();
-    node.applyFrame(node.frameContext, x, y, size.width_, size.height_);
+    const auto frame = pixelFrame(node, node.style.PhysicalPixelsPerLayoutUnit());
+    const float x = &node == &root ? 0.f : frame.x;
+    const float y = &node == &root ? 0.f : frame.y;
+    node.applyFrame(node.frameContext, x, y, frame.width, frame.height);
   }
   for (auto* child = node.FirstChild(); child; child = child->Next()) {
     apply(*static_cast<NLNode*>(child), root);
@@ -84,20 +143,6 @@ NLNode::NLNode(float pixelsPerPoint) : LayoutObject(layoutConfig()), style(defau
   SetLayoutStyle(&style);
   SetContext(this);
   MarkDirty();
-}
-
-FloatSize NLNode::renderingSize() const {
-  auto size = layout_result_.size_;
-  if (measure == nullptr)
-    return size;
-  const float scale = style.PhysicalPixelsPerLayoutUnit();
-  if (!std::isfinite(scale) || scale <= 0.f)
-    return size;
-  // TODO: Remove when Starlight preserves measured leaf sizes in RoundToPixelGrid.
-  // Upstream issue: https://github.com/lynx-family/lynx/issues/11496
-  size.width_ = measuredAxisSize(GetBorderBoundWidth(), size.width_, scale);
-  size.height_ = measuredAxisSize(GetBorderBoundHeight(), size.height_, scale);
-  return size;
 }
 
 NLNodeRef NLCreate(float pixelsPerPoint) {
@@ -142,18 +187,29 @@ bool NLIsDirty(NLNodeRef node) {
 }
 
 NLFrame NLGetFrame(NLNodeRef node) {
-  const auto& frame = node->GetLayoutResult();
-  const auto size = node->renderingSize();
-  return {frame.offset_.X(), frame.offset_.Y(), size.width_, size.height_};
+  return pixelFrame(*node, node->style.PhysicalPixelsPerLayoutUnit());
 }
 
 NLInsets NLGetInsets(NLNodeRef node) {
-  const auto& frame = node->GetLayoutResult();
+  const double scale = node->style.PhysicalPixelsPerLayoutUnit();
+  const auto edges = unroundedEdges(*node);
+  const double left = roundToPixel(edges.left, scale);
+  const double right = roundToPixel(edges.right, scale);
+  const double top = roundToPixel(edges.top, scale);
+  const double bottom = roundToPixel(edges.bottom, scale);
+  // Starlight derives the rounded padding from the rounded absolute content
+  // edges, so the border width cancels out of the combined inset. Rounding the
+  // content edges with the same pure edge function keeps the measured content
+  // size intact inside the padding.
+  const double contentLeft = roundToPixel(edges.left + node->GetLayoutPaddingLeft() + node->GetLayoutBorderLeftWidth(), scale);
+  const double contentRight = roundToPixel(edges.right - node->GetLayoutPaddingRight() - node->GetLayoutBorderRightWidth(), scale);
+  const double contentTop = roundToPixel(edges.top + node->GetLayoutPaddingTop() + node->GetLayoutBorderTopWidth(), scale);
+  const double contentBottom = roundToPixel(edges.bottom - node->GetLayoutPaddingBottom() - node->GetLayoutBorderBottomWidth(), scale);
   return {
-      frame.padding_[sl::kTop] + frame.border_[sl::kTop],
-      frame.padding_[sl::kRight] + frame.border_[sl::kRight],
-      frame.padding_[sl::kBottom] + frame.border_[sl::kBottom],
-      frame.padding_[sl::kLeft] + frame.border_[sl::kLeft],
+      static_cast<float>((contentTop - top) / scale),
+      static_cast<float>((right - contentRight) / scale),
+      static_cast<float>((bottom - contentBottom) / scale),
+      static_cast<float>((contentLeft - left) / scale),
   };
 }
 

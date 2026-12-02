@@ -15,7 +15,6 @@ struct NLNode final : sl::LayoutObject {
     }
   }
   void updateHeight();
-  FloatSize renderingSize() const;
 
   sl::LayoutComputedStyle style;
   sl::NLength height = sl::NLength::MakeAutoNLength();
