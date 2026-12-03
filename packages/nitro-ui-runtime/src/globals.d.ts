@@ -60,6 +60,18 @@ declare global {
   /** Schedules a callback on the Hermes job queue. */
   var queueMicrotask: (callback: () => void) => void
 
+  /**
+   * Receives errors that nothing else caught, in React Native's shape. The default handler logs them with
+   * `console.error`. Errors thrown by timer, animation frame and microtask callbacks reach it with `isFatal: false`,
+   * and errors that unmount a React root with `isFatal: true`.
+   */
+  var ErrorUtils: {
+    /** Replaces the global handler. */
+    setGlobalHandler(handler: (error: unknown, isFatal: boolean) => void): void
+    /** Returns the current global handler, so a new one can call it. */
+    getGlobalHandler(): (error: unknown, isFatal: boolean) => void
+  }
+
   /** Minimal process shim installed by `nitro-ui-runtime`. */
   var process: {
     /** The runtime's environment string. */
