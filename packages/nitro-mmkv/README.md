@@ -57,4 +57,5 @@ const settings = new MMKV({ id: 'settings', hashId: false })
 ```
 
 Both packages keep stores in MMKV's default directory, so the update reads
-the data in place.
+the data in place. This covers unencrypted stores in react-native-mmkv's
+default directory, not encrypted stores or ones in an App Group or custom path.

@@ -14,7 +14,12 @@ namespace {
     }
     initializeMMKVPlatform();
 
+    constexpr std::string_view hashedPrefix = "nitro-ui-storage-";
     if (!hashId) {
+      // A hashed store's file name used as a raw ID would open that store's data under another name.
+      if (std::string_view(id).starts_with(hashedPrefix)) {
+        throw std::invalid_argument("An MMKV ID opened with hashId: false cannot start with \"nitro-ui-storage-\".");
+      }
       // react-native-mmkv names a store's file after its ID, in the same directory.
       auto* store = MMKVStore::mmkvWithID(id);
       if (store == nullptr) {
@@ -25,7 +30,7 @@ namespace {
 
     const auto digest = digestMMKVId(id);
     constexpr std::string_view hex = "0123456789abcdef";
-    std::string identifier = "nitro-ui-storage-";
+    std::string identifier(hashedPrefix);
     identifier.reserve(identifier.size() + digest.size() * 2);
     for (const auto byte : digest) {
       identifier.push_back(hex[byte >> 4]);
