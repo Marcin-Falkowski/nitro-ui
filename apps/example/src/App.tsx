@@ -215,9 +215,6 @@ const stackTransitionModes: {
   { label: 'Slide from left', transition: StackTransitions.slideFromLeft },
   { label: 'Slide from bottom', transition: StackTransitions.slideFromBottom },
   { label: 'Slide from top', transition: StackTransitions.slideFromTop },
-  { label: 'iOS from right', transition: StackTransitions.iosFromRight },
-  { label: 'iOS from left', transition: StackTransitions.iosFromLeft },
-  { label: 'Simple push', transition: StackTransitions.simplePush },
   { label: 'Flip', transition: StackTransitions.flip },
   { label: 'Custom slide', transition: slideStackTransition },
 ];

@@ -11,17 +11,16 @@ function ease(progress: number): number {
   return progress * progress * (3 - 2 * progress)
 }
 
-function horizontal(direction: 1 | -1, parallax: boolean): StackTransitionInterpolator {
+function slide(direction: 1 | -1): StackTransitionInterpolator {
   return ({ operation, progress, width }) => {
     const opening = operation === 'push'
     const distance = width * direction
     const amount = ease(progress)
     const foreground: StackTransitionStyle = { translateX: distance * (opening ? 1 - amount : amount) }
+    const backgroundAmount = opening ? amount : 1 - amount
     const background: StackTransitionStyle = {
-      translateX: -distance * (parallax ? 0.3 : 1) * (opening ? amount : 1 - amount),
-    }
-    if (parallax) {
-      background.dimOpacity = 0.16 * (opening ? amount : 1 - amount)
+      translateX: -distance * 0.3 * backgroundAmount,
+      dimOpacity: 0.16 * backgroundAmount,
     }
     return opening ? { incoming: foreground, outgoing: background } : { incoming: background, outgoing: foreground }
   }
@@ -38,15 +37,6 @@ function vertical(direction: 1 | -1, withFade: boolean): StackTransitionInterpol
     if (withFade) foreground.opacity = 1 - distance
     return opening ? { incoming: foreground } : { outgoing: foreground }
   }
-}
-
-const slideFromRight = horizontal(1, false)
-const slideFromLeft = horizontal(-1, false)
-const iosFromRight = horizontal(1, true)
-const iosFromLeft = horizontal(-1, true)
-
-const simplePush: StackTransitionInterpolator = (input) => {
-  return input.isRTL ? iosFromLeft(input) : iosFromRight(input)
 }
 
 const flip: StackTransitionInterpolator = ({ operation, progress, isRTL }) => {
@@ -66,10 +56,7 @@ export const StackTransitions = {
   fadeFromTop: vertical(-1, true),
   slideFromBottom: vertical(1, false),
   slideFromTop: vertical(-1, false),
-  slideFromRight: slideFromRight,
-  slideFromLeft: slideFromLeft,
-  iosFromRight: iosFromRight,
-  iosFromLeft: iosFromLeft,
-  simplePush: simplePush,
+  slideFromRight: slide(1),
+  slideFromLeft: slide(-1),
   flip: flip,
 } as const

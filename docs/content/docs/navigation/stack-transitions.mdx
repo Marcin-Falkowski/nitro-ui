@@ -30,11 +30,20 @@ Import `StackTransitions` from `nitro-ui-navigation`. In the example app, open *
 | `none` | Switches screens immediately. |
 | `fade` | Crossfades the screens. |
 | `fadeFromBottom`, `fadeFromTop` | Combines a fade with a short vertical slide. |
-| `slideFromRight`, `slideFromLeft` | Both screens travel one screen width along the horizontal axis. |
+| `slideFromRight`, `slideFromLeft` | The foreground enters from the named edge and exits toward it on pop. The background moves a shorter distance and dims. |
 | `slideFromBottom`, `slideFromTop` | The foreground screen travels vertically across the stack. |
-| `iosFromRight`, `iosFromLeft` | The foreground slides horizontally. The background moves a shorter distance and dims. |
-| `simplePush` | Uses `iosFromRight` for left-to-right layouts and `iosFromLeft` for right-to-left layouts. |
 | `flip` | Flips the foreground and background around their vertical axes. |
+
+The horizontal presets use fixed screen edges. To follow the layout direction, choose the preset inside your interpolator.
+
+```tsx
+import { StackTransitions, type StackTransitionInterpolator } from 'nitro-ui-navigation'
+
+const slideByLayoutDirection: StackTransitionInterpolator = (input) => {
+  const slide = input.isRTL ? StackTransitions.slideFromLeft : StackTransitions.slideFromRight
+  return slide(input)
+}
+```
 
 ## Write a custom preset
 
