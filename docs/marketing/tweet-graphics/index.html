@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>NitroUI launch thread graphics</title>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600,700&display=swap">
+<style>
+@font-face{font-family:Hedvig;src:url(hedvig.woff2)}
+@font-face{font-family:Plex;src:url(plexmono.woff2)}
+:root{--paper:#f3f0e8;--ink:#3b2720;--deep:#2b1f18;--orange:#ff5a0b;--mute:#9a8b7f;--line:#e0d6c8;--soft:#ebe5da}
+*{box-sizing:border-box;margin:0}
+body{background:#1a120e;font-family:Plex,monospace;color:var(--ink);padding:40px;display:grid;gap:40px;justify-content:center}
+/* every card is exactly 1600x900; edit the markup below and rerun render.sh */
+.card{width:1600px;height:900px;background:var(--paper);position:relative;overflow:hidden;display:grid;grid-template-columns:740px 1fr;padding:96px 96px 0}
+body.only{padding:0;gap:0;background:var(--paper)} body.only .card{display:none} body.only .card.show{display:grid}
+.tag{position:absolute;left:96px;top:72px;font-size:20px;letter-spacing:.14em;color:var(--mute)}
+.tag b{color:var(--orange);font-weight:400}
+.brand{position:absolute;left:96px;bottom:68px;display:flex;align-items:flex-end;gap:2px;font-family:Hedvig,serif;font-size:62px;line-height:.8}
+.brand svg{width:115px;height:53px;margin-bottom:14px;margin-right:-9px}
+.read{position:absolute;right:96px;bottom:72px;font-size:20px;letter-spacing:.14em;color:var(--mute)}
+h1{font-family:Hedvig,serif;font-weight:400;font-size:86px;line-height:1.04;letter-spacing:-.015em;margin-top:-14px}
+h1 em{font-style:normal;color:var(--orange)}
+p.sub{font-size:25px;line-height:1.5;color:#7a695d;margin-top:34px;max-width:600px}
+.art{position:relative;display:flex;align-items:center;justify-content:flex-end;height:708px}
+.lab{font-size:19px;letter-spacing:.14em;color:var(--mute)}
+/* 01 thread: the landing page's "one frame" timeline (docs/components/site/how-it-works.tsx), drawn large */
+.card.wide{grid-template-columns:1fr}
+.card.wide p.sub{max-width:none}
+.one{position:absolute;left:96px;right:96px;top:384px;display:flex;flex-direction:column;gap:30px}
+.one .m{font-family:Plex,monospace;font-weight:500;text-transform:uppercase;letter-spacing:.04em;font-size:23px}
+.bracket{position:relative;height:30px;border:2px solid var(--orange);border-bottom:0;display:flex;justify-content:center}
+.bracket span{position:relative;top:-18px;padding:0 18px;background:var(--paper);color:#d94a00}
+.tl{position:relative;height:114px;border-radius:12px;background:repeating-linear-gradient(-60deg,transparent 0 13px,rgba(228,213,200,.7) 13px 15px)}
+.blk{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 22px;border-right:4px solid var(--paper);background:color-mix(in srgb,var(--orange) 14%,var(--paper));color:var(--ink);font-family:Switzer,-apple-system,Helvetica,sans-serif;font-size:27px;font-weight:600;white-space:nowrap;overflow:hidden}
+.blk.n{background:var(--ink);color:var(--paper)}
+.idle{position:absolute;top:0;bottom:0;right:22px;display:flex;align-items:center;color:#7a685e}
+.sweep{position:absolute;inset:0 auto 0 0;width:80%;border-right:4px solid var(--orange)}
+.legend{display:flex;gap:44px;color:#7a685e}
+.legend span{display:inline-flex;align-items:center;gap:16px}
+.legend i{width:26px;height:26px;background:color-mix(in srgb,var(--orange) 14%,var(--paper));border:2px solid color-mix(in srgb,var(--orange) 40%,var(--paper))}
+.legend i.n{background:var(--ink);border-color:var(--ink)}
+/* 02 lists */
+.lists{display:flex;gap:56px}
+.col{width:262px}
+.col .lab{margin-bottom:20px;display:block}
+.phone{border:2px solid var(--ink);border-radius:34px;padding:22px 20px;display:grid;gap:14px;height:520px;align-content:start}
+.row{height:56px;border-radius:14px;background:var(--ink)}
+.row.blank{background:none;border:2px dashed var(--line)}
+.col.hot .phone{border-color:var(--orange)} .col.hot .row{background:var(--orange)} .col.hot .lab{color:var(--orange)}
+/* 03 hermes */
+.pipe{display:flex;align-items:center;gap:26px}
+.chip{border:2px solid var(--ink);border-radius:20px;padding:46px 40px;font-size:34px;min-width:236px;text-align:center}
+.chip.fill{background:var(--orange);border-color:var(--orange);color:#fff}
+.chip small{display:block;font-size:18px;letter-spacing:.14em;margin-top:12px;opacity:.7}
+.arrow{width:74px;height:2px;background:var(--ink);position:relative}
+.arrow:after{content:"";position:absolute;right:0;top:-7px;width:14px;height:14px;border-top:2px solid var(--ink);border-right:2px solid var(--ink);transform:rotate(45deg)}
+/* 04 dx: rows under the text, the dev menu screenshot in a phone that runs off the top edge */
+.rows{width:560px;margin-top:44px;border-top:2px solid var(--line)}
+.rows div{padding:20px 0;border-bottom:2px solid var(--line)}
+.rows b{font-family:Hedvig,serif;font-weight:400;font-size:38px}
+.iphone{position:absolute;right:110px;bottom:176px;width:560px;padding:16px;border-radius:92px;background:#1a120e;box-shadow:0 0 0 2px #3b2720}
+.iphone img{display:block;width:100%;border-radius:76px}
+/* 05 agents */
+.bars{width:600px;display:grid;gap:44px}
+.bar .lab{display:flex;justify-content:space-between;margin-bottom:16px}
+.bar i{display:block;height:84px;border-radius:42px;background:var(--ink)}
+.bar.hot i{background:var(--orange);width:54%} .bar.hot .lab{color:var(--orange)}
+/* 06 code */
+pre{background:var(--deep);color:#e9dfd2;border-radius:24px;padding:44px 46px;font-family:Plex,monospace;font-size:20px;line-height:1.6;width:640px}
+pre .k{color:#ff8a4c} pre .s{color:#d9b98f} pre .c{color:#8d7b6d} pre .t{color:#f3f0e8}
+/* 07 results */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;width:600px}
+.cell{border:2px solid var(--ink);border-radius:24px;padding:34px 32px 30px}
+.cell b{font-family:Hedvig,serif;font-weight:400;font-size:44px;display:block;margin-top:44px}
+.cell span{font-size:19px;letter-spacing:.14em;color:var(--orange)}
+/* 08 stack */
+.stack{width:600px;display:grid;gap:12px}
+.layer{border:2px solid var(--ink);border-radius:20px;padding:30px 34px;display:flex;justify-content:space-between;align-items:baseline}
+.layer b{font-family:Hedvig,serif;font-weight:400;font-size:42px}
+.layer span{font-size:18px;letter-spacing:.14em;color:var(--mute)}
+.layer.hot{background:var(--orange);border-color:var(--orange);color:#fff} .layer.hot span{color:#ffd9c4}
+.layer.dark{background:var(--ink);color:var(--paper)} .layer.dark span{color:#b9a798}
+</style></head><body>
+
+<template id="brand"><div class="brand"><svg viewBox="0 0 384 176"><g fill="#ff5a0b"><rect x="136.82" y="0" width="104.315" height="12.75" rx="6.38"/><rect x="316.725" y="0" width="58.96" height="12.75" rx="6.38"/><rect x="101.291" y="20.4" width="282.709" height="12.75" rx="6.38"/><rect x="67.275" y="40.81" width="268.347" height="12.75" rx="6.38"/><rect x="353.762" y="40.81" width="24.189" height="12.75" rx="6.38"/><rect x="0" y="61.21" width="95.244" height="12.75" rx="6.38"/><rect x="136.82" y="61.21" width="53.669" height="12.75" rx="6.38"/><rect x="212.408" y="61.21" width="99.024" height="12.75" rx="6.38"/><rect x="113.387" y="81.62" width="55.937" height="12.75" rx="6.38"/><rect x="228.283" y="81.62" width="61.984" height="12.75" rx="6.38"/><rect x="141.354" y="102.02" width="49.134" height="12.75" rx="6.38"/><rect x="216.945" y="102.02" width="55.181" height="12.75" rx="6.38"/><rect x="164.033" y="122.43" width="26.457" height="12.75" rx="6.38"/><rect x="200.314" y="122.43" width="44.599" height="12.75" rx="6.38"/><rect x="142.865" y="142.83" width="74.079" height="12.75" rx="6.38"/><rect x="121.701" y="163.23" width="38.551" height="12.75" rx="6.38"/></g></svg>nitroUI</div></template>
+
+<section class="card wide" data-name="01-ui-thread">
+  <div><h1>React, on the <em>main thread.</em></h1><p class="sub">Real UIKit and Android views, rendered synchronously.</p></div>
+  <div class="one">
+    <div class="bracket"><span class="m">One frame on the main thread</span></div>
+    <div class="tl">
+      <div class="blk n" style="left:0;width:12%">Tap</div>
+      <div class="blk" style="left:12%;width:30%">React renders</div>
+      <div class="blk" style="left:42%;width:16%">Commit</div>
+      <div class="blk n" style="left:58%;width:22%">UIKit updates</div>
+      <span class="m idle">Idle</span>
+      <div class="sweep"></div>
+    </div>
+    <div class="legend m"><span><i></i>JavaScript</span><span><i class="n"></i>Native</span></div>
+  </div>
+</section>
+
+<section class="card" data-name="02-developer-experience">
+  <div><h1>Fast to run,<br><em>fast to build.</em></h1><p class="sub">The developer experience got the same work as the runtime.</p></div>
+  <div class="iphone"><img src="dev-menu.png" alt=""></div>
+</section>
+
+<section class="card" data-name="03-agents">
+  <div><h1>Agents use nearly <em>half the tokens.</em></h1><p class="sub">Fast refresh shortens the feedback loop, and the agent skills help to build fast apps by default.</p></div>
+  <div class="art"><div class="bars">
+    <div class="bar"><div class="lab"><span>NATIVE</span><span>TOKEN COST</span></div><i></i></div>
+    <div class="bar hot"><div class="lab"><span>NITRO UI</span></div><i></i></div>
+  </div></div>
+</section>
+
+<section class="card" data-name="04-familiar-code">
+  <div><h1>The React you <em>already write.</em></h1><p class="sub">Existing Nitro Modules work with almost no changes.</p></div>
+  <div class="art"><pre><span class="k">import</span> { useState } <span class="k">from</span> <span class="s">'react'</span>
+<span class="k">import</span> {
+  Text, TextInput, View,
+} <span class="k">from</span> <span class="s">'nitro-ui-renderer'</span>
+
+<span class="k">export function</span> <span class="t">App</span>() {
+  <span class="k">const</span> [note, setNote] = useState(<span class="s">''</span>)
+
+  <span class="k">return</span> (
+    &lt;<span class="t">View</span> layout={{ flex: 1, padding: 20 }}&gt;
+      &lt;<span class="t">TextInput</span>
+        placeholder=<span class="s">"What did you notice?"</span>
+        onTextChanged={(c) =&gt; setNote(c.text)}
+      /&gt;
+      &lt;<span class="t">Text</span>&gt;{note}&lt;/<span class="t">Text</span>&gt;
+    &lt;/<span class="t">View</span>&gt;
+  )
+}</pre></div>
+</section>
+
+<section class="card" data-name="05-results">
+  <div><h1>We rebuilt <em>our own apps</em> with it.</h1><p class="sub">Four things got faster after the move.</p></div>
+  <div class="art"><div class="grid">
+    <div class="cell"><span>FASTER</span><b>Launch</b></div><div class="cell"><span>FASTER</span><b>Rendering</b></div>
+    <div class="cell"><span>FASTER</span><b>Animations</b></div><div class="cell"><span>FASTER</span><b>Lists</b></div>
+  </div></div>
+</section>
+
+<section class="card" data-name="06-nitro-v1">
+  <div><h1>Built on <em>Nitro V1.</em></h1><p class="sub">Faster native calls, better callbacks, static methods.</p></div>
+  <div class="art"><div class="stack">
+    <div class="layer"><b>Your app</b><span>JSX + HOOKS</span></div>
+    <div class="layer hot"><b>NitroUI</b><span>RENDERER</span></div>
+    <div class="layer dark"><b>Nitro V1</b><span>JS TO NATIVE</span></div>
+    <div class="layer"><b>UIKit / Android</b><span>NATIVE VIEWS</span></div>
+  </div></div>
+</section>
+
+<script>
+const cards=[...document.querySelectorAll('.card')];
+cards.forEach((c,i)=>{c.append(document.getElementById('brand').content.cloneNode(true));
+  const r=document.createElement('div');r.className='read';r.textContent='nitro-ui.com';c.append(r)});
+// index.html?only=3 shows one card at 0,0 for the screenshot
+const only=new URLSearchParams(location.search).get('only');
+if(only){document.body.classList.add('only');cards[only-1].classList.add('show')}
+</script></body></html>
