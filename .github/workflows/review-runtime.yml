@@ -14,7 +14,6 @@ jobs:
     env:
       SIDE: ${{ inputs.side }}
       RUN_ID: '47176276777'
-      EVIDENCE_DIR: ${{ runner.temp }}/evidence
       REVISION: ${{ inputs.side == 'head' && 'f7b494435f4b292d0f741bf482306dda54afbb4c' || 'f2489d644a1f613778e2cc946b3f246950300d5b' }}
     steps:
       - uses: actions/checkout@v7
@@ -44,6 +43,7 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           app=$(find "$RUNNER_TEMP/installed" -maxdepth 1 -name '*.app' -type d -print -quit)
           xcrun simctl install "$udid" "$app"
+          export EVIDENCE_DIR="$RUNNER_TEMP/evidence"
           python3 .github/runtime-review/device.py ios "$udid" focus "$REVISION"
       - uses: actions/upload-artifact@v7
         if: always()
