@@ -8,7 +8,9 @@ export interface Configuration {
   id?: string
   /**
    * Whether the store's file is named after a hash of the ID. Defaults to `true`. Pass `false` to open the file
-   * react-native-mmkv uses for the same ID, so an app that moves from react-native-mmkv keeps its data.
+   * react-native-mmkv uses for the same ID, so an app that moves from react-native-mmkv keeps its data. This covers
+   * unencrypted stores in react-native-mmkv's default directory. With `false`, the ID can't start with
+   * `nitro-ui-storage-`, in any case.
    */
   hashId?: boolean
 }
