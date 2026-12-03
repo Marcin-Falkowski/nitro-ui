@@ -10,7 +10,8 @@ import xml.etree.ElementTree as ET
 def submission_button(xml):
     nodes = list(ET.fromstring(xml).iter("node"))
     play_nodes = [n for n in nodes if n.get("package") == "com.android.vending"]
-    if not any(n.get("text") == "Send app for scanning?" for n in play_nodes):
+    titles = {"Send app for scanning?", "Send app for a security check?"}
+    if not any(n.get("text") in titles for n in play_nodes):
         return None
     for node in play_nodes:
         text = node.get("text", "").replace("’", "'").casefold()
