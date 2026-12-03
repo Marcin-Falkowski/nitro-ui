@@ -29,21 +29,23 @@ const logError: ErrorHandler = (error) => {
 }
 let errorHandler = logError
 
-// React Native's shape, so error reporting libraries that look for `ErrorUtils` find it.
-globalThis.ErrorUtils = {
-  setGlobalHandler: (handler) => {
-    errorHandler = handler
-  },
-  getGlobalHandler: () => errorHandler,
-}
-
-/** Passes an error nothing else caught to the global handler. */
+/** Passes an error nothing else caught to the global handler, and logs natively if the handler throws. */
 function reportUncaughtError(error: unknown, isFatal: boolean) {
   try {
     errorHandler(error, isFatal)
   } catch (handlerError) {
     Logger.error(formatConsoleArguments(['The global error handler threw:', handlerError, 'while handling:', error]))
   }
+}
+
+// React Native's shape, so error reporting libraries that look for `ErrorUtils` find it.
+globalThis.ErrorUtils = {
+  setGlobalHandler: (handler) => {
+    errorHandler = handler
+  },
+  getGlobalHandler: () => errorHandler,
+  reportError: (error) => reportUncaughtError(error, false),
+  reportFatalError: (error) => reportUncaughtError(error, true),
 }
 
 function guard<Args extends unknown[]>(callback: (...args: Args) => void): (...args: Args) => void {

@@ -70,6 +70,10 @@ declare global {
     setGlobalHandler(handler: (error: unknown, isFatal: boolean) => void): void
     /** Returns the current global handler, so a new one can call it. */
     getGlobalHandler(): (error: unknown, isFatal: boolean) => void
+    /** Passes an error to the global handler with `isFatal: false`. If the handler throws, both errors are logged. */
+    reportError(error: unknown): void
+    /** Passes an error to the global handler with `isFatal: true`. If the handler throws, both errors are logged. */
+    reportFatalError(error: unknown): void
   }
 
   /** Minimal process shim installed by `nitro-ui-runtime`. */

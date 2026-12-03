@@ -32,11 +32,7 @@ export function renderRoot(
       } catch {
         // The error object rejected the property. Report it without the stack.
       }
-      try {
-        ErrorUtils.getGlobalHandler()(error, true);
-      } catch (handlerError) {
-        console.error("The global error handler threw:", handlerError, "while handling:", error, info);
-      }
+      ErrorUtils.reportFatalError(error);
     },
     function onCaughtError(error, info) {
       console.error("NitroUI Renderer Caught Error:", error, info);
