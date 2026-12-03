@@ -1,0 +1,46 @@
+{
+  "platform": "android",
+  "revision": "f2489d644a1f613778e2cc946b3f246950300d5b",
+  "profile": "focus",
+  "plan_id": "",
+  "values": {
+    "autofocus": false,
+    "autofocus.keyboardInset": 0,
+    "immediate.return": true,
+    "immediate.focused": true,
+    "immediate.keyboardInset": 0,
+    "cancel.focusReturn": true,
+    "cancel.blurReturn": true,
+    "cancel.focused": false,
+    "cancel.keyboardInset": 0,
+    "reused.return": true,
+    "reused.focused": true,
+    "covered.return": true,
+    "covered.focused": true,
+    "uncovered.focused": true,
+    "complete": true
+  },
+  "checks": {
+    "autofocus": "fail",
+    "autofocus.keyboardInset": "fail",
+    "immediate.return": "pass",
+    "immediate.focused": "pass",
+    "immediate.keyboardInset": "fail",
+    "cancel.focusReturn": "pass",
+    "cancel.blurReturn": "pass",
+    "cancel.focused": "pass",
+    "cancel.keyboardInset": "pass",
+    "reused.return": "fail",
+    "reused.focused": "fail",
+    "covered.return": "fail",
+    "covered.focused": "fail",
+    "uncovered.focused": "fail",
+    "complete": "pass"
+  },
+  "ime": {
+    "autofocus.keyboardInset": false,
+    "immediate.keyboardInset": false,
+    "cancel.keyboardInset": false,
+    "covered.focused": true
+  }
+}
