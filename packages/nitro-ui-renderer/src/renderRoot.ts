@@ -25,10 +25,18 @@ export function renderRoot(
     "surface-", // identifierPrefix,
     function onUncaughtError(error, info) {
       // As in React Native, the global handler gets the component stack on the error.
-      if (error instanceof Error && typeof info.componentStack === "string") {
-        Reflect.set(error, "componentStack", info.componentStack);
+      try {
+        if (error instanceof Error && typeof info.componentStack === "string") {
+          Reflect.set(error, "componentStack", info.componentStack);
+        }
+      } catch {
+        // The error object rejected the property. Report it without the stack.
       }
-      ErrorUtils.getGlobalHandler()(error, true);
+      try {
+        ErrorUtils.getGlobalHandler()(error, true);
+      } catch (handlerError) {
+        console.error("The global error handler threw:", handlerError, "while handling:", error, info);
+      }
     },
     function onCaughtError(error, info) {
       console.error("NitroUI Renderer Caught Error:", error, info);

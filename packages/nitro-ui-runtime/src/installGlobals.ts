@@ -47,6 +47,8 @@ function reportUncaughtError(error: unknown, isFatal: boolean) {
 }
 
 function guard<Args extends unknown[]>(callback: (...args: Args) => void): (...args: Args) => void {
+  // Reject a non-function when it's scheduled, as the native call would, rather than when the wrapper runs.
+  if (typeof callback !== 'function') throw new TypeError('The callback must be a function.')
   return (...args) => {
     try {
       callback(...args)
