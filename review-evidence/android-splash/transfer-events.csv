@@ -1,0 +1,10 @@
+arm,process,event,timestamp_ns,duration_ns
+default,com.android.systemui,SplashScreenView#build,5605837027010,257266
+upstream,com.android.systemui,SplashScreenView#build,5599819743542,132370
+upstream,com.example.chat,SplashScreenView#build,5599937298646,592240
+upstream,com.example.chat,transferSplashscreenView,5599952437995,0
+upstream,com.example.chat,reportSplashscreenViewShown,5599964696745,0
+fixed,com.android.systemui,SplashScreenView#build,5612424040400,244297
+fixed,com.example.chat.fixed,SplashScreenView#build,5612533850114,617370
+fixed,com.example.chat.fixed,transferSplashscreenView,5612549626468,0
+fixed,com.example.chat.fixed,reportSplashscreenViewShown,5612556861494,0
