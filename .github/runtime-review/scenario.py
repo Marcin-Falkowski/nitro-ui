@@ -34,6 +34,8 @@ def load_plan():
         )
         if step["action"] not in allowed:
             raise ValueError("Unsupported UI action")
+    if steps[-1]["action"] == "hidden" and not any(step["action"] == "visible" for step in steps[:-1]):
+        raise ValueError("A hidden assertion needs a visible landmark")
     return plan
 
 
