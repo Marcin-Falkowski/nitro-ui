@@ -2,10 +2,13 @@ package com.margelo.nitro.navigation
 
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.Animation
+import android.view.animation.AnimationUtils
 import android.widget.ImageView
 import androidx.activity.BackEventCompat
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
+import androidx.core.content.res.use
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
@@ -79,6 +82,7 @@ private constructor(
   private class RetiringScreen(
     val fragment: NitroFragment,
     val view: NavigationStackScreenView,
+    val systemExit: Animation?,
   ) {
     private val translationZ = view.translationZ
     private val accessibility = view.importantForAccessibility
@@ -92,7 +96,20 @@ private constructor(
       view.isEnabled = false
     }
 
+    fun animateSystemExit(onEnd: () -> Unit): Boolean {
+      val animation = systemExit ?: return false
+      animation.setAnimationListener(object : Animation.AnimationListener {
+        override fun onAnimationStart(animation: Animation) = Unit
+        override fun onAnimationRepeat(animation: Animation) = Unit
+        override fun onAnimationEnd(animation: Animation) = onEnd()
+      })
+      view.startAnimation(animation)
+      return true
+    }
+
     fun restore() {
+      systemExit?.setAnimationListener(null)
+      if (systemExit != null && view.animation === systemExit) view.clearAnimation()
       view.translationZ = translationZ
       view.importantForAccessibility = accessibility
       view.descendantFocusability = focusability
@@ -480,6 +497,23 @@ private constructor(
     if (manager != null) manager.beginTransaction().remove(fragment).commitNow()
   }
 
+  private fun finishRetiringScreenAfterAnimation(retiring: RetiringScreen) {
+    // Let FragmentManager finish its hide operation or the View finish drawing before removing it.
+    content.post {
+      if (retiringScreen === retiring) finishRetiringScreen()
+    }
+  }
+
+  private fun loadSystemPopExit(): Animation? {
+    val context = content.context
+    val resource = context.obtainStyledAttributes(
+      android.R.style.Animation_Activity,
+      intArrayOf(android.R.attr.activityCloseExitAnimation),
+    ).use { it.getResourceId(0, 0) }
+    if (resource == 0 || context.resources.getResourceTypeName(resource) != "anim") return null
+    return AnimationUtils.loadAnimation(context, resource)
+  }
+
   private fun updateScreens(animated: Boolean = true) {
     val gesture = backGesture
     if (gesture != null && !gesture.matchesStack()) {
@@ -520,6 +554,7 @@ private constructor(
     } else {
       null
     }
+    val systemTransition = transitionScreen?.useSystemStackTransition == true
     val customTransition = transitionScreen?.stackTransitionInterpolator?.let { interpolate ->
       val operation = if (isPop) StackTransitionOperation.POP else StackTransitionOperation.PUSH
       StackTransitionFrames(interpolate, operation, content)
@@ -528,23 +563,21 @@ private constructor(
     val outgoing = previous?.fragment
     val outgoingView = outgoing?.view as? NavigationStackScreenView
     val incomingView = active?.view
-    val retiring = if (isPop && previous !in screens && frames != null && outgoing != null && outgoingView != null &&
+    val retiring = if (isPop && previous !in screens && outgoing != null && outgoingView != null &&
       outgoingView.parent === content && incomingView?.parent === content) {
-      RetiringScreen(outgoing, outgoingView)
+      val systemExit = if (systemTransition) loadSystemPopExit() else null
+      if (frames != null || systemExit != null) RetiringScreen(outgoing, outgoingView, systemExit) else null
     } else {
       null
     }
     val animator = frames?.let {
       StackTransitionAnimator(it) {
-        // FragmentManager finishes its hide operation after the animator's listeners run.
-        if (retiring != null) content.post {
-          if (retiringScreen === retiring) finishRetiringScreen()
-        }
+        if (retiring != null) finishRetiringScreenAfterAnimation(retiring)
       }
     }
     if (canAnimate) {
       when {
-        transitionScreen?.useSystemStackTransition == true -> transaction.setTransition(
+        systemTransition -> transaction.setTransition(
           if (isPop) FragmentTransaction.TRANSIT_FRAGMENT_MATCH_ACTIVITY_CLOSE
           else FragmentTransaction.TRANSIT_FRAGMENT_MATCH_ACTIVITY_OPEN,
         )
@@ -555,8 +588,9 @@ private constructor(
     for (fragment in manager.fragments) {
       if (fragment.id != content.id || fragment in expected) continue
       if (fragment === retiring?.fragment) {
-        // A hidden fragment stays drawable until its animator ends. A removed fragment draws underneath.
-        transaction.hide(fragment)
+        // FragmentManager hides immediately for legacy animations. Leave the system exit view
+        // visible above the incoming screen until its activity animation finishes.
+        if (retiring.systemExit == null) transaction.hide(fragment)
         transaction.setMaxLifecycle(fragment, Lifecycle.State.STARTED)
       } else {
         transaction.remove(fragment)
@@ -599,8 +633,9 @@ private constructor(
       }
       if (!committed && retiring != null && retiringScreen === retiring) clearRetiringScreen()
     }
-    if (retiring != null && retiringScreen === retiring && retiring.view.stackTransitionAnimator == null) {
-      finishRetiringScreen()
+    if (retiring != null && retiringScreen === retiring) {
+      val runningSystemExit = retiring.animateSystemExit { finishRetiringScreenAfterAnimation(retiring) }
+      if (!runningSystemExit && retiring.view.stackTransitionAnimator == null) finishRetiringScreen()
     }
     updateModals(manager, animated)
   }
