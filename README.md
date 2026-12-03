@@ -1,58 +1,17 @@
-<p align="center">
-  <a href="https://nitro-ui.com">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-banner-dark.png">
-      <img alt="NitroUI: the native React we always wanted." src=".github/assets/readme-banner-light.png">
-    </picture>
-  </a>
-</p>
+# Text input focus on iOS 26.5
 
-<p align="center">
-  <a href="https://nitro-ui.com/docs"><img alt="Docs" src=".github/assets/readme-link-docs.svg"></a><!--
-  --><img alt="" src=".github/assets/readme-link-dot.svg"><!--
-  --><a href="https://nitro-ui.com/docs/installation"><img alt="Installation" src=".github/assets/readme-link-installation.svg"></a><!--
-  --><img alt="" src=".github/assets/readme-link-dot.svg"><!--
-  --><a href="https://nitro-ui.com/docs/native-modules"><img alt="Native modules" src=".github/assets/readme-link-native-modules.svg"></a><!--
-  --><img alt="" src=".github/assets/readme-link-dot.svg"><!--
-  --><a href="CONTRIBUTING.md"><img alt="Contributing" src=".github/assets/readme-link-contributing.svg"></a>
-</p>
+The same release example ran on fresh iPhone 17 Pro simulators. The PR head passed all 15 checks. Six failed on base.
 
-**NitroUI** builds native iOS and Android apps with React and TypeScript.
+| Check | Base `f2489d644a1f` | PR `f7b494435f4b` |
+| --- | --- | --- |
+| Autofocus on screen push | Unfocused, keyboard inset 0 | Focused, keyboard inset 301 |
+| Focus before first attachment | Returned false, later focused with keyboard visible | Returned true, then focused with keyboard visible |
+| Focus followed by blur before attachment | Focus returned false, blur returned true, stayed unfocused | Both returned true, stayed unfocused |
+| Reused, detached input | Returned false, focused after reattachment | Returned false, stayed unfocused |
+| Input behind another screen | Returned false, unfocused while covered, focused on return | Returned false, unfocused while covered and on return |
 
-- 📱 Renders real UIKit and Android views, synchronously on the main thread
-- 🔌 Calls Swift and Kotlin through typed bindings that [Nitro](https://nitro.margelo.com/) generates from your TypeScript spec
-- 📐 Lays out with Lynx Starlight by default, or Yoga
-- 🧱 Pre-compiles core packages to Static Hermes Units/FFI
+[Base measurements](base.json) · [Head measurements](head.json) · [Base test run](https://github.com/margelo/nitro-ui/actions/runs/47205750251) · [Head test run](https://github.com/margelo/nitro-ui/actions/runs/47186691474)
 
-## Example
+The [base clip](base.mp4) shows the screen opening without the keyboard. The [head clip](head.mp4) shows immediate focus, the keyboard, blur and navigation. The [base screenshot](base-autofocus.png) shows autofocus on push and the [head screenshot](head-keyboard.png) shows immediate focus. The base clip comes from the [first base run](https://github.com/margelo/nitro-ui/actions/runs/47199558902). Both base runs used the same build.
 
-```tsx
-import { Text, View } from 'nitro-ui-renderer'
-
-export function App() {
-  return (
-    <View layout={{ flex: 1, justifyContent: 'center', paddingHorizontal: 24 }}>
-      <Text fontSize={28} fontWeight="bold">
-        Field notes
-      </Text>
-      <Text>A notebook for your next walk.</Text>
-    </View>
-  )
-}
-```
-
-## Quick start
-
-```sh
-bunx create-nitro-ui@latest MyApp
-cd MyApp
-bun run start
-```
-
-Press `i` for iOS or `a` for Android. iOS needs an Apple Silicon Mac with Xcode 27, and Android builds on a Mac, x86-64 Linux or x86-64 Windows. The [installation guide](https://nitro-ui.com/docs/installation) covers the full setup.
-
-Coming from React Native or Expo? Give your coding agent the [migration skill](packages/nitro-ui-cli/skills/nitro-ui-migrate-react-native/SKILL.md).
-
-## License
-
-NitroUI is built by [Margelo](https://margelo.com) and released under the [MIT license](LICENSE).
+To reproduce, copy [FocusProbe.tsx](FocusProbe.tsx) to `apps/example/src/App.tsx` in a disposable checkout of either revision. From `apps/example`, run `bun run nitro-ui ios --device <simulator-udid> --release` with the software keyboard enabled. The example runs the sequence on its own and reports focus, return values and keyboard insets under `NITRO_RUNTIME`.

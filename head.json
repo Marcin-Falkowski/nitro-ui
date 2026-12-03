@@ -1,0 +1,40 @@
+{
+  "platform": "ios",
+  "revision": "f7b494435f4b292d0f741bf482306dda54afbb4c",
+  "profile": "focus",
+  "values": {
+    "autofocus": true,
+    "autofocus.keyboardInset": 301,
+    "immediate.return": true,
+    "immediate.focused": true,
+    "immediate.keyboardInset": 301,
+    "cancel.focusReturn": true,
+    "cancel.blurReturn": true,
+    "cancel.focused": false,
+    "cancel.keyboardInset": 0,
+    "reused.return": false,
+    "reused.focused": false,
+    "covered.return": false,
+    "covered.focused": false,
+    "uncovered.focused": false,
+    "complete": true
+  },
+  "checks": {
+    "autofocus": "pass",
+    "autofocus.keyboardInset": "pass",
+    "immediate.return": "pass",
+    "immediate.focused": "pass",
+    "immediate.keyboardInset": "pass",
+    "cancel.focusReturn": "pass",
+    "cancel.blurReturn": "pass",
+    "cancel.focused": "pass",
+    "cancel.keyboardInset": "pass",
+    "reused.return": "pass",
+    "reused.focused": "pass",
+    "covered.return": "pass",
+    "covered.focused": "pass",
+    "uncovered.focused": "pass",
+    "complete": "pass"
+  },
+  "ime": {}
+}
