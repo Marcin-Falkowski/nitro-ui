@@ -1,0 +1,1 @@
+cd packages/react-nitro-renderer && mkdir -p "$EVIDENCE_DIR" && bun test --isolate test/text-selectable.test.tsx | tee "$EVIDENCE_DIR/text-selectable.log"

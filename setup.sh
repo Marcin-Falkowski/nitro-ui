@@ -1,0 +1,1 @@
+cd packages/react-nitro-renderer && bun install --ignore-scripts
