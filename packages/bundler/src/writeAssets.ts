@@ -1,6 +1,6 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { ImageScale } from './ImageAsset'
+import type { ImageAsset, ImageScale } from './ImageAsset'
 import type { NativeAsset } from './NativeAsset'
 
 const densities: Record<ImageScale, string> = { 1: 'mdpi', 2: 'xhdpi', 3: 'xxhdpi' }
@@ -89,4 +89,27 @@ async function writeDataAsset(directory: string, name: string, filename: string,
   })
   const contentsPath = join(dataset, 'Contents.json')
   await writeFile(contentsPath, contents)
+}
+
+type BitmapAsset = Extract<ImageAsset, { kind: 'bitmap' }>
+
+/** The file name of an image in a bundle's `assets` directory. */
+export function bundleAssetFile(asset: BitmapAsset): string {
+  return `${asset.name}.${asset.format}`
+}
+
+/**
+ * Writes each image as one file that a downloaded bundle can load from `assets` next to itself.
+ * Like images from the dev server, the image loads at scale 1, so its smallest file shows at the right size.
+ * Fonts and SVGs need native resources, so they still come from the app build.
+ */
+export async function writeBundleAssets(directory: string, assets: Iterable<NativeAsset>): Promise<void> {
+  await rm(directory, { recursive: true, force: true })
+  await mkdir(directory, { recursive: true })
+  for (const asset of assets) {
+    if (asset.kind !== 'bitmap') continue
+    const [variant] = asset.variants
+    if (variant === undefined) throw new Error(`Image ${asset.name} has no files.`)
+    await writeFile(join(directory, bundleAssetFile(asset)), variant.data)
+  }
 }

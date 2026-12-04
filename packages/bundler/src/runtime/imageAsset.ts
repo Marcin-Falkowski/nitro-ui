@@ -1,7 +1,18 @@
-import { ImageLoader } from 'nitro-ui-renderer/hybrids'
+import { ImageFactory, ImageLoader } from 'nitro-ui-renderer/hybrids'
+import assetFile from 'nitro:asset-file'
 import assetName from 'nitro:asset-name'
 
-const load = async () => ({ resourceName: assetName })
+declare const __nitroUIBundlePath: string | undefined
+
+const load = async () => {
+  // SVGs, and JavaScript that didn't start from a file, load from native resources only.
+  if (assetFile === '' || typeof __nitroUIBundlePath !== 'string') return { resourceName: assetName }
+  // Names hash the image's contents, so a copy in the app build is never stale.
+  if (ImageFactory.hasResource(assetName)) return { resourceName: assetName }
+  // A downloaded bundle carries the images the app build didn't package in `assets` next to itself.
+  const directory = __nitroUIBundlePath.slice(0, __nitroUIBundlePath.lastIndexOf('/'))
+  return ImageFactory.loadFromFileAsync(`${directory}/assets/${assetFile}`)
+}
 const image = new ImageLoader(load)
 
 export default image
