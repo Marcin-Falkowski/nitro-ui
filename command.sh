@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/list-no-extra-rerender.test.tsx | tee "$EVIDENCE_DIR/list-no-extra-rerender.log"
