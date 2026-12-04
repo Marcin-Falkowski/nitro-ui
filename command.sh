@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun run typecheck && bun test --isolate test/list-recycling.test.tsx
