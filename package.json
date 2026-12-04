@@ -5,8 +5,8 @@
     "packages": [
       "packages/*",
       "packages/nitro-hermes/compilers/*",
-      "examples/*",
-      "examples/*/Modules/*"
+      "apps/*",
+      "apps/example/Modules/*"
     ],
     "catalog": {
       "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8",
@@ -16,9 +16,8 @@
   "scripts": {
     "postinstall": "bun run prepare-native && bun run build",
     "build": "bun run --filter './packages/*' --if-present build",
-    "typecheck": "bun run --filter './packages/*' --filter './examples/*' --if-present typecheck && tsc --project scripts/tsconfig.json",
-    "dev": "bun run packages/nitro-ui-cli/src/cli.ts start --root \"examples/showcase\"",
-    "dev:chat": "bun run packages/nitro-ui-cli/src/cli.ts start --root \"examples/chat\"",
+    "typecheck": "bun run --filter './packages/*' --filter './apps/*' --if-present typecheck && tsc --project scripts/tsconfig.json",
+    "dev": "bun run packages/nitro-ui-cli/src/cli.ts start --root \"apps/example\"",
     "specs": "bun run --filter './packages/*' --if-present specs",
     "prepare-native": "bun scripts/prepare-native.ts",
     "release": "bun scripts/release.ts"

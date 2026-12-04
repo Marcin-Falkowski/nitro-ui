@@ -152,7 +152,7 @@ From the repository root, build the example app:
 
 ```sh
 xcodebuild \
-  -project 'examples/showcase/NitroUI Example.xcodeproj' \
+  -project 'apps/example/NitroUI Example.xcodeproj' \
   -scheme 'NitroUI Example' \
   -configuration Debug \
   -destination 'generic/platform=iOS Simulator' \

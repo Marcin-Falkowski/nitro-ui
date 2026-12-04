@@ -59,10 +59,10 @@ android.iml
 
 # Cocoapods
 #
-examples/*/ios/Pods
+apps/*/ios/Pods
 
 # Ruby
-examples/*/vendor/
+apps/*/vendor/
 
 # node.js
 #
@@ -102,13 +102,13 @@ lib/
 tsconfig.tsbuildinfo
 
 # React Native Harness
-examples/*/.harness/
+apps/*/.harness/
 
 # Claude Code local settings
 .claude/settings.local.json
 
 # Generated example JavaScript bundle
-/examples/showcase/NitroUI Example/main.js
+/apps/example/NitroUI Example/main.js
 
 # Native sources and release artifacts prepared from installed dependencies
 /packages/nitro-core/native

@@ -166,11 +166,9 @@ From this branch in an isolated test environment:
 
 ```sh
 git worktree add --detach ../focus-example {head}
-app_dir=../focus-example/examples/showcase
-[ -d "$app_dir" ] || app_dir=../focus-example/apps/example
-cp {app} "$app_dir/src/App.tsx"
+cp {app} ../focus-example/apps/example/src/App.tsx
 (cd ../focus-example && git submodule update --init --recursive && bun install --frozen-lockfile)
-(cd "$app_dir" && bun run nitro-ui android --release --build-only)
+(cd ../focus-example/apps/example && bun run nitro-ui android --release --build-only)
 ```
 
 For iOS, use `bun run nitro-ui ios --release --build-only`. Install the built app on a fresh device. {setup}Set `RUNNER_TEMP` and `EVIDENCE_DIR` to working directories and run `python3 device.py PLATFORM DEVICE {profile} {head}` with `android` or `ios` and the target device ID. To compare the base, repeat against `{base}`.
