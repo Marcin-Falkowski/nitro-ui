@@ -13,5 +13,6 @@ await mkdir(assets, { recursive: true })
 const manifest = resolve(nitroCore, 'Package.swift')
 const destination = resolve(assets, 'Package.swift')
 await cp(manifest, destination)
-const example = resolve(root, 'apps/example')
-await prepare(example, false)
+for (const example of ['showcase', 'chat']) {
+  await prepare(resolve(root, 'examples', example), false)
+}

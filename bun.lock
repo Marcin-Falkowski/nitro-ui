@@ -12,12 +12,27 @@
         "zod": "4.6.7",
       },
     },
-    "apps/example": {
+    "examples/chat": {
+      "name": "nitro-ui-chat-example",
+      "dependencies": {
+        "nitro-ui-core": "workspace:*",
+        "nitro-ui-glass": "workspace:*",
+        "nitro-ui-navigation": "workspace:*",
+        "nitro-ui-renderer": "workspace:*",
+        "nitro-ui-runtime": "workspace:*",
+        "react": "^19.3.0",
+      },
+      "devDependencies": {
+        "@types/react": "^19.3.0",
+        "nitro-ui-bundler": "workspace:*",
+        "nitro-ui-cli": "workspace:*",
+      },
+    },
+    "examples/showcase": {
       "name": "nitro-ui-example",
       "dependencies": {
         "react": "^19.3.0",
         "nitro-ui-core": "workspace:*",
-        "nitro-ui-glass": "workspace:*",
         "nitro-mmkv": "workspace:*",
         "nitro-ui-navigation": "workspace:*",
         "nitro-networking": "workspace:*",
@@ -597,7 +612,8 @@
 
     "nitro-ui-dev": ["nitro-ui-dev@workspace:packages/nitro-ui-dev"],
 
-    "nitro-ui-example": ["nitro-ui-example@workspace:apps/example"],
+    "nitro-ui-chat-example": ["nitro-ui-chat-example@workspace:examples/chat"],
+    "nitro-ui-example": ["nitro-ui-example@workspace:examples/showcase"],
 
     "nitro-ffigen": ["nitro-ffigen@workspace:packages/nitro-ffigen"],
 

@@ -86,7 +86,16 @@ jobs:
           version: v0.20.1
 
       - name: Build Debug APK
-        working-directory: apps/example
+        working-directory: examples/showcase
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: sccache
+          CMAKE_CXX_COMPILER_LAUNCHER: sccache
+          SCCACHE_GHA_ENABLED: 'true'
+        run: bun run android --build-only
+
+      - name: Build Chat Debug APK
+        if: runner.os == 'Linux'
+        working-directory: examples/chat
         env:
           CMAKE_C_COMPILER_LAUNCHER: sccache
           CMAKE_CXX_COMPILER_LAUNCHER: sccache
@@ -112,7 +121,10 @@ jobs:
       - run: bun install --frozen-lockfile
 
       - name: Build unsigned Release IPA
-        run: bun .github/scripts/build-ipa.ts apps/example "$RUNNER_TEMP/NitroUIExample.ipa"
+        run: bun .github/scripts/build-ipa.ts examples/showcase "$RUNNER_TEMP/NitroUIExample.ipa"
+
+      - name: Build unsigned Chat Release IPA
+        run: bun .github/scripts/build-ipa.ts examples/chat "$RUNNER_TEMP/NitroUIChat.ipa"
 
   starter:
     name: New app (${{ matrix.name }})
@@ -271,7 +283,7 @@ jobs:
 
       # One ABI keeps the two Hermes builds within the time limit.
       - name: Build the example Debug APK
-        working-directory: apps/example
+        working-directory: examples/showcase
         run: bun run android --build-only --abi x86_64
 
       - name: Pack the SDK and the Hermes compilers
