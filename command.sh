@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && mkdir -p "$EVIDENCE_DIR" && bun test test/text-input-auto-correct.test.tsx | tee "$EVIDENCE_DIR/text-input-auto-correct.log"
