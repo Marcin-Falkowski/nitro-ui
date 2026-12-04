@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/list-rerender-behavior.test.tsx | tee "$EVIDENCE_DIR/list-rerender-behavior.log"
