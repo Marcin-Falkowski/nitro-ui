@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun test packages/nitro-ui-renderer/test/list-recycling.test.tsx packages/nitro-ui-renderer/test/aria-value-props.test.tsx >"$EVIDENCE_DIR/bun-aria-value-props.log" 2>&1; status=$?; tail -n 60 "$EVIDENCE_DIR/bun-aria-value-props.log"; exit $status
