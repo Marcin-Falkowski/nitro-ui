@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/aria-hidden.test.tsx | tee "$EVIDENCE_DIR/aria-hidden-test.log"
