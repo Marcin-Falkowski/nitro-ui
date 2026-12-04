@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/list-recycling.test.tsx test/aria-hidden.test.tsx | tee "$EVIDENCE_DIR/renderer-accessibility-tests.log"
