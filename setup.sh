@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun install > "$EVIDENCE_DIR/bun-install.log" 2>&1

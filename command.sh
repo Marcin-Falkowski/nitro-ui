@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test test/keyboard-layout.test.tsx | tee "$EVIDENCE_DIR/keyboard-layout-test.log"
