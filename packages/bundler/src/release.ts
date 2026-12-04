@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { appendFile, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, copyFile, cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { spawn } from 'bun'
 import { bundle, type BundleOptions } from './bundle'
@@ -40,10 +40,14 @@ async function buildRelease(entry: string, file: string, options: BundleOptions,
     const source = join(directory, 'main.js')
     const bytecode = join(directory, 'main.hbc')
     const unit = join(directory, 'framework.c')
+    // Images replace the published ones only with the bytecode that loads them.
+    const assets = options.bundleAssetsDirectory
+    const stagedAssets = assets === undefined ? undefined : join(directory, 'assets')
+    const stagedOptions = { ...options, bundleAssetsDirectory: stagedAssets }
     if (frameworkSource === undefined) {
-      await bundle(entry, source, options)
+      await bundle(entry, source, stagedOptions)
     } else {
-      const split = await splitStaticFramework(entry, options)
+      const split = await splitStaticFramework(entry, stagedOptions)
       const framework = join(directory, 'framework.js')
       await writeFile(framework, split.framework)
       await writeFile(source, split.app)
@@ -61,6 +65,10 @@ __attribute__((constructor)) static void registerNitroUIFramework(void) {
 
     await compile(hermescPath, ['-emit-binary', '-out', 'main.hbc', 'main.js'], directory)
     if (frameworkSource !== undefined) await publishFrameworkSource(unit, frameworkSource)
+    if (assets !== undefined && stagedAssets !== undefined) {
+      await rm(assets, { recursive: true, force: true })
+      await cp(stagedAssets, assets, { recursive: true })
+    }
     await rename(bytecode, file)
   } finally {
     await rm(directory, { recursive: true, force: true })

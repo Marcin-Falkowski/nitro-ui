@@ -1,4 +1,4 @@
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { bundle } from 'nitro-ui-bundler'
 import { bundleRelease, bundleStaticFramework } from 'nitro-ui-bundler/release'
 import { readAppConfig } from './appConfig'
@@ -52,6 +52,9 @@ export async function bundleApp(options: {
   if (androidAssetsDirectory !== undefined) androidAssetsPath = resolve(root, androidAssetsDirectory)
   let bundleAssetsPath: string | undefined
   if (bundleAssetsDirectory !== undefined) bundleAssetsPath = resolve(root, bundleAssetsDirectory)
+  if (bundleAssetsPath !== undefined && bundleAssetsPath !== join(dirname(destination), 'assets')) {
+    throw new Error('--bundle-assets-dir must be the assets directory next to --output, where the bundle loads its images.')
+  }
   if (staticFrameworkOutput !== undefined) {
     if (release === false || platform !== 'android' || androidAssetsPath === undefined || assetCatalogPath !== undefined || bundleAssetsPath !== undefined) {
       throw new Error('--static-framework-output requires an Android Release bundle with --android-assets-dir.')
