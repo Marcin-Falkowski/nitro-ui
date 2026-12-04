@@ -1,0 +1,1 @@
+bun install --frozen-lockfile > "$EVIDENCE_DIR/bun-install.log" && bun run prepare-native > "$EVIDENCE_DIR/prepare-native.log" 2>&1 && bun run build > "$EVIDENCE_DIR/build.log" 2>&1

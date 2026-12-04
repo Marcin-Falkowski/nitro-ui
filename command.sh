@@ -1,0 +1,1 @@
+bun --cwd packages/nitro-ui-renderer test test/image-overflow-reset.test.ts | tee "$EVIDENCE_DIR/renderer-tests.log" && bunx tsc -p scripts/tsconfig.image-mount-check.json > "$EVIDENCE_DIR/tsc-image-mount.log" 2>&1
