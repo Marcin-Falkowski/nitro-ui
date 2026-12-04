@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && mkdir -p "$EVIDENCE_DIR" && bun test --preload ./test/setup.ts --isolate test/text-interaction.test.tsx >"$EVIDENCE_DIR/text-interaction.out" 2>&1; code=$?; tail -n 80 "$EVIDENCE_DIR/text-interaction.out"; exit $code
