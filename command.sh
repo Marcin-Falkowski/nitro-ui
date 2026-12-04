@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun scripts/docsMarkdown.windows-glob.test.ts > "$EVIDENCE_DIR/windows-glob-test.log" 2>&1; status=$?; tail -n 20 "$EVIDENCE_DIR/windows-glob-test.log"; exit $status
