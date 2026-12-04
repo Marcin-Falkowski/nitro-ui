@@ -1,0 +1,1 @@
+bun install --frozen-lockfile > "$EVIDENCE_DIR/bun-install.log" && bun run build > "$EVIDENCE_DIR/build.log"
