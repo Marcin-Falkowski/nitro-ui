@@ -1,0 +1,1 @@
+bun test packages/nitro-ui-renderer/src/components/Image/Image.layout.test.ts scripts/performance/scenarios/render.image-mount.test.tsx | tee "$EVIDENCE_DIR/tests.log"
