@@ -1,0 +1,1 @@
+cd packages/nitro-ui-runtime/android && if [ -f gradlew ]; then chmod +x gradlew; fi && ./gradlew --no-daemon prepareRobolectricSdk > "$EVIDENCE_DIR/setup.log" 2>&1

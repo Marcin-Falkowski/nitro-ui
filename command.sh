@@ -1,0 +1,1 @@
+cd packages/nitro-ui-runtime/android && ./gradlew --no-daemon testDebugUnitTest --tests '*CoveredScreenFocusTest*' | tee "$EVIDENCE_DIR/covered-screen-focus.log"
