@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun test packages/bundler/test/terminal.test.ts | tee "$EVIDENCE_DIR/terminal-test.txt"
