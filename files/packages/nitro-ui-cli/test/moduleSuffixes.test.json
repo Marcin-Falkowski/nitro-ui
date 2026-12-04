@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "customConditions": ["nitro-ui"],
+    "moduleSuffixes": [".ios", ".android", ""],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "files": ["test/moduleSuffixes.fixture/consumer.ts"]
+}
