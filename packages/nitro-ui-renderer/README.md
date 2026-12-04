@@ -53,9 +53,14 @@ safe area reports zero. The controller's
 
 `useKeyboardInset()` returns the additional bottom padding a safe-area layout needs
 while a docked software keyboard covers the current controller. Values are in
-points. Its native subscription follows the system keyboard animation and
-excludes the bottom safe area already reserved by the app. An external or
-undocked keyboard leaves the bottom content available.
+points. It excludes the bottom safe area already reserved by the app. An external or
+undocked keyboard leaves the bottom content available. Android updates the value on
+every frame of the keyboard animation. iOS changes it once per transition and moves
+the layout that depends on it with the keyboard.
+
+`useKeyboardLayout(layout)` moves one view along a path you define: `layout` maps
+the keyboard's height to that view's layout. iOS runs it for every keyframe before
+a transition starts and animates the result, Android runs it on every frame.
 
 The platform tracking follows the native Android window-inset animation and
 iOS keyboard-layout-guide techniques in

@@ -3,6 +3,7 @@
   "pages": [
     "index",
     "keyboard-avoiding-view",
-    "use-keyboard-inset"
+    "use-keyboard-inset",
+    "use-keyboard-layout"
   ]
 }
