@@ -49,11 +49,7 @@ public struct LayoutNode: ~Copyable {
       let frameHeight = Double(height)
       let frame = Frame(x: left, y: top, width: frameWidth, height: frameHeight)
       do {
-        if let owner = view as? any View {
-          try KeyboardTransition.apply(to: owner.view) { try view.setFrame(frame: frame) }
-        } else {
-          try view.setFrame(frame: frame)
-        }
+        try KeyboardTransition.apply(to: view.view) { try view.setFrame(frame: frame) }
       } catch {
         UIErrorHandler.report(error)
       }

@@ -26,9 +26,8 @@ export declare class ViewController extends HybridObject {
   /** Bottom safe-area content covered by the docked software keyboard, in points. */
   readonly keyboardInset: number
   /**
-   * Observes the inset.
-   * On iOS it changes once per keyboard transition, to the value the keyboard ends at, and the layout applied in
-   * response moves with the keyboard. Android reports every frame.
+   * Observes the inset on every frame while the keyboard moves.
+   * On iOS the value is predicted for the frame being drawn, from the animation UIKit moves the keyboard with.
    */
   addOnKeyboardInsetChangedListener(listener: (inset: number) => void): ListenerSubscription
   /** How far the docked software keyboard reaches above the bottom edge of the root view, in points. */

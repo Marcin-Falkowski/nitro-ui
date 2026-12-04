@@ -1,9 +1,9 @@
 internal import Foundation
 internal import UIKit
 
-/// The keyboard's motion during one transition, sampled when the transition starts.
-/// Frames applied before the run loop turn ends follow it through keyframe animations that the render server runs,
-/// so they stay with the keyboard without further work on the main thread.
+/// One keyboard transition, divided into keyframes when the transition starts.
+/// JavaScript lays out once per keyframe before the keyboard moves, and the frames it leaves play back as keyframe
+/// animations that the render server runs, so they stay with the keyboard without further work on the main thread.
 final class KeyboardTransition {
   private static var current: KeyboardTransition?
   /// Until when views may still carry animations of the last transition.
@@ -13,13 +13,11 @@ final class KeyboardTransition {
   private static let keyframesPerSecond = 120.0
 
   private let duration: CFTimeInterval
-  private let keyTimes: [NSNumber]
-  /// The share of the inset change that is in effect at each keyframe.
   /// Empty when the keyboard moved without an animation.
-  private let insetShares: [CGFloat]
-  /// The keyframe whose layout is being recorded, while JavaScript lays out for each step of the keyboard's path.
+  private let keyTimes: [NSNumber]
+  /// The keyframe whose layout is being recorded.
   private var recordingIndex: Int?
-  /// Frames that JavaScript's own layout gave a view at each keyframe.
+  /// Frames that JavaScript's layout gave a view at each keyframe.
   private var recordings: [ObjectIdentifier: Recording] = [:]
 
   private final class Recording {
@@ -36,38 +34,28 @@ final class KeyboardTransition {
     }
   }
 
-  private init(duration: CFTimeInterval, keyTimes: [NSNumber], insetShares: [CGFloat]) {
+  private init(duration: CFTimeInterval, keyTimes: [NSNumber]) {
     self.duration = duration
     self.keyTimes = keyTimes
-    self.insetShares = insetShares
   }
 
   /// Opens a transition for the layout applied in this run loop turn.
-  /// - Parameters:
-  ///   - duration: How long the keyboard still moves.
-  ///   - insetShare: The share of the inset change that is in effect at a time counted from the start, from 0 to 1.
-  static func begin(duration: CFTimeInterval, insetShare: (CFTimeInterval) -> CGFloat) {
+  /// - Parameter duration: How long the keyboard still moves.
+  static func begin(duration: CFTimeInterval) {
     guard duration > 0 else {
       snap()
       return
     }
     let count = max(2, Int((duration * keyframesPerSecond).rounded(.up)) + 1)
-    var keyTimes: [NSNumber] = []
-    var insetShares: [CGFloat] = []
-    for index in 0..<count {
-      let fraction = Double(index) / Double(count - 1)
-      keyTimes.append(NSNumber(value: fraction))
-      // The last keyframe is the resting place itself, which a spring only approaches.
-      insetShares.append(index == count - 1 ? 1 : insetShare(fraction * duration))
-    }
-    open(KeyboardTransition(duration: duration, keyTimes: keyTimes, insetShares: insetShares))
+    let keyTimes = (0..<count).map { index in NSNumber(value: Double(index) / Double(count - 1)) }
+    open(KeyboardTransition(duration: duration, keyTimes: keyTimes))
     followingUntil = max(followingUntil, CACurrentMediaTime() + duration)
   }
 
   /// The keyboard moved without an animation: views that still follow an earlier transition stop where layout
   /// puts them.
   static func snap() {
-    open(KeyboardTransition(duration: 0, keyTimes: [], insetShares: []))
+    open(KeyboardTransition(duration: 0, keyTimes: []))
   }
 
   private static func open(_ transition: KeyboardTransition) {
@@ -105,25 +93,7 @@ final class KeyboardTransition {
     }
   }
 
-  /// How much of the way is left at a given time, from 1 to 0.
-  static func remainingDistance(of spring: CASpringAnimation) -> (CFTimeInterval) -> CGFloat {
-    let frequency = sqrt(spring.stiffness / spring.mass)
-    let dampingRatio = spring.damping / (2 * sqrt(spring.stiffness * spring.mass))
-    let velocity = spring.initialVelocity
-    if dampingRatio < 1 {
-      let damped = frequency * sqrt(1 - dampingRatio * dampingRatio)
-      let decayRate = dampingRatio * frequency
-      return { time in
-        exp(-decayRate * time) * (cos(damped * time) + (decayRate - velocity) / damped * sin(damped * time))
-      }
-    }
-    // Core Animation runs an overdamped spring as a critically damped one. Recordings of the keyboard confirm it.
-    return { time in
-      exp(-frequency * time) * (1 + (frequency - velocity) * time)
-    }
-  }
-
-  /// Applies a layout frame to `view`, animated with the keyboard while a transition is open.
+  /// Applies a layout frame to `view`. While a transition records, the frame becomes a keyframe's value.
   static func apply(to view: UIView, _ setFrame: () throws -> Void) throws {
     let layer = view.layer
     let isFollowing = CACurrentMediaTime() < followingUntil
@@ -135,15 +105,12 @@ final class KeyboardTransition {
       // Layout moved the view for another reason, or the keyboard moved without an animation:
       // the path the view was on no longer leads to its frame.
       if isFollowing, current != nil || layer.position != position || layer.bounds.size != size {
-        layer.removeAnimation(forKey: positionKey)
-        layer.removeAnimation(forKey: sizeKey)
+        stopFollowing(layer)
       }
       return
     }
     // A view that still follows an earlier transition starts from where it is on screen.
     let shown = isFollowing ? layer.presentation() : nil
-    let startPosition = shown?.position ?? position
-    let startSize = shown?.bounds.size ?? size
     var failure: (any Error)?
     // UIKit would otherwise add its own animation when this runs inside the keyboard's animation.
     UIView.performWithoutAnimation {
@@ -154,36 +121,29 @@ final class KeyboardTransition {
       }
     }
     if let failure { throw failure }
-    let identifier = ObjectIdentifier(view)
-    if let index = transition.recordingIndex {
-      let recording = transition.recordings[identifier]
-        ?? Recording(view: view, startPosition: startPosition, startSize: startSize)
-      transition.recordings[identifier] = recording
-      recording.positions[index] = layer.position
-      recording.sizes[index] = layer.bounds.size
+    guard let index = transition.recordingIndex else {
+      // Layout outside the recording moved the view away from the path it was given.
+      if isFollowing, layer.position != position || layer.bounds.size != size {
+        stopFollowing(layer)
+      }
       return
     }
-    // The final layout agrees with the path JavaScript recorded for this view.
-    if transition.recordings[identifier] != nil, layer.position == position, layer.bounds.size == size { return }
-    // A view that gets its first frame has nowhere to come from.
-    guard view.window != nil, startSize != .zero else { return }
-    let endPosition = layer.position
-    let endSize = layer.bounds.size
-    let positions = transition.insetShares.map { share in
-      CGPoint(x: startPosition.x + (endPosition.x - startPosition.x) * share,
-              y: startPosition.y + (endPosition.y - startPosition.y) * share)
-    }
-    let sizes = transition.insetShares.map { share in
-      CGSize(width: startSize.width + (endSize.width - startSize.width) * share,
-             height: startSize.height + (endSize.height - startSize.height) * share)
-    }
-    transition.animate(layer, positions: positions, sizes: sizes)
+    let identifier = ObjectIdentifier(view)
+    let recording = transition.recordings[identifier]
+      ?? Recording(view: view, startPosition: shown?.position ?? position, startSize: shown?.bounds.size ?? size)
+    transition.recordings[identifier] = recording
+    recording.positions[index] = layer.position
+    recording.sizes[index] = layer.bounds.size
+  }
+
+  private static func stopFollowing(_ layer: CALayer) {
+    layer.removeAnimation(forKey: positionKey)
+    layer.removeAnimation(forKey: sizeKey)
   }
 
   /// Moves a layer through one frame per keyframe. Its model already holds the last of them.
   private func animate(_ layer: CALayer, positions: [CGPoint], sizes: [CGSize]) {
-    layer.removeAnimation(forKey: Self.positionKey)
-    layer.removeAnimation(forKey: Self.sizeKey)
+    Self.stopFollowing(layer)
     if positions.contains(where: { $0 != layer.position }) {
       let values = positions.map { NSValue(cgPoint: $0) }
       layer.add(keyframes(keyPath: "position", values: values), forKey: Self.positionKey)
