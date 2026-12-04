@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && mkdir -p "$EVIDENCE_DIR" && bun test --isolate test/text-interaction.test.tsx >"$EVIDENCE_DIR/text-interaction.out" 2>&1 && tail -n 40 "$EVIDENCE_DIR/text-interaction.out"
