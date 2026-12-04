@@ -7,7 +7,7 @@ description: Keep inputs and bottom actions above the software keyboard.
 
 The container defaults to `flex: 1`. Use `layout` to position and size it, and `contentLayout` to arrange its children and add padding. Use `useSafeAreaInsets()` for top and side padding where your screen needs it.
 
-For edge-to-edge apps on Android 11 and later, use `adjustNothing` in the hosting activity to keep the window bounds stable while the component follows the IME insets. Keep `adjustResize` on older versions for AndroidX inset compatibility. [Android keyboard layout](https://developer.android.com/develop/ui/views/layout/sw-keyboard)
+On Android, set `android:windowSoftInputMode="adjustResize"` on the hosting activity. The starter does. NitroUI apps draw edge to edge, so the system keeps the window's bounds and hands the keyboard's insets to the app, where the component follows them. [Android keyboard layout](https://developer.android.com/develop/ui/views/layout/sw-keyboard)
 
 ```tsx
 import { useMemo } from 'react'

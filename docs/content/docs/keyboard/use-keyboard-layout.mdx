@@ -36,3 +36,5 @@ export function ContinueButton() {
 No component renders while the keyboard moves. On iOS the function runs for every keyframe of a keyboard transition before the transition starts, and the view is animated through the frames that result. On Android it runs on every frame.
 
 The function can use its argument and values from the last render. A state update it causes takes effect once the keyboard rests.
+
+To read the keyboard's position in a component on every frame, use [`useKeyboardInset`](/docs/keyboard/use-keyboard-inset).
