@@ -1,0 +1,1 @@
+Inspect existing Android test support under packages/nitro-ui-renderer and apps/example, add a disposable Android test exercising HybridLongPressGestureRecognizer/HybridTapGestureRecognizer location mapping and long-press move semantics with the project's real framework, then run only that test and capture stdout/stderr plus XML into "$EVIDENCE_DIR".
