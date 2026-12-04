@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/list-datasource-versioning.test.ts | tee "$EVIDENCE_DIR/list-datasource-versioning.log"
