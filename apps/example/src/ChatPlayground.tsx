@@ -95,7 +95,7 @@ export function getConversation(id: string) {
   return conversations.find((conversation) => conversation.id === id)
 }
 
-export function ChatProvider({ children }: PropsWithChildren) {
+export function ChatPlaygroundProvider({ children }: PropsWithChildren) {
   const [byId, setById] = useState<ChatState['byId']>({})
   const [images, setImages] = useState<ChatState['images']>({})
   const nextMessage = useRef(0)
@@ -130,7 +130,7 @@ export function ChatProvider({ children }: PropsWithChildren) {
 
 function useChatState() {
   const state = useContext(ChatContext)
-  if (state === null) throw new Error('Chat screens require ChatProvider.')
+  if (state === null) throw new Error('Chat screens require ChatPlaygroundProvider.')
   return state
 }
 
