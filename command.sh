@@ -1,0 +1,1 @@
+cd apps/example/android && ./gradlew :app:testDebugUnitTest --tests com.margelo.nitroui.example.ErrorSheetViewTest | tee "$EVIDENCE_DIR/error-sheet-test.log"
