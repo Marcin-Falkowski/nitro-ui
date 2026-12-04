@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import { RendererContext } from '../contexts/RendererContext'
-import { useKeyboardInset } from '../hooks/useKeyboardInset'
+import { useKeyboardLayout } from '../hooks/useKeyboardLayout'
 import { useRootContext } from '../hooks/useRootContext'
 import { useSafeAreaInsets } from '../hooks/useSafeAreaInsets'
 import type { LayoutStyleProps } from '../types/LayoutStyleProps'
@@ -15,7 +15,6 @@ export interface KeyboardAvoidingViewProps extends ViewProps {
 export function KeyboardAvoidingView({ children, layout, contentLayout, ...props }: KeyboardAvoidingViewProps) {
   const controller = useRootContext()
   const renderer = useContext(RendererContext)
-  const keyboardInset = useKeyboardInset()
   const { bottom: safeAreaBottom } = useSafeAreaInsets()
   const ref = useRef<ViewRef>(null)
   const [bounds, setBounds] = useState({ height: 0, bottomGap: 0 })
@@ -41,12 +40,17 @@ export function KeyboardAvoidingView({ children, layout, contentLayout, ...props
     return removeLayoutListener
   }, [controller, renderer])
 
-  const bottomInset = Math.min(bounds.height, Math.max(0, safeAreaBottom + keyboardInset - bounds.bottomGap))
+  const content = useKeyboardLayout((keyboard) => {
+    // The content rests on the safe area until the keyboard reaches it, then stays on top of the keyboard.
+    const covered = Math.max(safeAreaBottom, keyboard.height) - bounds.bottomGap
+    const bottomInset = Math.min(bounds.height, Math.max(0, covered))
+    return { ...contentLayout, position: 'absolute', top: 0, right: 0, bottom: bottomInset, left: 0 }
+  })
 
   return (
     <View {...props} ref={ref} layout={{ flex: 1, ...layout }}>
       {/* Keep the measured bounds fixed while the keyboard changes the space inside them. */}
-      <View layout={{ ...contentLayout, position: 'absolute', top: 0, right: 0, bottom: bottomInset, left: 0 }}>
+      <View {...content}>
         {children}
       </View>
     </View>

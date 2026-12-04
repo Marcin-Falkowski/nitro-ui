@@ -354,6 +354,7 @@ export function createNitroRenderer(rootView: View) {
     flushSync: flushSync,
     requestPortalLayout: requestPortalLayout,
     addLayoutListener: addLayoutListener,
+    flushLayout: performLayouts,
   };
 }
 
