@@ -1,0 +1,4 @@
+set -e
+git submodule update --init --recursive
+bun install --frozen-lockfile
+bun run prepare-native
