@@ -1,0 +1,1 @@
+cd packages/bundler && bun test tests/client.test.ts tests/hmr.test.ts tests/savedBundleID.test.ts --reporter=junit --reporter-outfile "$EVIDENCE_DIR/bundler-tests.xml" >"$EVIDENCE_DIR/bundler-tests.log" 2>&1
