@@ -1,0 +1,1 @@
+cd packages/nitro-ui-dev/android && ./gradlew testDebugUnitTest --tests com.margelo.nitro.dev.ErrorSheetViewTest | tee "$EVIDENCE_DIR/error-sheet-test.log"

@@ -1,0 +1,1 @@
+cd packages/nitro-ui-dev/android && mkdir -p "$EVIDENCE_DIR"
