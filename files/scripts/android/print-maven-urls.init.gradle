@@ -1,0 +1,17 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+def dump = { label, repos ->
+  repos.withType(MavenArtifactRepository).all { repo ->
+    println("NITRO_REPO ${label} ${repo.name} ${repo.url}")
+  }
+}
+
+gradle.settingsEvaluated { settings ->
+  dump('settings.pluginManagement', settings.pluginManagement.repositories)
+  dump('settings.dependencyResolution', settings.dependencyResolutionManagement.repositories)
+}
+
+gradle.beforeProject { project ->
+  dump("project:${project.path}", project.repositories)
+  dump("buildscript:${project.path}", project.buildscript.repositories)
+}
