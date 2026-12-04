@@ -13,20 +13,25 @@ git submodule update --init --recursive
 bun install
 ```
 
-Install prepares native sources from the pinned `nitro-core` npm package and builds the matching Hermes compilers and shared layout bindings. After that you can open the example app in Xcode.
+Install prepares native sources from the pinned `nitro-core` npm package and builds the matching Hermes compilers and shared layout bindings. After that you can open either example app in Xcode.
 
 `packages/nitro-core/native` links to the installed dependency and is ignored by Git. The local `Package.swift` supplies this host's build settings.
 
 `workspaces.catalog` in the root `package.json` pins `nitro-core` and `nitrogen`. Keep both on the same exact upstream release. After an upgrade, run `bun install` and `bun run specs`.
 
-Run `bun run typecheck` from the root to check the packages, example app, starter template, tests, and repository scripts. For type checking alone, `bun install --frozen-lockfile --ignore-scripts` installs the dependencies without building native code.
+Run `bun run typecheck` from the root to check the packages, example apps, starter template, tests, and repository scripts. For type checking alone, `bun install --frozen-lockfile --ignore-scripts` installs the dependencies without building native code.
+
+## Example apps
+
+- [Showcase](examples/showcase) contains the component demos and functional Harness fixtures. Start it with `bun run dev`.
+- [Chat](examples/chat) is a standalone messaging app with its own iOS and Android projects. Start it with `bun run dev:chat`.
 
 ## Android example
 
-Open `apps/example/android` in Android Studio, or:
+Open `examples/showcase/android` in Android Studio, or:
 
 ```sh
-cd 'apps/example/android'
+cd 'examples/showcase/android'
 ./gradlew :app:assembleDebug
 ```
 

@@ -138,9 +138,9 @@ jobs:
           PLAN_ID: ${{ inputs.plan_id }}
       - name: Build the release example
         env: {PLATFORM: '${{ matrix.os }}'}
-        working-directory: source/apps/example
         run: |
           set -euo pipefail
+          cd "$REVIEW_EXAMPLE_DIR"
           mkdir -p "$RUNNER_TEMP/package"
           bun run nitro-ui "$PLATFORM" --release --build-only
           if [[ "$PLATFORM" == android ]]; then

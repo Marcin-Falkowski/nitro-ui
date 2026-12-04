@@ -5,13 +5,15 @@ import subprocess
 from pathlib import PurePosixPath
 
 
-EXAMPLE = PurePosixPath("apps/example")
-IOS_APP = EXAMPLE / "NitroUI Example"
-IOS_PROJECT = EXAMPLE / "NitroUI Example.xcodeproj"
+SHOWCASE = PurePosixPath("examples/showcase")
+CHAT = PurePosixPath("examples/chat")
+IOS_APP = SHOWCASE / "NitroUI Example"
+IOS_PROJECT = SHOWCASE / "NitroUI Example.xcodeproj"
 
 HARNESS_INDEPENDENT_DIRS = (
     PurePosixPath("docs"),
     PurePosixPath(".agents"),
+    CHAT,
     PurePosixPath("packages/create-nitro-ui"),
     PurePosixPath("packages/bundler/test"),
     PurePosixPath("packages/bundler/tests"),
@@ -40,7 +42,7 @@ def jobs_for(path):
             return jobs
     if path.suffix == ".md" or str(path) in RELEASE_SCRIPTS:
         return jobs
-    if path.is_relative_to(EXAMPLE / "src") and ".harness." not in path.name:
+    if path.is_relative_to(SHOWCASE / "src") and ".harness." not in path.name:
         return jobs
 
     jobs.add("harness")

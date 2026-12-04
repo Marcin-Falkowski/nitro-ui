@@ -58,11 +58,11 @@ jobs:
       - run: bun install --frozen-lockfile
 
       - name: Build Debug simulator app
-        working-directory: apps/example
+        working-directory: examples/showcase
         run: bun run nitro-ui ios --build-only
 
       - name: Run iOS functional tests
-        working-directory: apps/example
+        working-directory: examples/showcase
         run: |
           device=$(xcrun simctl create "Nitro UI Harness" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-0)
           trap 'xcrun simctl delete "$device"' EXIT
@@ -111,7 +111,7 @@ jobs:
           version: v0.20.1
 
       - name: Build Debug APK
-        working-directory: apps/example
+        working-directory: examples/showcase
         env:
           CMAKE_C_COMPILER_LAUNCHER: sccache
           CMAKE_CXX_COMPILER_LAUNCHER: sccache
@@ -120,7 +120,7 @@ jobs:
 
       - name: Stage APK and harness metadata
         if: needs.changes.outputs.harness == 'true'
-        working-directory: apps/example
+        working-directory: examples/showcase
         run: |
           metadata=.nitro/android/apks/debug.json
           apk=$(jq -er '.elements | select(length == 1) | .[0].outputFile' "$metadata")
@@ -171,7 +171,7 @@ jobs:
       - run: bun run prepare-native
 
       - name: Run Android runtime unit tests
-        working-directory: apps/example/android
+        working-directory: examples/showcase/android
         run: ./gradlew :runtime:testDebugUnitTest
 
   harness:
@@ -196,7 +196,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           artifact-ids: ${{ needs.android.outputs.artifact_id }}
-          path: apps/example/.nitro/android/apks/
+          path: examples/showcase/.nitro/android/apks/
 
       - name: Install Android Debug Bridge
         run: |
@@ -208,5 +208,5 @@ jobs:
           api-key: ${{ secrets.ADC_API_KEY }}
           name: NitroUI harness ${{ github.run_id }}-${{ github.run_attempt }}
           command: |
-            cd 'apps/example'
+            cd 'examples/showcase'
             bun run test:android --skip-build --device "$ANDROID_SERIAL"
