@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --preload ./test/setup.ts ./test/accessibility-props.test.tsx > "$EVIDENCE_DIR/accessibility-props.log" 2>&1; code=$?; tail -n 80 "$EVIDENCE_DIR/accessibility-props.log"; exit $code
