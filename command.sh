@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun test packages/bundler/tests/sourceMaps.test.ts packages/bundler/tests/sourceMaps.windows.test.ts >"$EVIDENCE_DIR/bundler-sourceMaps.log" 2>&1; status=$?; tail -n 120 "$EVIDENCE_DIR/bundler-sourceMaps.log"; exit $status
