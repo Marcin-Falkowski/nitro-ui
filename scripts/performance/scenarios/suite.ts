@@ -1,12 +1,20 @@
 import { ThreadBenchmark } from '@callstack/nitro-performance-analytics'
 import { it } from 'nitro-ui-harness'
 import { post } from '../workloads'
+import { prepareImageCacheRebind } from './imageCache'
 import { prepareScroll, prepareTextInput } from './interactions'
 import type { InteractionAction } from './interactionTypes'
 import { prepareMount, prepareUpdate } from './render'
 
 export function registerSuite(nonce: string) {
-  for (const [name, prepare] of [['mount', prepareMount], ['update', prepareUpdate]] as const) {
+  const renderScenarios = [
+    ['mount', prepareMount],
+    ['update', prepareUpdate],
+    ['image-cache-rebind', () => prepareImageCacheRebind(async (color, count) => {
+      await post('/verify-image-cache', { nonce: nonce, color: color, count: count })
+    })],
+  ] as const
+  for (const [name, prepare] of renderScenarios) {
     it(name, async () => {
       const scenario = await prepare()
       const window = new ThreadBenchmark(name)

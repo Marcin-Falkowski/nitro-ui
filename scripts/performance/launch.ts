@@ -53,6 +53,7 @@ const sessionSchema = z.looseObject({
   samples: z.array(sampleSchema),
 })
 const paintRequest = base.extend({ colorScheme: z.enum(['light', 'dark']) })
+const imageCacheRequest = base.extend({ color: z.enum(['red', 'blue']), count: z.number().int().positive() })
 
 async function adb(...command: string[]) {
   const proc = Bun.spawn(['adb', '-s', serial, ...command], { stdout: 'pipe', stderr: 'inherit' })
@@ -77,6 +78,20 @@ async function readSnapshot(paintCount = 0) {
   const content = bytes.toString('utf8')
   const json: unknown = JSON.parse(content)
   return sessionSchema.parse(json)
+}
+
+async function verifyImageCache(color: string, count: number) {
+  const receiver = `${applicationId}/com.margelo.nitroui.example.BenchmarkSnapshot`
+  const deadline = performance.now() + 8_000
+  while (performance.now() < deadline) {
+    const response = await adb(
+      'shell', 'am', 'broadcast', '--receiver-foreground', '-n', receiver,
+      '--es', 'image-cache-color', color, '--ei', 'image-cache-count', String(count),
+    )
+    if (/^Broadcast completed: result=0, data="ready"$/m.test(response)) return
+    await Bun.sleep(16)
+  }
+  throw new Error(`Expected ${count} visible native images showing the cached ${color} pixels`)
 }
 
 async function snapshotAtOrAfter(timestamp: number) {
@@ -167,7 +182,8 @@ function measure(before: Snapshot, after: Snapshot, timings: z.infer<typeof timi
   }
 }
 
-const scenarioNames = ['mount', 'update', 'text-input', 'scroll'] as const
+const renderScenarioNames = ['mount', 'update', 'image-cache-rebind'] as const
+const scenarioNames = [...renderScenarioNames, 'text-input', 'scroll'] as const
 type ScenarioName = typeof scenarioNames[number]
 type SdkWindow = z.infer<typeof recordedWindow>
 type NativeInteraction = Awaited<ReturnType<typeof driveInteraction>>
@@ -187,7 +203,9 @@ function suiteMetrics() {
   for (const name of scenarioNames) {
     const sample = scenarios[name]
     if (sample === undefined) throw new Error(`Missing benchmark scenario: ${name}`)
-    const key = name === 'text-input' ? 'textInput' : name
+    let key: string = name
+    if (name === 'text-input') key = 'textInput'
+    if (name === 'image-cache-rebind') key = 'imageCacheRebind'
     const window = sample.window
     if (window.enabledNs !== window.runningNs) throw new Error(`Incomplete hardware counter coverage for ${name}`)
     metrics[key + 'ElapsedMs'] = window.elapsedMs
@@ -249,10 +267,18 @@ const receiver = Bun.serve({
           break
         }
         case '/scenario': {
-          const record = base.extend({ name: z.enum(['mount', 'update']), window: recordedWindow }).parse(json)
+          const record = base.extend({ name: z.enum(renderScenarioNames), window: recordedWindow }).parse(json)
           beginScenario(record.name)
           if (record.name !== record.window.name) throw new Error('The benchmark window name differs from the scenario')
           scenarios[record.name] = { window: record.window }
+          break
+        }
+        case '/verify-image-cache': {
+          const request = imageCacheRequest.parse(json)
+          if (mode !== 'suite' || scenarioNames[nextScenario] !== 'image-cache-rebind') {
+            throw new Error('Unexpected image cache verification request')
+          }
+          await verifyImageCache(request.color, request.count)
           break
         }
         case '/drive': {
@@ -294,7 +320,7 @@ try {
   const report = await completion.promise
   if (report instanceof Error) throw report
   let expectedTests = 1
-  if (mode === 'suite') expectedTests = 5
+  if (mode === 'suite') expectedTests = 1 + scenarioNames.length
   if (mode === 'paint') expectedTests = 0
   if (report.tests.length !== expectedTests || report.tests.some((test) => test.status !== 'passed') || report.fileErrors.length !== 0) {
     throw new Error(`Harness failed: ${JSON.stringify(report)}`)
