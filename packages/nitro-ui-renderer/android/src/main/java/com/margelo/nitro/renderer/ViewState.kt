@@ -2,8 +2,10 @@ package com.margelo.nitro.renderer
 
 import android.graphics.Matrix
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -40,7 +42,12 @@ class ViewState(
     AndroidHost.register(this)
     this.owner = owner
     view.tag = this
-    view.background = background
+    showBackground(background)
+  }
+
+  // A TextureView throws on any background drawable, so it shows no background color, gradient or border.
+  private fun showBackground(drawable: Drawable) {
+    if (view !is TextureView) view.background = drawable
   }
 
   override fun onActivityAttached(activity: androidx.fragment.app.FragmentActivity) {
@@ -65,6 +72,7 @@ class ViewState(
   override val layoutNodePtr
     get() = layoutNode.pointer
 
+  private var shownSafeAreaInsets = EdgeInsets(0.0, 0.0, 0.0, 0.0)
   override val safeAreaInsets: EdgeInsets
     get() {
       val windowInsets =
@@ -74,6 +82,7 @@ class ViewState(
       val types = bars or cutouts
       val insets = windowInsets.getInsets(types)
       if (!view.isAttachedToWindow) return EdgeInsets(0.0, 0.0, 0.0, 0.0)
+      if (!view.isShown) return shownSafeAreaInsets
       val location = IntArray(2)
       view.getLocationInWindow(location)
       val root = view.rootView
@@ -84,7 +93,8 @@ class ViewState(
       val bottom = maxOf(0, y + view.height - root.height + insets.bottom)
       val right = maxOf(0, x + view.width - root.width + insets.right)
       val scale = density.toDouble()
-      return EdgeInsets(top / scale, right / scale, bottom / scale, left / scale)
+      shownSafeAreaInsets = EdgeInsets(top / scale, right / scale, bottom / scale, left / scale)
+      return shownSafeAreaInsets
     }
 
   private var backgroundColorValue: Double? = null
@@ -99,7 +109,7 @@ class ViewState(
     if (gradientBackground != null) {
       gradientBackground = null
       updateBorder()
-      view.background = background
+      showBackground(background)
     }
   }
 
@@ -117,7 +127,7 @@ class ViewState(
     backgroundColorValue = null
     updateBorder()
     updateCorners()
-    view.background = drawable
+    showBackground(drawable)
   }
 
   override var opacity: Double
@@ -275,14 +285,22 @@ class ViewState(
   }
 
   override fun setFrame(frame: Frame) {
-    HybridAnimator.record(this)
-    this.layoutFrame = frame
+    if (layoutFrame != frame) {
+      HybridAnimator.record(this)
+      layoutFrame = frame
+    }
     val left = (frame.x * density).roundToInt()
     val top = (frame.y * density).roundToInt()
     val pixelWidth = (frame.width * density).roundToInt()
     val pixelHeight = (frame.height * density).roundToInt()
     val width = pixelWidth.coerceAtLeast(0)
     val height = pixelHeight.coerceAtLeast(0)
+    applyTextInsets()
+    val boundsChanged = view.left != left || view.top != top || view.width != width || view.height != height
+    val measuredSizeChanged = view.measuredWidth != width || view.measuredHeight != height
+    val layoutRequested = view.isLayoutRequested
+    if (!boundsChanged && !measuredSizeChanged && !layoutRequested && view.isLaidOut) return
+
     val widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
     val heightSpec = View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
     val group = view as? NitroViewGroup
@@ -293,15 +311,31 @@ class ViewState(
       group?.measuresChildren = true
     }
     view.layout(left, top, left + width, top + height)
-    if (textInsets != null) {
-      layoutNode.readInsets(textInsets)
-      val insetLeft = (textInsets[3] * density).roundToInt()
-      val insetTop = (textInsets[0] * density).roundToInt()
-      val insetRight = (textInsets[1] * density).roundToInt()
-      val insetBottom = (textInsets[2] * density).roundToInt()
+    // The local measure skipped Nitro descendants. Keep any pending Android traversal for them.
+    val needsDescendantLayout = group != null && layoutRequested
+    val parent = view.parent
+    // The plain Nitro parent uses the same frames. Native hosts and custom subclasses can size themselves from their children.
+    val parentUsesNativeLayout = parent != null && parent.javaClass != NitroViewGroup::class.java
+    if (needsDescendantLayout || parentUsesNativeLayout && (boundsChanged || measuredSizeChanged)) {
+      view.requestLayout()
+    }
+  }
+
+  private fun applyTextInsets() {
+    val insets = textInsets ?: return
+    layoutNode.readInsets(insets)
+    val insetLeft = (insets[3] * density).roundToInt()
+    val insetTop = (insets[0] * density).roundToInt()
+    val insetRight = (insets[1] * density).roundToInt()
+    val insetBottom = (insets[2] * density).roundToInt()
+    if (
+      view.paddingLeft != insetLeft ||
+        view.paddingTop != insetTop ||
+        view.paddingRight != insetRight ||
+        view.paddingBottom != insetBottom
+    ) {
       view.setPadding(insetLeft, insetTop, insetRight, insetBottom)
     }
-    view.requestLayout()
   }
 
   override fun appendChild(child: HybridViewSpec) {
@@ -350,7 +384,8 @@ class ViewState(
       is VisibleImageView -> view.hasDropShadows
       else -> false
     }
-    view.clipToOutline = clipsToBounds && !paintsOutside
+    val clipToOutline = clipsToBounds && !paintsOutside
+    if (view.clipToOutline != clipToOutline) view.clipToOutline = clipToOutline
     // Both containers clip at their own edge in dispatchDraw.
     if (view is ViewGroup && view !is NitroViewGroup && view !is NitroScrollView) {
       view.clipChildren = clipsToBounds

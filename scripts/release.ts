@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util'
 import { z } from 'zod'
 import { nativePackages } from '../packages/nitro-ui-cli/src/nativePackages'
 import { run } from '../packages/nitro-ui-cli/src/run'
+import { writeDocsMarkdown } from './docsMarkdown'
 import { checkGitHubRelease, checkReleaseSource, publishGitHubRelease, releaseNotes } from './releaseGitHub'
 import { compilerVersion, hostCompilers } from './hermesCompilers'
 import { archiveIntegrity, publishedIntegrity } from './releaseRegistry'
@@ -22,6 +23,7 @@ const manifestSchema = z.object({
 }).passthrough()
 const rootSchema = z.object({ workspaces: z.object({ catalog: z.record(z.string(), z.string()) }) })
 const root = resolve(import.meta.dir, '..')
+const docsContent = join(root, 'docs', 'content', 'docs')
 const hermesDirectories = new Set(['API', 'external', 'include', 'lib', 'public', 'cmake', 'utils', 'android', 'doc'])
 const hermesExternals = new Set(['CMakeLists.txt', 'dragonbox', 'dtoa', 'fast_float', 'llvh', 'zip'])
 const webSocketDirectories = new Set(['lib', 'include', 'cmake', 'contrib', 'plugins', 'scripts', 'lwsws', 'win32port'])
@@ -82,8 +84,10 @@ const versions = new Map(versionEntries)
 const hostVersion = await compilerVersion()
 const linuxCompilers = 'nitro-hermes-linux-x64'
 const macCompilers = 'nitro-hermes-darwin-arm64'
+const windowsCompilers = 'nitro-hermes-windows64'
 versions.set(linuxCompilers, hostVersion)
 versions.set(macCompilers, hostVersion)
+versions.set(windowsCompilers, hostVersion)
 const packageDocs = []
 for (const { manifest, readme } of packages) {
   if (readme === undefined) continue
@@ -176,10 +180,19 @@ for (const item of packages) {
     await cp(readme, readmeDestination)
   }
   if (manifest.name === 'nitro-ui-cli') {
+    const docsDestination = join(destination, 'docs')
+    const sections = await writeDocsMarkdown(docsContent, docsDestination)
+    const guides = sections.map((section) => {
+      const pages = section.pages.map((page) => `- [${page.title}](docs/${page.path}): ${page.description}`)
+      const list = pages.join('\n')
+      return `### ${section.title}\n\n${list}`
+    })
+    const guideList = guides.join('\n\n')
+    const readmeList = packageDocs.join('\n')
+    const introduction = 'The guides for this SDK version are in `docs/` beside this file.'
     const index = join(destination, 'package-docs.md')
-    const entries = packageDocs.join('\n')
-    await writeFile(index, `# NitroUI package READMEs\n\n${entries}\n`)
-    files.push('package-docs.md')
+    await writeFile(index, `# NitroUI docs\n\n${introduction}\n\n## Guides\n\n${guideList}\n\n## Package READMEs\n\n${readmeList}\n`)
+    files.push('docs', 'package-docs.md')
   }
   for (const dependencies of [manifest.dependencies, manifest.peerDependencies, manifest.optionalDependencies]) {
     if (dependencies === undefined) continue
@@ -215,8 +228,10 @@ if (values.publish) {
   const status = await identity.exited
   if (status !== 0 || username.trim() !== 'hannojg') throw new Error('Sign in to npm as hannojg before publishing.')
   if (process.platform !== 'darwin' || process.arch !== 'arm64') throw new Error('Publish the SDK from an Apple Silicon Mac.')
-  const linux = await publishedIntegrity(linuxCompilers, hostVersion)
-  if (linux === undefined) throw new Error(`Approve the Linux CI stage for ${linuxCompilers}@${hostVersion} with 2FA on npm before releasing the SDK.`)
+  for (const { name, host } of [{ name: linuxCompilers, host: 'Linux' }, { name: windowsCompilers, host: 'Windows' }]) {
+    const staged = await publishedIntegrity(name, hostVersion)
+    if (staged === undefined) throw new Error(`Approve the ${host} CI stage for ${name}@${hostVersion} with 2FA on npm before releasing the SDK.`)
+  }
   await hostCompilers(hostVersion, 'publish')
   while (await publishedIntegrity(macCompilers, hostVersion) === undefined) {
     console.log(`Waiting for npm to make ${macCompilers}@${hostVersion} available.`)
@@ -235,7 +250,7 @@ if (values.publish) {
   }
 }
 if (values.verify) {
-  for (const name of [linuxCompilers, macCompilers]) {
+  for (const name of [linuxCompilers, macCompilers, windowsCompilers]) {
     const available = await publishedIntegrity(name, hostVersion)
     if (available === undefined) throw new Error(`Awaiting publication of ${name}@${hostVersion}.`)
   }
