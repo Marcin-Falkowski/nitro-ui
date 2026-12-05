@@ -1,0 +1,1 @@
+chmod +x benchmark_text_harness.sh

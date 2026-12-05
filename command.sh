@@ -1,0 +1,1 @@
+./benchmark_text_harness.sh benchmark-out
