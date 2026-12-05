@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/single-line-text-input-return.test.ts | tee "$EVIDENCE_DIR/single-line-text-input-return.log"
