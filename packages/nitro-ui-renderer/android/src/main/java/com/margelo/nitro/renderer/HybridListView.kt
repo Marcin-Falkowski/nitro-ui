@@ -25,6 +25,10 @@ class HybridListView private constructor(
   private var onScroll: Callback<(ScrollEvent) -> Unit>? = null
   private var offsetX = 0L
   private var offsetY = 0L
+  // The first laid out row at the last offset update, and where it was then.
+  private var trackedCell: RecyclerView.ViewHolder? = null
+  private var trackedItemId = RecyclerView.NO_ID
+  private var trackedStart = 0L
   private var refreshLayout: SwipeRefreshLayout? = null
   private var refreshOffset: Int? = null
   private val adapter = CellAdapter()
@@ -91,25 +95,48 @@ class HybridListView private constructor(
     onScroll = callback
   }
 
+  /** How far the row's leading edge sits before the padded leading edge of the viewport, in pixels. */
+  private fun startDistance(cell: View): Long {
+    if (horizontal == false) return recyclerView.paddingTop.toLong() - cell.top
+    if (recyclerView.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+      return recyclerView.width.toLong() - recyclerView.paddingRight - cell.right
+    }
+    return recyclerView.paddingLeft.toLong() - cell.left
+  }
+
+  /** How far the tracked row moved since the last update, or null if it is no longer laid out. */
+  private fun trackedMovement(): Long? {
+    val holder = trackedCell ?: return null
+    if (holder.itemView.parent !== recyclerView) return null
+    if (holder.itemId != trackedItemId) return null
+    if (holder.bindingAdapterPosition == RecyclerView.NO_POSITION) return null
+    return startDistance(holder.itemView) - trackedStart
+  }
+
   private fun updateScrollOffset(dx: Int, dy: Int) {
     // RecyclerView's scrollbar metrics estimate distance from the visible rows' average size.
-    // Keep the consumed pixels even while unsubscribed, and use item zero to reconcile relayouts.
+    // Keep the consumed pixels even while unsubscribed. Layout can also move the rows without
+    // a scroll, for example to fill a gap at the end, so follow a row that stayed laid out.
+    // Item zero gives the exact distance whenever it is laid out.
     var x = offsetX + dx
     var y = offsetY + dy
     val first = layoutManager.getChildAt(0)
     if (first == null) {
       x = 0
       y = 0
-    } else if (layoutManager.getPosition(first) == 0) {
-      if (horizontal) {
-        x = if (recyclerView.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
-          recyclerView.width.toLong() - recyclerView.paddingRight - first.right
-        } else {
-          recyclerView.paddingLeft.toLong() - first.left
-        }
-      } else {
-        y = recyclerView.paddingTop.toLong() - first.top
+      trackedCell = null
+    } else {
+      val start = startDistance(first)
+      val movement = trackedMovement()
+      if (layoutManager.getPosition(first) == 0) {
+        if (horizontal) x = start else y = start
+      } else if (movement != null) {
+        if (horizontal) x = offsetX + movement else y = offsetY + movement
       }
+      val holder = recyclerView.getChildViewHolder(first)
+      trackedCell = holder
+      trackedItemId = holder.itemId
+      trackedStart = start
     }
     if (x == offsetX && y == offsetY) return
     offsetX = x
@@ -373,6 +400,7 @@ class HybridListView private constructor(
     if (isClosed) return
     isClosed = true
     onScroll = null
+    trackedCell = null
     shell.onLayoutRequested = null
     clearRefreshControl()
     clearDataSource()
