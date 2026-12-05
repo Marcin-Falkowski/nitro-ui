@@ -1,0 +1,1 @@
+Inspect apps/example/android Gradle modules and dependencies, then add a disposable Android test in the correct source set using existing framework. Fetch dependencies with Gradle as needed.

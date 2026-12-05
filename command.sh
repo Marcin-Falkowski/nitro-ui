@@ -1,0 +1,1 @@
+Read example Android build files and an existing test if any, add a focused test that instantiates the relevant view on API 31+, configures shadow state, draws into a Bitmap Canvas, and run only that test with Gradle while saving full logs under EVIDENCE_DIR.
