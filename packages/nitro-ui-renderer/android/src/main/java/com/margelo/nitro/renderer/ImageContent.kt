@@ -15,16 +15,19 @@ internal sealed interface ImageContent {
 
   fun drawable(): Drawable
 
-  class Pixels(private val bitmap: Bitmap) : ImageContent {
-    override val width = bitmap.width
-    override val height = bitmap.height
+  class Pixels(
+    private val bitmap: Bitmap,
+    private val targetDensity: Int = bitmap.density,
+  ) : ImageContent {
+    override val width = maxOf(1, bitmap.getScaledWidth(targetDensity))
+    override val height = maxOf(1, bitmap.getScaledHeight(targetDensity))
     override val memorySize = bitmap.allocationByteCount.toLong()
 
     override fun pixels() = bitmap
 
     override fun drawable(): Drawable {
       val drawable = BitmapDrawable(null, bitmap)
-      drawable.setTargetDensity(bitmap.density)
+      drawable.setTargetDensity(targetDensity)
       return drawable
     }
   }

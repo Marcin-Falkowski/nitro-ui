@@ -2,11 +2,10 @@ package com.margelo.nitro.renderer
 
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
-import android.graphics.drawable.BitmapDrawable
 import android.util.DisplayMetrics
-import java.io.File
 import com.margelo.nitro.core.ArrayBuffer
 import com.margelo.nitro.core.Promise
+import java.io.File
 
 class HybridImageFactory : HybridImageFactorySpec() {
   companion object : HybridImageFactorySpec.Companion {
@@ -52,8 +51,7 @@ class HybridImageFactory : HybridImageFactorySpec() {
       val bitmap = ImageDecoding.file(filePath)
       val scale = fileScale.find(File(filePath).name)?.groupValues?.get(1)?.toInt() ?: return HybridImage(bitmap)
       bitmap.density = DisplayMetrics.DENSITY_DEFAULT * scale
-      val resources = AndroidHost.context.applicationContext.resources
-      return HybridImage.fromResource(BitmapDrawable(resources, bitmap), resources)
+      return HybridImage(bitmap, DisplayMetrics.DENSITY_DEFAULT)
     }
 
     override fun loadFromFileAsync(filePath: String): Promise<HybridImageSpec> =
