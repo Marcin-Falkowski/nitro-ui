@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && mkdir -p "$EVIDENCE_DIR" && bun test --isolate test/list-recycling.test.tsx test/list-update-behavior.test.tsx | tee "$EVIDENCE_DIR/list-tests.txt"
