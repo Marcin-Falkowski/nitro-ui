@@ -1,0 +1,1 @@
+Inspect and then use the package's actual native/test build wiring; fetch public deps with bun install as needed. Save full configure/build logs under EVIDENCE_DIR.

@@ -1,0 +1,1 @@
+Read the native package build files/CI commands first, then run the most direct corrected focused test or native harness that actually compiles and executes on both base and head.
