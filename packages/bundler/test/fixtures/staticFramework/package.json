@@ -1,7 +1,0 @@
-{
-  "private": true,
-  "dependencies": {
-    "react": "19.3.0",
-    "nitro-ui-renderer": "workspace:*"
-  }
-}
