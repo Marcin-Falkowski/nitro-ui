@@ -1,0 +1,13 @@
+{
+  "nitroVersion": "0.0.0",
+  "packages": {
+    "nitro-core": "../../nitro-core",
+    "nitro-hermes": "../../nitro-hermes",
+    "nitro-ui-core": "../../nitro-ui-core",
+    "nitro-networking": "../../nitro-networking",
+    "nitro-ui-renderer": "../../nitro-ui-renderer",
+    "nitro-ui-navigation": "../../nitro-ui-navigation",
+    "nitro-ui-dev": "../../nitro-ui-dev"
+  },
+  "modules": []
+}
