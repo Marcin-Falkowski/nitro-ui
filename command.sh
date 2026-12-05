@@ -1,0 +1,1 @@
+bash verify_text_coretext_vs_label.sh
