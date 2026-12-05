@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test test/onScroll-props.test.tsx > "$EVIDENCE_DIR/onScroll-props.log" 2>&1 && tail -n 40 "$EVIDENCE_DIR/onScroll-props.log"
