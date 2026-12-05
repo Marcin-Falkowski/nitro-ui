@@ -1,0 +1,1 @@
+cd packages/nitro-ui-cli && mkdir -p "$EVIDENCE_DIR" && bun test test/xcode-env.integration.test.ts | tee "$EVIDENCE_DIR/xcode-env-test.log"
