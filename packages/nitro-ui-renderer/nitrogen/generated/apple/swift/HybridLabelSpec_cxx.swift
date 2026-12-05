@@ -219,10 +219,6 @@ public final class HybridLabelSpec_cxx: HybridViewSpec_cxx {
     return value
   }
 
-  public final func setIosRenderer(iosRenderer: IOSTextRenderer) -> Void {
-    __implementation.iosRenderer = iosRenderer
-  }
-
   public final func getLineCount() -> Double {
     let value = __implementation.lineCount
     return value
@@ -232,9 +228,9 @@ public final class HybridLabelSpec_cxx: HybridViewSpec_cxx {
 
   // Constructor
 
-  public class func constructor() -> bridge.Result_void_ {
+  public class func constructor(iosRenderer: IOSTextRenderer?) -> bridge.Result_void_ {
     do {
-      let value = try HybridLabel()
+      let value = try HybridLabel(iosRenderer: iosRenderer)
       return bridge.Result_void_.withValue(value.getCxxWrapper().toUnsafe())
     } catch {
       return bridge.Result_void_.withError(error.toCpp())

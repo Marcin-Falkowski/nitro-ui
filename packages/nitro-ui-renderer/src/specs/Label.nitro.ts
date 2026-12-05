@@ -26,7 +26,11 @@ export type IOSTextRenderer = 'label' | 'core-text'
   },
 })
 export declare class Label extends View {
-  public constructor()
+  /**
+   * @param iosRenderer How iOS measures and draws the text. It is fixed for the label's lifetime.
+   * Defaults to `label`.
+   */
+  public constructor(iosRenderer?: IOSTextRenderer)
 
   text?: string
   /** Text color as 0xRRGGBBAA. Defaults to opaque black. */
@@ -50,12 +54,12 @@ export declare class Label extends View {
   /** Truncation at the line limit. Defaults to tail. */
   ellipsizeMode: EllipsizeMode
   /**
-   * How iOS measures and draws the text. `core-text` supports every other property on a single line,
-   * so it requires {@linkcode numberOfLines} to be 1. Android ignores it. Defaults to `label`.
+   * How iOS measures and draws the text, as passed to the constructor. `core-text` supports every other
+   * property on a single line, so it requires {@linkcode numberOfLines} to be 1. Android ignores it.
    * @throws On the next update if `core-text` is combined with another {@linkcode numberOfLines}.
    * @platform iOS
    */
-  iosRenderer: IOSTextRenderer
+  readonly iosRenderer: IOSTextRenderer
   /**
    * Number of lines the text took in its last layout, up to {@linkcode numberOfLines}. Zero for empty text.
    * Meant for development checks. On iOS only Debug builds have it, Release returns 0,

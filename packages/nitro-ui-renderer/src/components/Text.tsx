@@ -44,14 +44,7 @@ export type TextProps = Omit<SharedViewProps, "children"> &
 
 export const Text = registerView(
   "Text",
-  (props) => {
-    const label = new Label();
-    if (props.iosRenderer === "core-text") {
-      // Select the renderer before any other prop, so the native label never lays out text it will not draw.
-      label.iosRenderer = "core-text";
-    }
-    return label;
-  },
+  (props) => new Label(props.iosRenderer),
   {
     ...viewPropsSetters,
     text: (view, newText) => {
@@ -72,7 +65,15 @@ export const Text = registerView(
     lineHeight(view, value) { view.lineHeight = value; },
     numberOfLines(view, value) { view.numberOfLines = value ?? 0; },
     ellipsizeMode(view, value) { view.ellipsizeMode = value ?? "tail"; },
-    iosRenderer(view, value) { view.iosRenderer = value ?? "label"; },
+    iosRenderer(view, value) {
+      // The native label picks its renderer when it is created.
+      if (__DEV__ && (value ?? "label") !== view.iosRenderer) {
+        throw new Error(
+          `Text cannot change iosRenderer from "${view.iosRenderer}" to "${value ?? "label"}" after it mounts. ` +
+          "Give the Text a different key to create it again with the new renderer.",
+        );
+      }
+    },
     gestureRecognizers(view, propValue) {
       const enableInteractions = propValue !== undefined && propValue != null
       // UILabel has gesture recognizers but its user interaction must be enabled explicitly
