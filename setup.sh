@@ -1,0 +1,1 @@
+Ensure a macOS runner with Xcode, Bun, and iOS 27 simulator runtime. Place the script at repo root and chmod +x benchmark_text_renderer.sh.

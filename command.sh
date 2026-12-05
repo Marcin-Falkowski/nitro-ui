@@ -1,0 +1,1 @@
+./benchmark_text_renderer.sh . base && ./benchmark_text_renderer.sh . head
