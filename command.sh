@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun test packages/nitro-ui-runtime/src/installGlobals.errorutils.test.ts | tee "$EVIDENCE_DIR/installGlobals-errorutils.txt"
