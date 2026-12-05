@@ -1,0 +1,1 @@
+bun test packages/nitro-ui-renderer/src/__tests__/StylePropSetters.androidBoxShadowRenderer.test.ts > "$EVIDENCE_DIR/test.log" 2>&1
