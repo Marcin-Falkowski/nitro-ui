@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/list-recycling.test.tsx -t 'equivalent replacements skip native and later binds read the new payloads'
