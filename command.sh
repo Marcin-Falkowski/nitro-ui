@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && (cd packages/nitro-ui-renderer && bun run typecheck) >"$EVIDENCE_DIR/renderer-typecheck.log" 2>&1; status=$?; tail -100 "$EVIDENCE_DIR/renderer-typecheck.log"; exit $status
