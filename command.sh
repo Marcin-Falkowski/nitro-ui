@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && mkdir -p "$EVIDENCE_DIR" && bun test test/KeyboardAvoidingView.test.tsx --reporter=junit --reporter-outfile "$EVIDENCE_DIR/keyboard-avoiding-view.junit.xml"
