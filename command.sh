@@ -1,0 +1,1 @@
+bash run_pr1214_text_harness.sh
