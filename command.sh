@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/nitro-ui-renderer && bun test --isolate --preload ./test/setup.ts test/text-renderer-hint.test.ts | tee "$EVIDENCE_DIR/text-renderer-hint.txt"
