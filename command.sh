@@ -1,0 +1,1 @@
+bash bench_text_harness.sh
