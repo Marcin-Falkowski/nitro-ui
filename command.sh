@@ -1,0 +1,1 @@
+cd apps/example/android && ./gradlew :app:testDebugUnitTest --no-daemon --tests com.margelo.nitro.renderer.HybridWindowSplashScreenTest | tee "$EVIDENCE_DIR/gradle-hybridwindow-test.log"
