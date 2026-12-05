@@ -1,0 +1,1 @@
+bash verify_text_renderer_harness.sh
