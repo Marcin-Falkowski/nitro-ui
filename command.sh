@@ -1,0 +1,1 @@
+bash bench_pr1214_ios_text.sh
