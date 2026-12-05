@@ -83,6 +83,12 @@ abstract class HybridLabelSpec: HybridViewSpec() {
 
   @get:DoNotStrip
   @get:Keep
+  @set:DoNotStrip
+  @set:Keep
+  abstract var iosRenderer: IOSTextRenderer
+
+  @get:DoNotStrip
+  @get:Keep
   abstract val lineCount: Double
 
   // Methods
