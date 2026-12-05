@@ -1,0 +1,1 @@
+bun test packages/nitro-ui-navigation/test/tabBarIconSizing.test.ts > "$EVIDENCE_DIR/tabBarIconSizing.log" 2>&1; status=$?; tail -n 40 "$EVIDENCE_DIR/tabBarIconSizing.log"; exit $status
