@@ -4,7 +4,8 @@ import { createListDataSource, List, View, type ListItem, type ListRenderers, ty
 // RecyclerView does not know how far its content has scrolled, so the Android list works the
 // offset out from the rows it has laid out. A jump to rows that were not laid out, such as a
 // far `anchorItem`, used to leave the reported offset where it was, and scrolling back from
-// there could take it below zero.
+// there could take it below zero. iOS reads the offset from its scroll view and has to report
+// the same values.
 
 // 64 points is a whole number of pixels at every common Android density, so every item is
 // exactly this long and the expected offsets are exact.
