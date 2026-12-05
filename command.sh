@@ -1,0 +1,1 @@
+cd packages/nitro-ui-glass && swift test --disable-xctest --xunit-output "$EVIDENCE_DIR/swift-test.xml" --filter LiquidGlassCornerRadiusTests | tee "$EVIDENCE_DIR/swift-test.log"
