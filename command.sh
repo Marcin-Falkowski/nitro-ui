@@ -1,0 +1,1 @@
+cd apps/example && mkdir -p "$EVIDENCE_DIR" && bun run test:android --test-timeout 30000 '__tests__/list-scroll-offset\.android\.harness\.tsx' 2>&1 | tee "$EVIDENCE_DIR/list-scroll-offset-android.log"
