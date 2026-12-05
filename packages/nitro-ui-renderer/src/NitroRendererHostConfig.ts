@@ -376,7 +376,6 @@ const updatePropsOnView = ((
   prevProps?: ReconcilerProps,
 ) => {
   const propSetters = reconcilerViewRegistry.propSetters[type]
-  let needsAfterUpdate = prevProps === undefined
 
   // Check if a prop has been removed
   if (prevProps != null) {
@@ -391,7 +390,6 @@ const updatePropsOnView = ((
       const propSetter = propSetters?.[key]
       if (propSetter != null) {
         propSetter(view, undefined, prevProps[key])
-        needsAfterUpdate = true
       }
     }
   }
@@ -417,9 +415,6 @@ const updatePropsOnView = ((
       }
     }
     propSetter(view, propValue, previousPropValue)
-    needsAfterUpdate = true
   }
-  if (needsAfterUpdate) {
-    view.afterUpdate();
-  }
+  view.afterUpdate();
 });

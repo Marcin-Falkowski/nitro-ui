@@ -377,19 +377,13 @@ class HybridListView private constructor(
       val availableHeight = if (horizontal) appliedCrossAxisSize else null
       val width = descriptor.width ?: availableWidth
       val height = descriptor.height ?: availableHeight
-      if (holder.constrainedWidth != width || holder.constrainedHeight != height) {
-        holder.constrainedWidth = width
-        holder.constrainedHeight = height
-        val layoutWidth = width?.toFloat() ?: Float.NaN
-        val layoutHeight = height?.toFloat() ?: Float.NaN
-        content.layoutNode.setLayoutConstraints(layoutWidth, layoutHeight)
-      }
+      val layoutWidth = width?.toFloat() ?: Float.NaN
+      val layoutHeight = height?.toFloat() ?: Float.NaN
+      content.layoutNode.setLayoutConstraints(layoutWidth, layoutHeight)
       val frameWidth = width ?: content.layoutFrame.width
       val frameHeight = height ?: content.layoutFrame.height
       val frame = Frame(0.0, 0.0, frameWidth, frameHeight)
-      if (content.layoutFrame != frame || content.view.isLayoutRequested) {
-        content.setFrame(frame)
-      }
+      content.setFrame(frame)
       renderer.callSync(cellId, holder.container, descriptor.id, index)
     }
   }
@@ -411,10 +405,7 @@ class HybridListView private constructor(
     view: CellView,
     val container: HybridView,
     val cellId: Int,
-  ) : RecyclerView.ViewHolder(view) {
-    var constrainedWidth: Double? = null
-    var constrainedHeight: Double? = null
-  }
+  ) : RecyclerView.ViewHolder(view)
 
   private class CellView(context: Context, private val content: ViewState) : ViewGroup(context) {
     init {
