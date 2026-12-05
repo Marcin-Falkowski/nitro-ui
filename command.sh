@@ -1,0 +1,1 @@
+bun run typecheck > "$EVIDENCE_DIR/typecheck.log" 2>&1 && tail -n 40 "$EVIDENCE_DIR/typecheck.log"
