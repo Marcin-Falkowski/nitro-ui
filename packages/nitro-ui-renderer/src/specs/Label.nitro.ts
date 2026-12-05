@@ -45,8 +45,9 @@ export declare class Label extends View {
   /** Truncation at the line limit. Defaults to tail. */
   ellipsizeMode: EllipsizeMode
   /**
-   * Number of lines the text takes at the label's current width, up to {@linkcode numberOfLines}.
-   * Read it after layout. It is zero for empty text and before the label has a width.
+   * Number of lines the text took in its last layout, up to {@linkcode numberOfLines}. Zero for empty text.
+   * Meant for development checks. On iOS only Debug builds have it, Release returns 0,
+   * and the count ignores padding.
    */
   readonly lineCount: number
 }

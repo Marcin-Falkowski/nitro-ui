@@ -30,39 +30,17 @@ final class LabelView: UILabel {
     super.drawText(in: contentRect)
   }
 
-  /// The number of lines the text takes at the current width, up to `numberOfLines`.
-  /// UILabel keeps no line count, so this lays the text out again with TextKit.
+  /// The number of lines UILabel laid the text out in, up to `numberOfLines`.
+  /// It reads a private UILabel property, so only Debug builds have it. Release builds return 0.
+  /// UILabel measures its full bounds, so the count does not account for `contentInsets`.
   func countLines() -> Int {
-    guard let attributedText, attributedText.length > 0 else { return 0 }
-    let width = bounds.inset(by: contentInsets).width
-    guard width > 0 else { return 0 }
-
-    let storage = NSTextStorage(attributedString: attributedText)
-    // UILabel wraps every line and applies its line break mode to the last one only.
-    // TextKit would apply a truncating paragraph mode to every line instead.
-    storage.enumerateAttribute(.paragraphStyle, in: NSRange(location: 0, length: storage.length)) {
-      value, range, _ in
-      guard let style = value as? NSParagraphStyle, style.lineBreakMode != .byWordWrapping else {
-        return
-      }
-      let wrapping = NSMutableParagraphStyle()
-      wrapping.setParagraphStyle(style)
-      wrapping.lineBreakMode = .byWordWrapping
-      storage.addAttribute(.paragraphStyle, value: wrapping, range: range)
-    }
-    let container = NSTextContainer(size: CGSize(width: width, height: .greatestFiniteMagnitude))
-    container.lineFragmentPadding = 0
-    container.maximumNumberOfLines = numberOfLines
-    container.lineBreakMode = lineBreakMode
-    let layoutManager = NSLayoutManager()
-    layoutManager.addTextContainer(container)
-    storage.addLayoutManager(layoutManager)
-
-    let glyphs = layoutManager.glyphRange(for: container)
-    var count = 0
-    layoutManager.enumerateLineFragments(forGlyphRange: glyphs) { _, _, _, _, _ in
-      count += 1
-    }
-    return count
+    #if DEBUG
+      guard let attributedText, attributedText.length > 0 else { return 0 }
+      let key = "_measuredNumberOfLines"
+      guard responds(to: NSSelectorFromString(key)) else { return 0 }
+      return (value(forKey: key) as? Int) ?? 0
+    #else
+      return 0
+    #endif
   }
 }
