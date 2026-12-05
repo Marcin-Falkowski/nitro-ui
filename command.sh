@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun test packages/bundler/test/bundleAssetsDirResolution.test.ts packages/nitro-ui-cli/test/bundleAssetsDir.fixed.test.ts | tee "$EVIDENCE_DIR/bundle-assets-followup.txt"
