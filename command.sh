@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/setup.ts test/accessibility-props.test.tsx | tee "$EVIDENCE_DIR/accessibility-props.out"
