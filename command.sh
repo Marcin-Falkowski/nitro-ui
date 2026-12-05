@@ -1,0 +1,1 @@
+bun test packages/bundler/test/bundleAssets.test.ts packages/nitro-ui-cli/src/bundleApp.bundleAssets.test.ts | tee "$EVIDENCE_DIR/test-output.txt"
