@@ -1,0 +1,1 @@
+cd packages/bundler && bun test tests/dev-server-manifest.test.ts > "$EVIDENCE_DIR/dev-server-manifest.log" 2>&1 && tail -n 40 "$EVIDENCE_DIR/dev-server-manifest.log"
