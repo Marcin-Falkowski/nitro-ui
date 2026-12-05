@@ -1,0 +1,1 @@
+Create two checkouts at the PR base and head. Ensure Bun dependencies are installed. The script stages the repo's iOS Release Harness workloads into the example app, performs a Release iOS simulator build, installs the app on a freshly created iPhone 17 iOS 27.0 simulator, runs the harness three times per revision, and summarizes the text workloads only.

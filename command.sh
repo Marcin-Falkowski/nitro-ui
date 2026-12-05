@@ -1,0 +1,1 @@
+bash run_text_harness_compare.sh <base_checkout> <head_checkout>
