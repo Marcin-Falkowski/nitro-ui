@@ -56,11 +56,13 @@ export async function bundleApp(options: {
     throw new Error('--bundle-assets-dir must be the assets directory next to --output, where the bundle loads its images.')
   }
   if (staticFrameworkOutput !== undefined) {
-    if (release === false || platform !== 'android' || androidAssetsPath === undefined || assetCatalogPath !== undefined) {
-      throw new Error('--static-framework-output requires an Android Release bundle with --android-assets-dir.')
+    const nativeAssetsPath = platform === 'ios' ? assetCatalogPath : androidAssetsPath
+    const otherAssetsPath = platform === 'ios' ? androidAssetsPath : assetCatalogPath
+    if (release === false || platform === undefined || nativeAssetsPath === undefined || otherAssetsPath !== undefined) {
+      throw new Error('--static-framework-output requires a Release bundle with --platform, and --asset-catalog on iOS or --android-assets-dir on Android.')
     }
     const frameworkSource = resolve(root, staticFrameworkOutput)
-    await bundleStaticFramework(entryPath, destination, frameworkSource, androidAssetsPath, 'android', reactCompiler, appPlugins, bundleAssetsPath)
+    await bundleStaticFramework(entryPath, destination, frameworkSource, nativeAssetsPath, platform, reactCompiler, appPlugins, bundleAssetsPath)
   } else if (release) {
     await bundleRelease(entryPath, destination, assetCatalogPath, androidAssetsPath, platform, reactCompiler, appPlugins, bundleAssetsPath)
   } else {
