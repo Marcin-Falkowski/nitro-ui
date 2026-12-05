@@ -1,0 +1,1 @@
+cd apps/example/android && ./gradlew :packages:nitro-ui-renderer:android:testDebugUnitTest --tests com.margelo.nitro.renderer.HybridLabelLineCountTest --stacktrace | tee "$EVIDENCE_DIR/gradle-test.log"
