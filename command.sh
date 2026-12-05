@@ -1,0 +1,1 @@
+export EVIDENCE_DIR="$PWD/evidence" && mkdir -p "$EVIDENCE_DIR" && bun run nitro-ui test --platform android --test-timeout 15000 --launch-timeout 180000 'android-view-layout\.harness\.tsx$' | tee "$EVIDENCE_DIR/android-view-layout.txt"
