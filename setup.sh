@@ -1,0 +1,1 @@
+# Run from the PR checkout on macOS. No extra setup beyond the script; it stages the harness workload, builds the iOS Release example app, installs it to an iPhone 17 iOS 27 simulator, and runs the repository's harness three times for base and head.
