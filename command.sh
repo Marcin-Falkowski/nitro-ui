@@ -1,0 +1,1 @@
+bash bench/ios_text_renderer_harness.sh
