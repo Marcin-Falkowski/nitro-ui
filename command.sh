@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && mkdir -p "$EVIDENCE_DIR" && bun test --isolate test/scale-props.test.tsx | tee "$EVIDENCE_DIR/scale-props.txt"
