@@ -1,0 +1,1 @@
+cd apps/example/android && ./gradlew :app:testDebugUnitTest --no-daemon --tests 'com.margelo.nitroui.runtime.NitroActivityStartErrorRecoveryTest' | tee "$EVIDENCE_DIR/nitro-activity-start-error-recovery.log"
