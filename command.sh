@@ -1,0 +1,1 @@
+bash verify_text_ios_harness.sh
