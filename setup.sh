@@ -1,0 +1,1 @@
+Create two checkouts in the same repository root before running: `git worktree add base-checkout <base_sha>` and `git worktree add head-checkout <head_sha>`. The script assumes both contain the full repo. No other setup is required beyond standard macOS runner tools and simulator runtime availability.
