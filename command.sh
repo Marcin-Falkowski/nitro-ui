@@ -1,0 +1,1 @@
+bun run packages/nitro-ui-harness/src/host/index.ts packages/nitro-ui-renderer/src/__tests__/list-equivalent-update-late-bind.harness.tsx > "$EVIDENCE_DIR/harness.log" 2>&1

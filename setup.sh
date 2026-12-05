@@ -1,0 +1,1 @@
+bun install > "$EVIDENCE_DIR/bun-install.log" && bun run prepare-native >> "$EVIDENCE_DIR/bun-install.log" 2>&1
