@@ -1,0 +1,1 @@
+chmod +x bench/run_text_harness_compare.sh
