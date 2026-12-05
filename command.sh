@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/list-equivalent-replacements-regression.test.tsx > "$EVIDENCE_DIR/test.out" 2>&1
