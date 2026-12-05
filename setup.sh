@@ -1,0 +1,1 @@
+chmod +x verify-text-coretext-harness.sh
