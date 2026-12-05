@@ -1,0 +1,1 @@
+cd packages/bundler && mkdir -p "$EVIDENCE_DIR" && bun test tests/importMetaEnv.test.ts 2>&1 | tee "$EVIDENCE_DIR/importMetaEnv.test.log"
