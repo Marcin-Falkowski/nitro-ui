@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test test/text-runs.test.tsx | tee "$EVIDENCE_DIR/text-runs.log"
