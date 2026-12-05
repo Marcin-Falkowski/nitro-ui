@@ -1,17 +1,11 @@
-# besen.js
+# Reproduce the review experiment
 
-darf ich?
+The reviewer ran the same files and commands against base `3a1b7cff305da646fb4ffc4b09cfa6fa8e3f2ea0` and head `796a654fdd370be409c215e6b12cd1e3b379ef2a`.
+In a disposable checkout with the same toolchain as the [test jobs](https://github.com/margelo/nitro-ui/actions/runs/47386556307), run:
 
-didjer?
-
-## Vision
-
-React Nitro is a framework to build native mobile apps (iOS + Android) using JS and React.
-Here's the tech stack:
-
-- Nitro Modules (forked from https://github.com/margelo/nitro) is the bridge between JS and native (C++, Swift, Kotlin)
-- React/JSX is used for rendering
-- Hermes is used as a JS engine and exposes APIs via JSI
-- Layout Engine is not yet confirmed (perhaps Yoga? C++ or JS?)
-- JS bundler should be fast, support hot-module-reloading, emit a single JS file (because Hermes/JSI does not support modules)
-- All core libraries (nitro-camera, nitro-video, nitro-image, ...) should be opinioated high-quality enterprise-grade libraries built and maintained by us
+```sh
+git worktree add --detach ../test-head 796a654fdd370be409c215e6b12cd1e3b379ef2a
+python3 experiment.py experiment.json ../test-head 796a654fdd370be409c215e6b12cd1e3b379ef2a 40a7bfc87165de1b18f201e295af9075bec82acba9468c79041861c984d4cfb4 head.json
+git worktree add --detach ../test-base 3a1b7cff305da646fb4ffc4b09cfa6fa8e3f2ea0
+python3 experiment.py experiment.json ../test-base 3a1b7cff305da646fb4ffc4b09cfa6fa8e3f2ea0 40a7bfc87165de1b18f201e295af9075bec82acba9468c79041861c984d4cfb4 base.json
+```
