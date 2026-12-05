@@ -1,0 +1,1 @@
+# No extra setup beyond the command; it stages the repo's own iOS Release Harness workload into disposable app copies for head and base, installs dependencies, and builds Release iOS apps for simulator.
