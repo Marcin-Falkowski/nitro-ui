@@ -1,0 +1,1 @@
+cd apps/example && mkdir -p "$EVIDENCE_DIR" && bun run test:android --test-name-pattern 'List onScroll after a jump to an anchored row' 'list-scroll-offset\.harness\.tsx' | tee "$EVIDENCE_DIR/list-scroll-offset-android.log"
