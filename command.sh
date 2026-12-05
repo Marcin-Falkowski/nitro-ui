@@ -1,0 +1,1 @@
+build/starlight-test/rendered_frame_regression >"$EVIDENCE_DIR/rendered-frame.out" 2>"$EVIDENCE_DIR/rendered-frame.err"
