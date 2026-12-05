@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/text-mixed-props.test.tsx | tee "$EVIDENCE_DIR/text-mixed-props.log"
