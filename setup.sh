@@ -1,0 +1,1 @@
+chmod +x bench_pr1214_ios_text_harness.sh
