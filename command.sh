@@ -1,0 +1,1 @@
+cd packages/bundler && bun test test/rejectUnloadableImports.test.ts > "$EVIDENCE_DIR/test.log" 2>&1
