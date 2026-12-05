@@ -45,7 +45,7 @@ export function Price({ value }: { value: number }) {
 }
 ```
 
-`core-text` accepts the same props as the default `label` renderer. It draws a single line, so it requires `numberOfLines={1}`. TypeScript rejects any other line limit, and the native label throws if one reaches it. Text after a line break is not drawn. Android ignores the prop.
+`core-text` accepts the same props as the default `label` renderer. It draws a single line, so it requires `numberOfLines={1}`. TypeScript rejects any other line limit, and the native label throws if one reaches it. Text after a line break is not drawn. The renderer is chosen when the `Text` mounts. Changing `iosRenderer` later throws in development builds, so give the `Text` a different `key` to switch. Android ignores the prop.
 
 Every one-line label takes less main-thread time with `core-text`. The saving grows with how often the text changes, as with prices, counters, and timers. A change that keeps the measured size also skips layout.
 
@@ -67,7 +67,7 @@ In development builds on iOS, NitroUI logs a `[Text]` warning for a `Text` on th
 | `lineHeight` | `number` | Positive line spacing in the same units as `fontSize`. Defaults to the font’s metrics. |
 | `numberOfLines` | `number` | Maximum line count. The default of 0 allows unlimited lines. |
 | `ellipsizeMode` | `'tail'` or `'clip'` | Add a trailing ellipsis (default) or clip text at the line limit. |
-| `iosRenderer` | `'label'` or `'core-text'` | iOS only. `core-text` draws one line faster and requires `numberOfLines={1}`. Defaults to `label`. [Draw one line faster on iOS](#draw-one-line-faster-on-ios) |
+| `iosRenderer` | `'label'` or `'core-text'` | iOS only. `core-text` draws one line faster and requires `numberOfLines={1}`. Fixed once the `Text` mounts. Defaults to `label`. [Draw one line faster on iOS](#draw-one-line-faster-on-ios) |
 | `layout` | Layout object | Set size, spacing and position. [Layout properties](/docs/layout#layout-properties) |
 | `style` | Style object | Set the background, border color, corners, opacity and transforms. [Style properties](/docs/layout#style-properties) |
 | `gestureRecognizers` | `GestureRecognizer[]` | Attach these recognizers to the native view. [Gestures](/docs/gestures) |

@@ -92,7 +92,6 @@ namespace margelo::nitro::renderer {
     jni::local_ref<JEllipsizeMode> getEllipsizeMode();
     void setEllipsizeMode(const jni::local_ref<JEllipsizeMode>& ellipsizeMode);
     jni::local_ref<JIOSTextRenderer> getIosRenderer();
-    void setIosRenderer(const jni::local_ref<JIOSTextRenderer>& iosRenderer);
     jdouble getLineCount();
 
   public:
@@ -101,7 +100,7 @@ namespace margelo::nitro::renderer {
 
   public:
     // Constructor and static members
-    static std::shared_ptr<JHybridLabelSpec> constructor();
+    static std::shared_ptr<JHybridLabelSpec> constructor(const jni::local_ref<JOptional<JIOSTextRenderer>>& iosRenderer);
 
   protected:
     const std::shared_ptr<const HybridClass>& getHybridClass() override {

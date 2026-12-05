@@ -10,7 +10,11 @@ final class HybridLabel: HybridLabelSpec {
   var parentReference: (any HybridViewSpec)?
   var gestureRecognizers: [any HybridGestureRecognizerSpec] = []
 
-  override init() throws {
+  /// How the label measures and draws its text. It is fixed when the label is created.
+  let iosRenderer: IOSTextRenderer
+
+  init(iosRenderer: IOSTextRenderer?) throws {
+    self.iosRenderer = iosRenderer ?? .label
     let label = LabelView()
     view = label
 
@@ -54,8 +58,6 @@ final class HybridLabel: HybridLabelSpec {
 
   private var needsTextUpdate = true
   private var content: String?
-  /// The renderer the view shows. `iosRenderer` is the one the next update switches to.
-  private var activeRenderer: IOSTextRenderer = .label
   /// The style of the line the `core-text` renderer shows, kept so a text change can reuse it.
   private var lineStyle: TextLine.Style?
   /// The size the layout last measured for the line. Layout only needs to run again when it changes.
@@ -66,21 +68,19 @@ final class HybridLabel: HybridLabelSpec {
     set {
       guard content != newValue else { return }
       content = newValue
-      switch (iosRenderer, activeRenderer) {
-      case (.label, .label):
+      switch iosRenderer {
+      case .label:
         view.text = newValue
         needsTextUpdate = true
         NLMarkDirty(layoutNode.ref)
-      case (.coreText, .coreText):
+      case .coreText:
         guard let lineStyle else {
+          // The first afterUpdate() creates the style and shows the line.
           needsTextUpdate = true
           return
         }
         // Applies at once like the label renderer, so setting only the text needs no afterUpdate().
         showLine(style: lineStyle)
-      case (.label, .coreText), (.coreText, .label):
-        // afterUpdate() switches the renderer and applies the text.
-        needsTextUpdate = true
       }
     }
   }
@@ -98,7 +98,6 @@ final class HybridLabel: HybridLabelSpec {
   }
   var numberOfLines: Double = 0 { didSet { needsTextUpdate = true } }
   var ellipsizeMode: EllipsizeMode = .tail { didSet { needsTextUpdate = true } }
-  var iosRenderer: IOSTextRenderer = .label { didSet { needsTextUpdate = true } }
   var lineCount: Double { Double(view.countLines()) }
 
   func afterUpdate() throws {
@@ -134,12 +133,6 @@ final class HybridLabel: HybridLabelSpec {
 
     switch iosRenderer {
     case .label:
-      if activeRenderer == .coreText {
-        view.line = nil
-        lineStyle = nil
-        lineSize = nil
-        activeRenderer = .label
-      }
       let paragraph = NSMutableParagraphStyle()
       paragraph.alignment = view.resolvedParagraphAlignment
       paragraph.lineBreakMode = ellipsizeMode == .tail ? .byTruncatingTail : .byClipping
@@ -160,11 +153,6 @@ final class HybridLabel: HybridLabelSpec {
       view.attributedText = attributedText
       NLMarkDirty(layoutNode.ref)
     case .coreText:
-      if activeRenderer == .label {
-        // The label keeps no text while the line layer draws it.
-        view.attributedText = nil
-        activeRenderer = .coreText
-      }
       let style = TextLine.Style(font: resolvedFont,
                                  color: textColor.cgColor,
                                  alignment: view.paragraphAlignment,
