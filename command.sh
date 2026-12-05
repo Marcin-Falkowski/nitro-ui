@@ -1,0 +1,1 @@
+cd packages/bundler && mkdir -p "$EVIDENCE_DIR" && bun test test/staticFramework.devDependencies.test.ts >"$EVIDENCE_DIR/bun-test.log" 2>&1; status=$?; tail -n 120 "$EVIDENCE_DIR/bun-test.log"; exit $status
