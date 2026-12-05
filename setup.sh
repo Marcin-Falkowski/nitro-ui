@@ -1,0 +1,1 @@
+git worktree or clone the current checkout twice as base-checkout and head-checkout; stage the repo's iOS harness workload into apps/example with scripts/performance/ios/harness/stage.py; install dependencies with bun install --frozen-lockfile in each checkout.
