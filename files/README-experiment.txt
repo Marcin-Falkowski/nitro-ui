@@ -1,0 +1,1 @@
+Runs the repository's iOS Release Harness text-update workloads on base and head in Release mode on an iPhone 17 iOS 27 simulator, three launches each, then summarizes label vs core-text timings from the emitted harness JSON reports.

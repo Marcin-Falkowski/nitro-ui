@@ -1,0 +1,1 @@
+./benchmark_text_renderer.sh
