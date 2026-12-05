@@ -74,6 +74,8 @@ namespace margelo::nitro::renderer {
     void setNumberOfLines(double numberOfLines);
     ::NitroUIRenderer::EllipsizeMode getEllipsizeMode();
     void setEllipsizeMode(::NitroUIRenderer::EllipsizeMode ellipsizeMode);
+    ::NitroUIRenderer::IOSTextRenderer getIosRenderer();
+    void setIosRenderer(::NitroUIRenderer::IOSTextRenderer iosRenderer);
     double getLineCount();
     // Methods
     // Constructor

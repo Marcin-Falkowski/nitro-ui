@@ -92,6 +92,9 @@ private constructor(private val label: ParagraphTextView, override val nativeSta
       nativeState.layoutNode.markDirty()
     }
 
+  // Only iOS uses this.
+  override var iosRenderer = IOSTextRenderer.LABEL
+
   override val lineCount: Double
     get() {
       // TextView lays out empty text as one line, and as one line per character without a width.
