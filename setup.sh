@@ -1,0 +1,1 @@
+cd packages/nitro-ui-runtime/android && ./gradlew testDebugUnitTest --no-daemon
