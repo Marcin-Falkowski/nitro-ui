@@ -1,0 +1,6 @@
+set -euo pipefail
+mkdir -p "$EVIDENCE_DIR"
+./gradlew --no-daemon testDebugUnitTest --tests com.margelo.nitroui.runtime.NitroActivitySplashTransferTest >"$EVIDENCE_DIR/gradle-test.log" 2>&1
+status=$?
+tail -n 80 "$EVIDENCE_DIR/gradle-test.log"
+exit $status
