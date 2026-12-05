@@ -129,11 +129,18 @@ function ListInstance<Types>(props: ListProps<Types>) {
         return
       }
       const previous = appliedEntries
-      if (previous !== undefined && previous.length === snapshot.entries.length) {
-        const equivalent = snapshot.entries.every((entry, index) => {
+      const incoming = snapshot.entries
+      if (previous !== undefined && previous.length === incoming.length) {
+        // This runs for every replacement. An indexed loop avoids a callback per row.
+        let equivalent = true
+        for (let index = 0; index < incoming.length; index++) {
+          const entry = incoming[index]
           const oldEntry = previous[index]
-          return entry.id === oldEntry?.id && entry.version === oldEntry.version
-        })
+          if (entry === undefined || oldEntry === undefined || entry.id !== oldEntry.id || entry.version !== oldEntry.version) {
+            equivalent = false
+            break
+          }
+        }
         if (equivalent) {
           // Native already has these IDs, versions and order. The renderer it holds
           // reads the new payloads by index for cells that bind later.
