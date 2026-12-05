@@ -1,0 +1,1 @@
+cd apps/example && mkdir -p "$EVIDENCE_DIR" && export PATH="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/android-sdk}}/platform-tools:$PATH" && adb version && bun run test:android --test-timeout 30000 '__tests__/list-scroll-offset\.android\.harness\.tsx' 2>&1 | tee "$EVIDENCE_DIR/list-scroll-offset-android.log"
