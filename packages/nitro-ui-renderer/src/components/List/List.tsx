@@ -116,9 +116,10 @@ function ListInstance<Types>(props: ListProps<Types>) {
     }
     const list = view
     const warnedTypes = __DEV__ ? new Set<string>() : undefined
+    const entries = new Map<string, ListDataSourceEntry<Types>>()
     let connected = true
     let applying = false
-    let appliedEntries: readonly ListDataSourceEntry<Types>[] = []
+    let appliedEntries: readonly ListDataSourceEntry<Types>[] | undefined
     let pending: ListDataSourceSnapshot<Types> | undefined
 
     function apply(snapshot: ListDataSourceSnapshot<Types>) {
@@ -126,15 +127,26 @@ function ListInstance<Types>(props: ListProps<Types>) {
         pending = snapshot
         return
       }
-      applying = true
-      // UIKit can ask for outgoing cells while an animated snapshot is applying.
-      const entries = new Map<string, ListDataSourceEntry<Types>>()
-      for (const entry of appliedEntries) {
-        entries.set(entry.id, entry)
-      }
-      const descriptors: ListItemDescriptor[] = []
+      // Keep outgoing items available until UIKit finishes an animated apply.
+      // The active renderer also reads this map after an equivalent replacement.
       for (const entry of snapshot.entries) {
         entries.set(entry.id, entry)
+      }
+      const previous = appliedEntries
+      if (previous !== undefined && previous.length === snapshot.entries.length) {
+        const equivalent = snapshot.entries.every((entry, index) => {
+          const oldEntry = previous[index]
+          return entry.id === oldEntry?.id && entry.version === oldEntry.version
+        })
+        if (equivalent) {
+          appliedEntries = snapshot.entries
+          return
+        }
+      }
+
+      applying = true
+      const descriptors: ListItemDescriptor[] = []
+      for (const entry of snapshot.entries) {
         descriptors.push({
           id: entry.id,
           type: entry.item.type,

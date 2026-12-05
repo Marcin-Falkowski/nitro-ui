@@ -6,6 +6,8 @@ final class NativeListCell: UICollectionViewCell {
   var cellId: Double?
   var itemId: String?
   weak var collectionView: NativeListCollectionView?
+  private var constrainedWidth: Double?
+  private var constrainedHeight: Double?
 
   override init(frame: CGRect) {
     let contentHost = NativeListContentView()
@@ -22,22 +24,22 @@ final class NativeListCell: UICollectionViewCell {
   func setLayoutConstraints(width: Double?, height: Double?) {
     let node = container.layoutNode.ref
     var size = container.view.bounds.size
-    if let width {
-      let layoutWidth = Float(width)
+    if constrainedWidth != width {
+      constrainedWidth = width
+      let layoutWidth = width.map(Float.init) ?? .nan
       NLSetWidth(node, layoutWidth, NLPoint)
-      size.width = width
-    } else {
-      NLSetWidth(node, .nan, NLPoint)
     }
-    if let height {
-      let layoutHeight = Float(height)
+    if constrainedHeight != height {
+      constrainedHeight = height
+      let layoutHeight = height.map(Float.init) ?? .nan
       NLSetHeight(node, layoutHeight, NLPoint)
-      size.height = height
-    } else {
-      NLSetHeight(node, .nan, NLPoint)
     }
+    if let width { size.width = width }
+    if let height { size.height = height }
     let frame = CGRect(origin: .zero, size: size)
-    container.view.frame = frame
+    if container.view.frame != frame {
+      container.view.frame = frame
+    }
   }
 
   override func preferredLayoutAttributesFitting(_ layoutAttributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
