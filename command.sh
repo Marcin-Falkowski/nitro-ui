@@ -1,0 +1,2 @@
+chmod +x bench_text_harness.sh && ./bench_text_harness.sh
+# Repeat the same command on base and head checkouts. Compare the printed text-update-label vs text-update-core-text samples and, across revisions, confirm that only head can exercise core-text while the shared measured workload remains 128 labels x 31 updates in a Release iPhone 17 iOS 27 simulator app.
