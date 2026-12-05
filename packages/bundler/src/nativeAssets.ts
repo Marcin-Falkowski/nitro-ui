@@ -141,6 +141,9 @@ export { default } from ${serializedModuleId};
         if (includedAssets.size > 0 && bundleAssetsDirectory === undefined) {
           this.error('Image and font imports require --asset-catalog or --android-assets-dir. Rebuild the app to package its native assets.')
         }
+        if (Array.from(includedAssets).some((asset) => asset.kind !== 'bitmap')) {
+          this.error('Font and SVG imports require --asset-catalog or --android-assets-dir, as a bundle carries only bitmap images. Rebuild the app to package its native assets.')
+        }
         return
       }
 
