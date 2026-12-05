@@ -1,0 +1,1 @@
+cd apps/example/android && ./gradlew :runtime:testDebugUnitTest --tests com.margelo.nitro.renderer.NitroScrollViewTest | tee "$EVIDENCE_DIR/gradle-test.log"
