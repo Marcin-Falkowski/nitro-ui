@@ -1,0 +1,1 @@
+./gradlew -p packages/nitro-ui-runtime/android testDebugUnitTest --tests com.margelo.nitro.dev.ErrorSheetViewMessageVisibilityTest > "$EVIDENCE_DIR/gradle-test.log" 2>&1
