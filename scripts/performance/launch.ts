@@ -302,7 +302,7 @@ try {
   const report = await completion.promise
   if (report instanceof Error) throw report
   let expectedTests = 1
-  if (mode === 'suite') expectedTests = 5
+  if (mode === 'suite') expectedTests = scenarioNames.length + 1
   if (mode === 'paint') expectedTests = 0
   if (report.tests.length !== expectedTests || report.tests.some((test) => test.status !== 'passed') || report.fileErrors.length !== 0) {
     throw new Error(`Harness failed: ${JSON.stringify(report)}`)
