@@ -1,0 +1,1 @@
+./verify_text_harness.sh
