@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test test/text-renderer-hint.test.tsx > "$EVIDENCE_DIR/text-renderer-hint.log" 2>&1; status=$?; tail -80 "$EVIDENCE_DIR/text-renderer-hint.log"; exit $status
