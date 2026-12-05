@@ -1,0 +1,1 @@
+cd packages/nitro-ui-cli && mkdir -p "$EVIDENCE_DIR" && bun test test/buildIOS.test.ts >"$EVIDENCE_DIR/bun-test.log" 2>&1; code=$?; tail -n 40 "$EVIDENCE_DIR/bun-test.log"; exit $code
