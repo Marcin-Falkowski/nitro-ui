@@ -15,9 +15,11 @@ import android.graphics.drawable.GradientDrawable
 import android.hardware.HardwareBuffer
 import android.media.ImageReader
 import android.os.Build
+import android.os.SystemClock
 import android.os.Trace
 import android.text.TextUtils
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.annotation.RequiresApi
@@ -35,21 +37,56 @@ import java.util.concurrent.atomic.AtomicBoolean
 object ShaderWarmup {
   private val started = AtomicBoolean()
 
-  fun start(context: Context) {
+  /**
+   * Call on the main thread once [window] is attached. The warm-up steps aside whenever the window has a frame
+   * to draw, so it only uses render thread time the app does not need.
+   */
+  fun start(window: View) {
     if (Build.VERSION.SDK_INT < 29) return
     if (!started.compareAndSet(false, true)) return
+    val context = window.context
+    val gate = WindowGate()
+    val onPreDraw = ViewTreeObserver.OnPreDrawListener {
+      gate.set(true)
+      window.viewTreeObserver.registerFrameCommitCallback { gate.set(false) }
+      true
+    }
+    window.viewTreeObserver.addOnPreDrawListener(onPreDraw)
     val thread = Thread({
       try {
-        run(context)
+        run(context, gate)
       } catch (error: Throwable) {
         // The warm-up only saves time. The window compiles whatever is missing.
+      } finally {
+        window.post { window.viewTreeObserver.removeOnPreDrawListener(onPreDraw) }
       }
     }, "NitroShaderWarmup")
     thread.start()
   }
 
+  /** Closed from the moment the window starts a frame until the render thread has drawn it. */
+  private class WindowGate {
+    private val lock = Object()
+    private var drawing = false
+
+    fun set(value: Boolean) = synchronized(lock) {
+      drawing = value
+      lock.notifyAll()
+    }
+
+    fun await() = synchronized(lock) {
+      // A cancelled draw never reports a commit, so do not wait forever.
+      val deadline = SystemClock.uptimeMillis() + MAX_WAIT_MS
+      while (drawing) {
+        val left = deadline - SystemClock.uptimeMillis()
+        if (left <= 0) break
+        lock.wait(left)
+      }
+    }
+  }
+
   @RequiresApi(29)
-  private fun run(context: Context) {
+  private fun run(context: Context, gate: WindowGate) {
     Trace.beginSection("NitroShaderWarmup")
     val scene = Scene(context)
     val size = scene.cell * COLUMNS
@@ -63,10 +100,11 @@ object ShaderWarmup {
       root.setPosition(0, 0, size, size)
       renderer.setSurface(reader.surface)
       renderer.setContentRoot(root)
-      // The main thread waits for the render thread while it sets up the window. Small frames keep that wait
-      // short: the window's work runs between two of them.
+      // The main thread waits for the render thread while it sets up the window, and the window's frames queue
+      // behind a warm-up frame. Small frames keep both waits short.
       val parts = scene.parts()
       for (chunk in parts.chunked(PARTS_PER_FRAME)) {
+        gate.await()
         val canvas = root.beginRecording()
         canvas.drawColor(Color.WHITE)
         for (part in chunk) part(canvas)
@@ -84,7 +122,8 @@ object ShaderWarmup {
   }
 
   private const val COLUMNS = 4
-  private const val PARTS_PER_FRAME = 3
+  private const val PARTS_PER_FRAME = 1
+  private const val MAX_WAIT_MS = 100L
 
   @RequiresApi(29)
   private class Scene(private val context: Context) {

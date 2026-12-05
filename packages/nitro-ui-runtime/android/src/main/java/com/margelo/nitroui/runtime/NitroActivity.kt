@@ -48,7 +48,7 @@ open class NitroActivity : AppCompatActivity() {
     setContentView(container)
     container.doOnLayout {
       // The window's renderer exists now, and the render thread idles while the main thread builds the first screen.
-      ShaderWarmup.start(this)
+      ShaderWarmup.start(container)
       AndroidHost.attach(this, ::reload)
       val window = session.window
       if (window == null) start()
