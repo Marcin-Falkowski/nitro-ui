@@ -1,0 +1,1 @@
+bash benchmark_text_renderer.sh "$PWD" "$PWD/bench-out"
