@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --preload ./test/setup.ts test/onScroll-props.test.tsx
