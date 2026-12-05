@@ -1,0 +1,1 @@
+cd apps/example/android && ./gradlew :runtime:testDebugUnitTest --tests com.margelo.nitro.renderer.HybridLabelLineCountTest
