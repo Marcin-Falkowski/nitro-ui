@@ -39,8 +39,7 @@ internal class ShadowMask(
     silhouette.bottom -= removedHeight.toFloat()
     val mask = cache.get(sourceWidth, sourceHeight, silhouette, radii, density, blur)
 
-    val blit = Paint()
-    blit.isFilterBitmap = false
+    val blit = Paint(Paint.FILTER_BITMAP_FLAG)
     blit.color = color
     val src = Rect()
     val dst = Rect()
