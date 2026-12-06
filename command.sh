@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun test scripts/performance/scenarios/tabColors.test.tsx 2>&1 | tee "$EVIDENCE_DIR/tab-colors-test.log"
