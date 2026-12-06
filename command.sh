@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/nitro-ui-harness && bun test src/tabColors.test.tsx 2>&1 | tee "$EVIDENCE_DIR/tab-colors-harness.log"
