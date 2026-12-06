@@ -61,18 +61,16 @@ void NLSetWidth(NLNodeRef node, float value, NLLengthUnit unit) {
   node->width = lengthOrAuto(value, unit);
   node->updateSize();
 }
-// Starlight caps an auto size at the parent's, so the children of a scroll container size to their content along
-// its scroll axis, its flex direction, instead.
+// Starlight caps an auto size at the parent's, so the children of a scroll container size to their content instead:
+// always in height, and in width too when the container lays out as a row.
 void NLNode::updateSize() {
   const auto* container = static_cast<NLNode*>(ParentLayoutObject());
   const bool scrolls = container != nullptr && container->scrolls;
   const auto direction = scrolls ? container->style.GetFlexDirection() : sl::FlexDirectionType::kColumn;
   const bool horizontal = direction == sl::FlexDirectionType::kRow || direction == sl::FlexDirectionType::kRowReverse;
-  const auto fit = [scrolls](const sl::NLength& length, bool scrollAxis) {
-    return scrolls && scrollAxis && length.IsAuto() ? sl::NLength::MakeMaxContentNLength() : length;
-  };
-  set<&Style::SetWidth>(*this, fit(width, horizontal));
-  set<&Style::SetHeight>(*this, fit(height, !horizontal));
+  const auto maxContent = sl::NLength::MakeMaxContentNLength();
+  set<&Style::SetWidth>(*this, horizontal && width.IsAuto() ? maxContent : width);
+  set<&Style::SetHeight>(*this, scrolls && height.IsAuto() ? maxContent : height);
 }
 void NLSetHeight(NLNodeRef node, float value, NLLengthUnit unit) {
   node->height = lengthOrAuto(value, unit);
