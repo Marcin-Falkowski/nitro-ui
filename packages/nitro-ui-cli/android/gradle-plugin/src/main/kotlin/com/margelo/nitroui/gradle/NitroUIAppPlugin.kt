@@ -109,6 +109,8 @@ class NitroUIAppPlugin : Plugin<Project> {
         val appSources = project.fileTree(applicationRoot) { tree ->
           tree.include("**/*.ts", "**/*.tsx", "**/*.js", "**/*.cjs", "**/*.mjs", "**/*.json", "**/*.css", "**/*.svg", "**/*.png", "**/*.jpg", "**/*.jpeg")
           tree.include(fontSource)
+          // Builds inline NITRO_PUBLIC_ variables from these files.
+          tree.include(".env", ".env.*")
           tree.exclude("node_modules/**", ".nitro/**", "android/**", "ios/**", ".git/**")
         }
         task.inputs.files(appSources)
