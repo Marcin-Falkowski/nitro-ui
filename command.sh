@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun run packages/nitro-ui-harness/src/host/index.ts --platform android --root . --pattern 'packages/nitro-ui-navigation/src/tab-colors\.harness\.tsx$' 2>&1 | tee "$EVIDENCE_DIR/tab-colors-harness-run.log"
