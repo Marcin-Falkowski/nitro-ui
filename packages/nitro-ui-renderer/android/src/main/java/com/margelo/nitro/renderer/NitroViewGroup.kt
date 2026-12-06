@@ -63,22 +63,14 @@ open class NitroViewGroup(context: Context) : ViewGroup(context), GestureHost {
       return
     }
     val state = tag as ViewState
-    // Software canvases, such as View.drawToBitmap snapshots, can't draw RenderNodes, so they get no shadows.
-    if (!canvas.isHardwareAccelerated) {
-      val save = if (paintAlpha < 255) {
-        canvas.saveLayerAlpha(0f, 0f, width.toFloat(), height.toFloat(), paintAlpha)
-      } else 0
-      super.draw(canvas)
-      if (save != 0) canvas.restoreToCount(save)
-      return
-    }
     renderer.update(width, height, state)
     // Android's implicit alpha layer is bounded by the layout frame, cropping the outset.
     val save = if (paintAlpha < 255) {
       val bounds = renderer.opacityBounds(this, state)
       canvas.saveLayerAlpha(bounds, paintAlpha)
     } else 0
-    renderer.drawOutsets(canvas)
+    // Software canvases, such as View.drawToBitmap snapshots, can't draw RenderNodes, so they get no shadows.
+    if (canvas.isHardwareAccelerated) renderer.drawOutsets(canvas)
     super.draw(canvas)
     if (save != 0) canvas.restoreToCount(save)
   }
