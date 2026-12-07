@@ -38,6 +38,7 @@ try {
       'nitro-ui-renderer': manifest.version,
       'nitro-ui-navigation': manifest.version,
       'nitro-ui-glass': manifest.version,
+      'nitro-links': manifest.version,
       'nitro-ui-cli': manifest.version,
       react: '19.3.0',
     }
@@ -59,7 +60,7 @@ try {
     const packagePath = join(directory, 'package.json')
     const packageContents = JSON.stringify(appManifest, undefined, 2)
     await writeFile(packagePath, `${packageContents}\n`)
-    const config = { name: name, modules: ['Modules/*', 'node_modules/nitro-ui-glass'] }
+    const config = { name: name }
     const configContents = JSON.stringify(config, undefined, 2)
     const configPath = join(directory, 'app.json')
     await writeFile(configPath, `${configContents}\n`)
