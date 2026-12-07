@@ -177,8 +177,9 @@ extension Date {
 extension Color {
   /// Parses `#RRGGBB`, `#RRGGBBAA` or a semantic color name. Unknown names are clear.
   public init(nitroColor name: String) {
-    if name.hasPrefix("#"), name.count == 7 || name.count == 9, let value = UInt64(name.dropFirst(), radix: 16) {
-      let rgba = name.count == 9 ? value : (value << 8) | 0xFF
+    let hex = name.dropFirst()
+    if name.hasPrefix("#"), hex.count == 6 || hex.count == 8, hex.allSatisfy(\.isHexDigit), let value = UInt64(hex, radix: 16) {
+      let rgba = hex.count == 8 ? value : (value << 8) | 0xFF
       self = Color(
         .sRGB,
         red: Double((rgba >> 24) & 0xFF) / 255,
@@ -216,12 +217,21 @@ extension View {
   /// Applies modifiers in the order `SwiftUIModifiers` declares them.
   func nitroModifiers(_ modifiers: SwiftUIModifiers) -> some View {
     self
-      .padding(modifiers.padding.map { CGFloat($0) } ?? 0)
+      .nitroPadding(modifiers.padding)
       .nitroFrame(modifiers.frame)
       .nitroForeground(modifiers.foregroundStyle)
-      .background(modifiers.background.map { Color(nitroColor: $0) } ?? Color.clear)
-      .clipShape(RoundedRectangle(cornerRadius: modifiers.cornerRadius.map { CGFloat($0) } ?? 0))
-      .opacity(modifiers.opacity ?? 1)
+      .nitroBackground(modifiers.background)
+      .nitroCornerRadius(modifiers.cornerRadius)
+      .nitroOpacity(modifiers.opacity)
+  }
+
+  @ViewBuilder
+  func nitroPadding(_ padding: Double?) -> some View {
+    if let padding {
+      self.padding(CGFloat(padding))
+    } else {
+      self
+    }
   }
 
   @ViewBuilder
@@ -238,6 +248,33 @@ extension View {
   func nitroForeground(_ color: String?) -> some View {
     if let color {
       self.foregroundStyle(Color(nitroColor: color))
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder
+  func nitroBackground(_ color: String?) -> some View {
+    if let color {
+      self.background(Color(nitroColor: color))
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder
+  func nitroCornerRadius(_ radius: Double?) -> some View {
+    if let radius {
+      self.clipShape(RoundedRectangle(cornerRadius: CGFloat(radius)))
+    } else {
+      self
+    }
+  }
+
+  @ViewBuilder
+  func nitroOpacity(_ opacity: Double?) -> some View {
+    if let opacity {
+      self.opacity(opacity)
     } else {
       self
     }
