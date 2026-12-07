@@ -102,6 +102,7 @@
         "nitro-networking": "workspace:*",
         "nitro-ui-renderer": "workspace:*",
         "nitro-ui-runtime": "workspace:*",
+        "nitro-ui-swiftui": "workspace:*",
         "zod": "4.6.7",
       },
       "devDependencies": {
@@ -318,6 +319,16 @@
         "nitro-core": "catalog:",
         "nitro-ui-core": "workspace:*",
         "nitro-networking": "workspace:*",
+      },
+    },
+    "packages/nitro-ui-swiftui": {
+      "name": "nitro-ui-swiftui",
+      "version": "0.2.1",
+      "dependencies": {
+        "nitro-core": "catalog:",
+      },
+      "devDependencies": {
+        "nitrogen": "catalog:",
       },
     },
   },
@@ -669,6 +680,7 @@
     "nitro-ui-renderer": ["nitro-ui-renderer@workspace:packages/nitro-ui-renderer"],
 
     "nitro-ui-runtime": ["nitro-ui-runtime@workspace:packages/nitro-ui-runtime"],
+    "nitro-ui-swiftui": ["nitro-ui-swiftui@workspace:packages/nitro-ui-swiftui"],
 
     "react-reconciler": ["react-reconciler@0.34.0", "", { "dependencies": { "scheduler": "^0.28.0" }, "peerDependencies": { "react": "^19.3.0" } }, "sha512-eVibvB1fc9j5Qf1KRkiM3GzRPBdjg2P6G6QV2f3P6Eb3OGMxRBhdg2rrUwjbV5JrQaJj8nOa8uajmmJA5tJWjQ=="],
 
