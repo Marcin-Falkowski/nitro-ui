@@ -125,7 +125,7 @@ async function bundleTests(options: HarnessServerOptions, sourceMaps: SourceMaps
       ...(options.reactCompiler ? [reactCompiler()] : []),
     ],
     platform: 'neutral',
-    resolve: resolveOptions({ platform: options.platform }),
+    resolve: resolveOptions(options.platform),
     transform: { define: { __DEV__: 'true', 'process.env.NODE_ENV': '"development"' } },
     onLog(level, log, handler) {
       // Rolldown would otherwise turn it into a missing global at runtime.

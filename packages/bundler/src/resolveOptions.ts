@@ -1,13 +1,9 @@
 import type { InputOptions } from 'rolldown'
-import type { BundlePlatform } from '../inlinePlatform'
-
-interface Props {
-  platform: BundlePlatform | undefined
-}
+import type { BundlePlatform } from './inlinePlatform'
 
 const extensions = ['.tsx', '.ts', '.jsx', '.js', '.json']
 
-export function resolveOptions({ platform }: Props): NonNullable<InputOptions['resolve']> {
+export function resolveOptions(platform: BundlePlatform | undefined): NonNullable<InputOptions['resolve']> {
   const suffixes = platform === undefined ? [''] : [`.${platform}`, '']
   return {
     conditionNames: ['nitro-ui'],

@@ -6,7 +6,7 @@ import { optimizeNitroReexports } from './optimizeNitroReexports'
 import { appPlugins } from './plugins'
 import { reactCompiler } from './reactCompiler'
 import { removeRuntimeImports } from './removeRuntimeImports'
-import { resolveOptions } from './resolve-options'
+import { resolveOptions } from './resolveOptions'
 
 // Selects React's development or production build.
 function define(mode: BundleMode) {
@@ -37,7 +37,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
     input: entry,
     plugins: [appPlugins(options.appPlugins, options.platform, mode), ...plugins, ...compiler, removeRuntimeImports()],
     platform: 'neutral',
-    resolve: resolveOptions({ platform: options.platform }),
+    resolve: resolveOptions(options.platform),
     transform: { define: define(mode) },
     onLog(level, log, handler) {
       // Rolldown would otherwise turn it into a missing global at runtime.
