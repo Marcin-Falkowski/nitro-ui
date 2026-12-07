@@ -1,0 +1,556 @@
+package com.margelo.nitro.renderer
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.graphics.Shader
+import android.view.View
+import android.view.ViewGroup
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sqrt
+
+/**
+ * Blurs the backdrop with HWUI hardware layers only, for Android versions without `RenderEffect` and for
+ * progressive blur before `RuntimeShader`.
+ *
+ * A capture layer replays the source's existing RenderNode at a reduced size. A chain of nested hardware
+ * layers then filters it: every layer composites the previous one exactly once with bilinear filtering,
+ * shifted by a fraction of a texel or at half or double size. Halving is a 2 x 2 box and a half-texel shift
+ * a two-tap box, so the chain is a blur pyramid. The RenderThread renders it within the window's own frame,
+ * so the blur cannot trail the content, and the UI thread only re-records one `drawRenderNode` op when the
+ * source changes.
+ *
+ * The chain lives in the blur view's overlay, inside a holder that draws nothing, so that it is attached and
+ * receives display-list updates without becoming one of the blur view's children. The blur view draws the
+ * last layer by reference before its own content.
+ *
+ * Every layer references the layer before it once. HWUI walks a node again for every reference, so two
+ * references per level would double the walk at each level.
+ */
+internal class LayerBackdropRenderer(private val host: ViewGroup) {
+  enum class Result { UNCHANGED, CHANGED, TOO_LARGE }
+
+  private val holder = LayerHolder(host.context)
+  private var chain: LayerChain? = null
+  private val sourceBounds = RectF()
+  private val sourceMatrix = Matrix()
+  private var sourceAlpha = 1f
+  private var sourceLeft = 0
+  private var sourceTop = 0
+  private var sourceRevision = 0
+
+  /** Brings the chain up to date for the next frame. */
+  fun update(source: BlurTargetGroup, blur: View, parameters: BackdropParameters, maximumLayerSize: Int): Result {
+    val downscale = backdropDownscale(parameters.maximumRadius)
+    val startSigma = backdropSigma(parameters.start, downscale)
+    val endSigma = backdropSigma(parameters.end, downscale)
+    val sigma = max(startSigma, endSigma)
+    val padding = ceil(sigma * 3f)
+    val blurX = blur.left + blur.translationX
+    val blurY = blur.top + blur.translationY
+    sourceBounds.set(0f, 0f, source.width.toFloat(), source.height.toFloat())
+    source.matrix.mapRect(sourceBounds)
+    sourceBounds.offset(source.left - blurX, source.top - blurY)
+
+    // Half-size capture with a prefilter measured best from a sigma of about 6 px. Smaller blurs need every pixel.
+    var scale = if (sigma >= 6f) 0.5f else 1f
+    var plan: LayerPlan
+    var horizontal: LayerAxis?
+    var vertical: LayerAxis?
+    while (true) {
+      plan = LayerPlan.create(startSigma, endSigma, scale)
+      horizontal = LayerAxis.fit(parameters.width, sourceBounds.left, sourceBounds.right, padding, scale, plan.multiple)
+      vertical = LayerAxis.fit(parameters.height, sourceBounds.top, sourceBounds.bottom, padding, scale, plan.multiple)
+      if (horizontal == null || vertical == null) return if (release()) Result.CHANGED else Result.UNCHANGED
+      if (horizontal.texels <= maximumLayerSize && vertical.texels <= maximumLayerSize) break
+      // Give up resolution before giving up the GPU, while the blur still spans a few texels.
+      scale /= 2f
+      if (sigma * scale < 1.5f) return Result.TOO_LARGE
+    }
+
+    var changed = false
+    var current = chain
+    val key = LayerChain.Key(plan, horizontal.texels, vertical.texels, parameters.axis)
+    if (current == null || current.key != key) {
+      current = LayerChain.build(host.context, key, source)
+      if (holder.parent == null) host.overlay.add(holder)
+      holder.show(current.top)
+      chain = current
+      changed = true
+    }
+    if (current.place(source, blurX, blurY, horizontal, vertical, parameters, startSigma, endSigma)) changed = true
+
+    // Before Android 12, HWUI damages a layer only the first time it meets a changed node in a frame, and the
+    // window meets the source first. Re-recording the capture, a single drawRenderNode op, damages the chain.
+    val matrix = source.matrix
+    if (source.drawingRevision != sourceRevision || source.alpha != sourceAlpha || source.left != sourceLeft || source.top != sourceTop ||
+        matrix != sourceMatrix) {
+      sourceRevision = source.drawingRevision
+      sourceAlpha = source.alpha
+      sourceLeft = source.left
+      sourceTop = source.top
+      sourceMatrix.set(matrix)
+      current.capture.invalidate()
+    }
+    return if (changed) Result.CHANGED else Result.UNCHANGED
+  }
+
+  /** Draws the blurred backdrop in the blur view's coordinates through [drawChild]. */
+  fun draw(canvas: Canvas, drawChild: (View) -> Unit) {
+    val current = chain ?: return
+    val save = canvas.save()
+    canvas.translate(current.topX, current.topY)
+    drawChild(current.top)
+    canvas.restoreToCount(save)
+  }
+
+  /** Removes the chain. Returns whether one was shown. */
+  fun release(): Boolean {
+    val current = chain ?: return false
+    chain = null
+    holder.show(null)
+    if (holder.parent != null) host.overlay.remove(holder)
+    current.capture.source = null
+    return true
+  }
+}
+
+/** One axis of the captured area, in the blur view's pixels. */
+internal class LayerAxis(val origin: Float, val span: Float, val texels: Int) {
+  /** Pixels per capture texel. */
+  val texel: Float get() = span / texels
+
+  companion object {
+    /**
+     * Covers the blur view's extent plus [padding] with a whole number of [multiple] texels, within the
+     * source where possible. Layer edges repeat their last texel, which extends the source's edge in place
+     * of fading into transparent texels.
+     */
+    fun fit(extent: Int, sourceStart: Float, sourceEnd: Float, padding: Float, scale: Float, multiple: Int): LayerAxis? {
+      val start = max(-padding, sourceStart)
+      val end = min(extent + padding, sourceEnd)
+      if (end - start < 1f) return null
+      val texels = (ceil((end - start) * scale).toInt() + multiple) / multiple * multiple
+      val span = texels / scale
+      if (span <= sourceEnd - sourceStart) {
+        // Spread the texels left over from rounding around the area, but keep them inside the source.
+        val origin = (start - (span - (end - start)) / 2f).coerceIn(sourceStart, sourceEnd - span)
+        return LayerAxis(origin, span, texels)
+      }
+      // The source is narrower than the texels. Stretch them over it so the layer ends where the source does.
+      return LayerAxis(sourceStart, sourceEnd - sourceStart, texels)
+    }
+  }
+}
+
+/**
+ * The filter chain for one sigma, in capture texels. Variances add up: halving adds a 2 x 2 box (0.25 of the
+ * finer texel squared), a half-texel prefilter another 0.25, doubling back a tent (0.1875 of the coarser texel
+ * squared), and a shift of a texels the filter [1 - a, a] with variance a(1 - a).
+ */
+internal data class LayerPlan(
+  val scale: Float,
+  /** Half-texel prefilter passes before each halving. */
+  val prefilter: Int,
+  val levels: Int,
+  /** Doublings back up for a uniform blur. A progressive blur always doubles back to the capture size. */
+  val ups: Int,
+  /** Fractional shifts at the coarsest level, alternating in direction. */
+  val passes: Int,
+  val shift: Float,
+  /** Progressive only: the sigma in pixels of every level's image once it is shown in the window. */
+  val levelSigmas: List<Float>?,
+) {
+  val multiple: Int get() = 1 shl levels
+
+  companion object {
+    private const val MAXIMUM_LEVELS = 10
+    /** The least variance, in coarse texels, left to the shifts of a uniform blur, so the coarse level stays smooth. */
+    private const val MINIMUM_COARSE_VARIANCE = 0.5f
+    /** A uniform blur doubles back until its top texel is at most sigma divided by this. */
+    private const val TOP_SHARPNESS = 2.5f
+
+    fun create(startSigma: Float, endSigma: Float, scale: Float): LayerPlan {
+      val sigma = max(startSigma, endSigma)
+      val target = (sigma * scale).pow(2)
+      return if (startSigma == endSigma) uniform(target, sigma, scale) else progressive(target, scale)
+    }
+
+    /** Variance of the final bilinear magnification of `texel` capture texels into window pixels. */
+    private fun magnifyVariance(texel: Float, scale: Float): Float {
+      val magnification = texel / scale
+      return if (magnification > 1f) (1f + 0.5f / (magnification * magnification)) / 6f * texel * texel else 0f
+    }
+
+    private fun uniform(target: Float, sigma: Float, scale: Float): LayerPlan {
+      val prefilter = 1
+      val down = 0.25f * prefilter + 0.25f
+      // Stop doubling once the blur spans a few texels: the window draw magnifies the rest in one bilinear step
+      // without visible facets, and every layer costs a pass.
+      val largestTopTexel = max(1f, sigma * scale / TOP_SHARPNESS)
+      fun upsCount(levels: Int): Int {
+        var texel = 2f.pow(levels)
+        var ups = 0
+        while (ups < levels && texel > largestTopTexel) {
+          texel /= 2f
+          ups++
+        }
+        return ups
+      }
+      fun fixedVariance(levels: Int): Float {
+        var variance = 0f
+        var texel = 1f
+        repeat(levels) {
+          variance += down * texel * texel
+          texel *= 2f
+        }
+        repeat(upsCount(levels)) {
+          variance += 0.1875f * texel * texel
+          texel /= 2f
+        }
+        return variance + magnifyVariance(texel, scale)
+      }
+      var levels = 0
+      while (levels < MAXIMUM_LEVELS && fixedVariance(levels + 1) + MINIMUM_COARSE_VARIANCE * 4f.pow(levels + 1) <= target) levels++
+      val remainder = max(0f, (target - fixedVariance(levels)) / 4f.pow(levels))
+      val passes = min(16, ceil(remainder / 0.2499f - 0.001f).toInt())
+      return LayerPlan(scale, prefilter, levels, upsCount(levels), passes, shiftFor(remainder, passes), null)
+    }
+
+    private fun progressive(target: Float, scale: Float): LayerPlan {
+      // Two opposite half-texel prefilters make the binomial [1 3 3 1] / 8 decimation, which aliases far less
+      // than a single one and keeps every level centered on the same grid.
+      val prefilter = 2
+      val down = 0.25f * prefilter + 0.25f
+      // Every level is shown after doubling back to the capture size: repeated tents stay smooth where one
+      // large bilinear magnification would show the coarse texels as blocks.
+      fun shownVariance(level: Int): Float {
+        var variance = magnifyVariance(1f, scale)
+        for (step in 1..level) variance += (down + 0.1875f * 4f) * 4f.pow(step - 1)
+        return variance
+      }
+      var levels = 0
+      while (levels < MAXIMUM_LEVELS && shownVariance(levels + 1) <= target) levels++
+      val remainder = max(0f, (target - shownVariance(levels)) / 4f.pow(levels))
+      // Pairs of opposite shifts leave the coarse grid where it was, registered with the other levels.
+      var passes = min(16, ceil(remainder / 0.2499f - 0.001f).toInt())
+      if (remainder < 0.02f && levels > 0) passes = 0
+      if (passes % 2 == 1) passes++
+      val sigmas = List(levels + 1) { sqrt(shownVariance(it)) / scale }
+      return LayerPlan(scale, prefilter, levels, levels, passes, shiftFor(remainder, passes), sigmas)
+    }
+
+    private fun shiftFor(remainder: Float, passes: Int): Float {
+      if (passes == 0) return 0f
+      return (1f - sqrt(max(0f, 1f - 4f * min(0.2499f, remainder / passes)))) / 2f
+    }
+  }
+}
+
+/** The views of one filter chain and where they sit. */
+private class LayerChain(
+  val key: Key,
+  val capture: CaptureLayer,
+  val top: ChainLayer,
+  /** Offset of the top layer's grid from the capture origin, in capture texels. */
+  private val origin: Float,
+  /** Size of a top texel in capture texels. */
+  private val topTexel: Float,
+  private val masks: List<Mask>,
+) {
+  data class Key(val plan: LayerPlan, val width: Int, val height: Int, val axis: BlurAxis)
+
+  /** A progressive layer whose alpha rises from 0 where the wanted sigma is `from` to 1 where it is `to`. */
+  class Mask(val layer: ChainLayer, val from: Float, val to: Float, val texel: Float)
+
+  var topX = 0f
+    private set
+  var topY = 0f
+    private set
+
+  /** Moves the chain over the source. Returns whether the blur view must draw again. */
+  fun place(
+    source: BlurTargetGroup,
+    blurX: Float,
+    blurY: Float,
+    horizontal: LayerAxis,
+    vertical: LayerAxis,
+    parameters: BackdropParameters,
+    startSigma: Float,
+    endSigma: Float,
+  ): Boolean {
+    capture.update(source, blurX + horizontal.origin, blurY + vertical.origin, 1f / horizontal.texel, 1f / vertical.texel)
+    val nextX = horizontal.origin + origin * horizontal.texel
+    val nextY = vertical.origin + origin * vertical.texel
+    val scaleX = topTexel * horizontal.texel
+    val scaleY = topTexel * vertical.texel
+    val changed = nextX != topX || nextY != topY || scaleX != top.scaleX || scaleY != top.scaleY
+    topX = nextX
+    topY = nextY
+    top.scaleX = scaleX
+    top.scaleY = scaleY
+    if (masks.isNotEmpty()) {
+      val alongY = parameters.axis == BlurAxis.VERTICAL
+      val axis = if (alongY) vertical else horizontal
+      val extent = if (alongY) parameters.height else parameters.width
+      val gridOrigin = axis.origin + origin * axis.texel
+      for (mask in masks) {
+        // Texel coordinate in the masked layer where the wanted sigma equals `value`.
+        fun position(value: Float) = (extent * (value - startSigma) / (endSigma - startSigma) - gridOrigin) / (mask.texel * axis.texel)
+        val first = position(mask.from)
+        var second = position(mask.to)
+        if (abs(second - first) < 0.01f) second = first + 0.01f
+        mask.layer.setMask(alongY, first, second)
+      }
+    }
+    return changed
+  }
+
+  companion object {
+    fun build(context: Context, key: Key, source: BlurTargetGroup): LayerChain {
+      val plan = key.plan
+      val capture = CaptureLayer(context, key.width, key.height)
+      capture.source = source
+      var chain: ChainLayer = capture
+      var texel = 1f
+      var origin = 0f
+      val levelOutput = arrayListOf<ChainLayer>(capture)
+      val levelOrigin = arrayListOf(0f)
+      // Moves the child up and left by `amount` texels: output texel i reads child texel i + amount.
+      fun shifted(amount: Float): ChainLayer {
+        chain = FilterLayer(context, chain, chain.fixedWidth, chain.fixedHeight, 1f, amount)
+        origin += amount * texel
+        return chain
+      }
+      for (level in 1..plan.levels) {
+        if (plan.prefilter >= 1) shifted(HALF)
+        if (plan.prefilter >= 2) shifted(-HALF)
+        // After one half-texel box the 2 x 2 box is centered on a texel, half a texel off the coarse grid.
+        // Pair it the other way on the last level so the offsets nearly cancel.
+        val pairing = if (plan.prefilter == 1 && level == plan.levels) -2f * HALF else 0f
+        chain = FilterLayer(context, chain, chain.fixedWidth / 2, chain.fixedHeight / 2, 0.5f, pairing)
+        origin += pairing * texel
+        texel *= 2f
+        levelOutput += chain
+        levelOrigin += origin
+      }
+      // Alternate directions so that the combined kernel stays symmetric and centered.
+      for (pass in 0 until plan.passes) shifted(if (pass % 2 == 0) plan.shift else -plan.shift)
+
+      val masks = ArrayList<Mask>()
+      val sigmas = plan.levelSigmas
+      if (sigmas == null) {
+        repeat(plan.ups) {
+          texel /= 2f
+          chain = FilterLayer(context, chain, chain.fixedWidth * 2, chain.fixedHeight * 2, 2f, 0f)
+        }
+      } else {
+        // Mix the levels on the way back up. Each mix lays a level's own image under the coarser result,
+        // whose alpha carries the gradient, so each position shows the two levels around its wanted sigma.
+        fun below(level: Int) = if (level > 0) sigmas[level - 1] else 0f
+        val levels = plan.levels
+        if (plan.passes > 0) {
+          masks += Mask(chain, sigmas[levels], maxOf(sigmas[levels], reachedSigma(plan, sigmas)), texel)
+          chain = MixLayer(context, chain, levelOutput[levels], 1f, (origin - levelOrigin[levels]) / texel)
+        }
+        masks += Mask(chain, below(levels), sigmas[levels], texel)
+        for (level in levels - 1 downTo 0) {
+          texel /= 2f
+          chain = MixLayer(context, chain, levelOutput[level], 2f, (origin - levelOrigin[level]) / texel)
+          masks += Mask(chain, below(level), sigmas[level], texel)
+        }
+      }
+      val top = chain
+      top.pivotX = 0f
+      top.pivotY = 0f
+      return LayerChain(key, capture, top, origin, texel, masks)
+    }
+
+    /** The sigma, in pixels, that the whole progressive chain reaches at its coarsest level. */
+    private fun reachedSigma(plan: LayerPlan, sigmas: List<Float>): Float {
+      var variance = sigmas.last().pow(2) * plan.scale * plan.scale
+      variance += plan.passes * plan.shift * (1f - plan.shift) * 4f.pow(plan.levels)
+      return sqrt(variance) / plan.scale
+    }
+  }
+}
+
+/** Just under half a texel, so that the last row and column of a shifted layer stay covered. */
+private const val HALF = 0.4995f
+
+/**
+ * Scale used where a layer is drawn at its own size. Android 8 snaps a layer to whole pixels and samples it
+ * with GL_NEAREST when its transform is a pure translation (GlopBuilder::setModelViewOffsetRectSnap), which
+ * would turn a half-texel shift into no filter at all. Any scale other than exactly 1 keeps bilinear
+ * sampling. Across a 1000-texel layer this one drifts by an eighth of a texel.
+ */
+private const val UNIT = 1f + 1f / 8192f
+
+/** Hosts the chain in the blur view's overlay. It draws nothing: the blur view draws the chain by reference. */
+private class LayerHolder(context: Context) : ViewGroup(context) {
+  init {
+    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+  }
+
+  fun show(top: ChainLayer?) {
+    removeAllViewsInLayout()
+    if (top == null) return
+    addViewInLayout(top, 0, LayoutParams(top.fixedWidth, top.fixedHeight), true)
+    top.layout(0, 0, top.fixedWidth, top.fixedHeight)
+  }
+
+  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
+
+  override fun dispatchDraw(canvas: Canvas) = Unit
+}
+
+private abstract class ChainLayer(context: Context, val fixedWidth: Int, val fixedHeight: Int) : ViewGroup(context) {
+  private var mask: Paint? = null
+  private var maskVertical = true
+  private var maskStart = 0f
+  private var maskEnd = 0f
+
+  init {
+    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+  }
+
+  /** Multiplies this layer's alpha by a gradient from 0 at `start` to 1 at `end`, in texels along one axis. */
+  fun setMask(vertical: Boolean, start: Float, end: Float) {
+    if (mask != null && maskVertical == vertical && maskStart == start && maskEnd == end) return
+    maskVertical = vertical
+    maskStart = start
+    maskEnd = end
+    val gradient = if (vertical) {
+      LinearGradient(0f, start, 0f, end, 0x00000000, 0xff000000.toInt(), Shader.TileMode.CLAMP)
+    } else {
+      LinearGradient(start, 0f, end, 0f, 0x00000000, 0xff000000.toInt(), Shader.TileMode.CLAMP)
+    }
+    mask = Paint().apply {
+      shader = gradient
+      xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+    }
+    invalidate()
+  }
+
+  protected fun drawMask(canvas: Canvas) {
+    mask?.let { canvas.drawRect(0f, 0f, fixedWidth.toFloat(), fixedHeight.toFloat(), it) }
+  }
+
+  override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+    for (index in 0 until childCount) {
+      val child = getChildAt(index) as ChainLayer
+      child.layout(0, 0, child.fixedWidth, child.fixedHeight)
+    }
+  }
+}
+
+/** Draws the source view's existing RenderNode into this layer without running its draw() again. */
+private class CaptureLayer(context: Context, width: Int, height: Int) : ChainLayer(context, width, height) {
+  var source: View? = null
+  private var originX = 0f
+  private var originY = 0f
+  private var scaleX = 1f
+  private var scaleY = 1f
+
+  init {
+    clipChildren = false
+  }
+
+  /** Captures the source from (`x`, `y`) in its parent's pixels at `scaleX` by `scaleY` texels per pixel. */
+  fun update(source: View, x: Float, y: Float, scaleX: Float, scaleY: Float) {
+    if (this.source === source && originX == x && originY == y && this.scaleX == scaleX && this.scaleY == scaleY) return
+    this.source = source
+    originX = x
+    originY = y
+    this.scaleX = scaleX
+    this.scaleY = scaleY
+    invalidate()
+  }
+
+  override fun dispatchDraw(canvas: Canvas) {
+    val source = source ?: return
+    val save = canvas.save()
+    canvas.scale(scaleX, scaleY)
+    canvas.translate(-originX, -originY)
+    drawChild(canvas, source, drawingTime)
+    canvas.restoreToCount(save)
+  }
+}
+
+/**
+ * One filter pass. The child layer is composited once into this layer, scaled by `scale` and moved up and
+ * left by `shift` child texels. Bilinear filtering turns a fractional shift into the two-tap filter
+ * [1 - shift, shift] and a scale of one half into a 2 x 2 box. Samples past the child's edge repeat its last
+ * texel.
+ */
+private class FilterLayer(
+  context: Context,
+  child: ChainLayer,
+  width: Int,
+  height: Int,
+  private val scale: Float,
+  private val shift: Float,
+) : ChainLayer(context, width, height) {
+  init {
+    child.pivotX = 0f
+    child.pivotY = 0f
+    child.scaleX = if (scale == 1f) UNIT else scale
+    child.scaleY = if (scale == 1f) UNIT else scale
+    addView(child, LayoutParams(child.fixedWidth, child.fixedHeight))
+  }
+
+  override fun dispatchDraw(canvas: Canvas) {
+    val save = canvas.save()
+    canvas.translate(-shift * scale, -shift * scale)
+    super.dispatchDraw(canvas)
+    canvas.restoreToCount(save)
+    drawMask(canvas)
+  }
+}
+
+/**
+ * One step of a progressive blur on the way back up. `upper` is the coarser result, already multiplied by its
+ * own gradient, and is drawn first at `scale` (2, or 1 at the coarsest level). `base` is this level's own image
+ * from the way down and is then drawn behind it, so it shows where the coarser result is transparent. `base`
+ * belongs to another parent and is only referenced here.
+ *
+ * The order matters before Android 12: HWUI records damage the first time it meets a node in a frame.
+ * Reaching the whole chain through `upper` first damages every layer in dependency order. Meeting `base`
+ * first would leave the deeper layers stale.
+ */
+private class MixLayer(
+  context: Context,
+  upper: ChainLayer,
+  private val base: ChainLayer,
+  scale: Float,
+  private val baseShift: Float,
+) : ChainLayer(context, (upper.fixedWidth * scale).toInt(), (upper.fixedHeight * scale).toInt()) {
+  init {
+    upper.pivotX = 0f
+    upper.pivotY = 0f
+    upper.scaleX = if (scale == 1f) UNIT else scale
+    upper.scaleY = if (scale == 1f) UNIT else scale
+    addView(upper, LayoutParams(upper.fixedWidth, upper.fixedHeight))
+    // Drawing behind onto the empty layer of its real parent is the same as drawing over.
+    base.setLayerType(View.LAYER_TYPE_HARDWARE, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OVER) })
+  }
+
+  override fun dispatchDraw(canvas: Canvas) {
+    super.dispatchDraw(canvas)
+    val save = canvas.save()
+    canvas.translate(-baseShift, -baseShift)
+    canvas.scale(UNIT / base.scaleX, UNIT / base.scaleY)
+    drawChild(canvas, base, drawingTime)
+    canvas.restoreToCount(save)
+    drawMask(canvas)
+  }
+}

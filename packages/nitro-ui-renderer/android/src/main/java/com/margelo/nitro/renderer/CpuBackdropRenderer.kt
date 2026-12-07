@@ -13,7 +13,12 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-internal class LegacyBackdropRenderer {
+/**
+ * Captures the backdrop with a software canvas and blurs it on the UI thread before the frame draws. The
+ * fallback where the GPU paths cannot run: a canvas without hardware acceleration, a layer chain that does not
+ * fit into textures, a scaled or rotated blur view below API 31, or [AndroidHost.disableLayerBlur].
+ */
+internal class CpuBackdropRenderer {
   private val transform = Matrix()
   private val previousTransform = Matrix()
   private val inverse = Matrix()
@@ -22,8 +27,10 @@ internal class LegacyBackdropRenderer {
   private val sourceBounds = RectF()
   private var previousSource: WeakReference<BlurTargetGroup>? = null
   private var previousRevision = 0
+  private var previousAlpha = 1f
   private var frame: Frame? = null
 
+  /** Drops the output. Returns whether there was one. */
   fun clear(): Boolean {
     val hadOutput = frame?.hasOutput == true
     previousSource = null
@@ -31,15 +38,15 @@ internal class LegacyBackdropRenderer {
     return hadOutput
   }
 
-  fun update(source: BlurTargetGroup, blur: View, parameters: BackdropParameters) {
-    if (!backdropTransform(source, blur, transform, inverse)) {
-      if (clear()) blur.invalidate()
-      return
-    }
+  /** Captures and blurs the source again when it changed. Returns whether the blur view must draw again. */
+  fun update(source: BlurTargetGroup, blur: View, parameters: BackdropParameters): Boolean {
+    if (!backdropTransform(source, blur, transform, inverse)) return clear()
     val previous = frame
+    val alphaChanged = previousAlpha != source.alpha
+    previousAlpha = source.alpha
     if (previous?.parameters == parameters && previousSource?.get() === source &&
         previousRevision == source.drawingRevision && previousTransform == transform) {
-      return
+      return alphaChanged
     }
     previousSource = WeakReference(source)
     previousRevision = source.drawingRevision
@@ -63,14 +70,13 @@ internal class LegacyBackdropRenderer {
     } catch (error: IllegalArgumentException) {
       // A software canvas cannot draw hardware-only bitmap resources.
       if (error.message?.contains("hardware bitmap", ignoreCase = true) != true) throw error
-      if (previous?.hasOutput == true) blur.invalidate()
       next.hasOutput = false
-      return
+      return previous?.hasOutput == true
     } finally {
       canvas.restoreToCount(save)
     }
     next.applyBlur()
-    blur.invalidate()
+    return true
   }
 
   fun draw(canvas: Canvas, parameters: BackdropParameters) {
@@ -84,8 +90,10 @@ internal class LegacyBackdropRenderer {
   }
 
   private class Frame(val parameters: BackdropParameters) {
-    val scale = maxOf(2f, (maxOf(parameters.width, parameters.height) + parameters.maximumRadius * 4f) / 320f)
-    val padding = ceil(parameters.maximumRadius * 2f / scale).toInt()
+    private val downscale = backdropDownscale(parameters.maximumRadius)
+    private val reach = 3f * backdropSigma(parameters.maximumRadius, downscale)
+    val scale = maxOf(2f, (maxOf(parameters.width, parameters.height) + reach * 2f) / 320f)
+    val padding = ceil(reach / scale).toInt()
     val width = ceil(parameters.width / scale).toInt() + padding * 2
     val height = ceil(parameters.height / scale).toInt() + padding * 2
     val capture: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -100,7 +108,7 @@ internal class LegacyBackdropRenderer {
     private val sigmas = FloatArray(gradient) { coordinate ->
       val fraction = ((coordinate + 0.5f - padding) * scale / extent).coerceIn(0f, 1f)
       val radius = parameters.start + (parameters.end - parameters.start) * fraction
-      radius * 0.36f / scale
+      backdropSigma(radius, downscale) / scale
     }
 
     fun applyBlur() {

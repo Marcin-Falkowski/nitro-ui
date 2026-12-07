@@ -38,32 +38,30 @@ private constructor(
   }
 }
 
+/** How a blur view produces its backdrop. */
+internal enum class BackdropPath {
+  /** `RenderEffect` on the backdrop's display list, from API 31. */
+  EFFECT,
+
+  /** A chain of HWUI hardware layers, see [LayerBackdropRenderer]. */
+  LAYERS,
+
+  /** Software capture and a native blur on the UI thread, see [CpuBackdropRenderer]. */
+  CPU,
+}
+
 private class BlurGroup(context: Context) : NitroViewGroup(context) {
   private var target: WeakReference<BlurTargetGroup>? = null
   private var radii: BlurRadii? = null
-  private var hardware: HardwareBackdropRenderer? = null
-  private var legacy: LegacyBackdropRenderer? = null
+  private var path: BackdropPath? = null
+  private var effect: EffectBackdropRenderer? = null
+  private var layers: LayerBackdropRenderer? = null
+  private var cpu: CpuBackdropRenderer? = null
   private var observer: ViewTreeObserver? = null
   private val clip = Path()
   private val bounds = RectF()
   private val preDraw = ViewTreeObserver.OnPreDrawListener {
-    val source = findSource()
-    val options = parameters()
-    when {
-      source == null || options == null -> {
-        val cleared = legacy?.clear() == true
-        val removedSource = Build.VERSION.SDK_INT >= 31 && hardware?.updateSource(null, this) == true
-        if (cleared || removedSource) invalidate()
-      }
-      Build.VERSION.SDK_INT >= 31 && options.usesHardware -> {
-        val backdrop = hardware ?: HardwareBackdropRenderer().also { hardware = it }
-        if (backdrop.updateSource(source, this)) invalidate()
-      }
-      else -> {
-        val backdrop = legacy ?: LegacyBackdropRenderer().also { legacy = it }
-        backdrop.update(source, this, options)
-      }
-    }
+    prepare()
     true
   }
 
@@ -75,8 +73,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
     if (target?.get() === source && radii == options) return
     target = source?.let { WeakReference(it) }
     radii = options
-    legacy?.clear()
-    hardware = null
+    release()
     updateObserver()
     invalidate()
   }
@@ -88,9 +85,55 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
 
   override fun onDetachedFromWindow() {
     stopObserving()
-    hardware = null
-    legacy = null
+    release()
     super.onDetachedFromWindow()
+  }
+
+  /**
+   * Chooses how the next hardware-accelerated frame draws the backdrop and brings that path up to date.
+   * This is the only place that picks a path. [draw] follows it, except that a canvas without hardware
+   * acceleration always takes the CPU path, computed on demand.
+   */
+  private fun prepare() {
+    val options = parameters()
+    val source = if (options != null) findSource() else null
+    if (source == null || options == null) {
+      if (release()) invalidate()
+      return
+    }
+    var next = when {
+      !isHardwareAccelerated -> null
+      Build.VERSION.SDK_INT >= 33 || Build.VERSION.SDK_INT >= 31 && options.isUniform -> BackdropPath.EFFECT
+      // A scale or rotation of the blur view itself would need the layers resampled through its inverse.
+      AndroidHost.disableLayerBlur || scaleX != 1f || scaleY != 1f || rotation != 0f || rotationX != 0f || rotationY != 0f -> BackdropPath.CPU
+      else -> BackdropPath.LAYERS
+    }
+    if (next == BackdropPath.LAYERS) {
+      val renderer = layers ?: LayerBackdropRenderer(this).also { layers = it }
+      // The chain needs every layer to fit into a texture.
+      when (renderer.update(source, this, options, maximumLayerSize)) {
+        LayerBackdropRenderer.Result.UNCHANGED -> Unit
+        LayerBackdropRenderer.Result.CHANGED -> invalidate()
+        LayerBackdropRenderer.Result.TOO_LARGE -> next = BackdropPath.CPU
+      }
+    }
+    if (next != BackdropPath.LAYERS && layers?.release() == true) invalidate()
+    // Without hardware acceleration every draw computes the CPU blur and keeps it for the next one.
+    if (next != BackdropPath.CPU && next != null && cpu?.clear() == true) invalidate()
+    if (next != BackdropPath.EFFECT && Build.VERSION.SDK_INT >= 31 && effect?.updateSource(null, this) == true) invalidate()
+    when (next) {
+      BackdropPath.EFFECT -> {
+        val renderer = effect ?: EffectBackdropRenderer().also { effect = it }
+        if (renderer.updateSource(source, this)) invalidate()
+      }
+      BackdropPath.CPU -> {
+        val renderer = cpu ?: CpuBackdropRenderer().also { cpu = it }
+        if (renderer.update(source, this, options)) invalidate()
+      }
+      else -> Unit
+    }
+    if (path != next) invalidate()
+    path = next
   }
 
   override fun draw(canvas: Canvas) {
@@ -99,16 +142,33 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
     if (source != null && options != null) {
       val save = canvas.save()
       clipBackdrop(canvas)
-      if (Build.VERSION.SDK_INT >= 31 && options.usesHardware && canvas.isHardwareAccelerated) {
-        val backdrop = hardware ?: HardwareBackdropRenderer().also { hardware = it }
-        backdrop.updateSource(source, this)
-        backdrop.draw(canvas, source, options)
+      if (!canvas.isHardwareAccelerated) {
+        // A software draw, for example into a bitmap, cannot replay hardware layers or render effects.
+        val renderer = cpu ?: CpuBackdropRenderer().also { cpu = it }
+        renderer.update(source, this, options)
+        renderer.draw(canvas, options)
       } else {
-        legacy?.draw(canvas, options)
+        maximumLayerSize = canvas.maximumBitmapWidth.coerceAtMost(canvas.maximumBitmapHeight)
+        when (path) {
+          BackdropPath.EFFECT -> if (Build.VERSION.SDK_INT >= 31) effect?.draw(canvas, source, options)
+          BackdropPath.LAYERS -> layers?.draw(canvas) { drawChild(canvas, it, drawingTime) }
+          BackdropPath.CPU -> cpu?.draw(canvas, options)
+          null -> Unit
+        }
       }
       canvas.restoreToCount(save)
     }
     super.draw(canvas)
+  }
+
+  /** Releases every renderer. Returns whether anything had been drawn. */
+  private fun release(): Boolean {
+    val layered = layers?.release() == true
+    val computed = cpu?.clear() == true
+    val effected = Build.VERSION.SDK_INT >= 31 && effect?.updateSource(null, this) == true
+    effect = null
+    path = null
+    return layered || computed || effected
   }
 
   private fun parameters(): BackdropParameters? {
@@ -158,12 +218,34 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
     observer?.takeIf { it.isAlive }?.removeOnPreDrawListener(preDraw)
     observer = null
   }
+
+  companion object {
+    /**
+     * The largest texture side the GPU accepts, read from the first hardware canvas. Until then, 2048 is
+     * the minimum that OpenGL ES 3.0 guarantees.
+     */
+    private var maximumLayerSize = 2048
+  }
 }
 
 internal data class BackdropParameters(val axis: BlurAxis, val start: Float, val end: Float, val width: Int, val height: Int) {
   val maximumRadius: Float get() = maxOf(start, end)
-  val usesHardware: Boolean get() = Build.VERSION.SDK_INT >= 33 || Build.VERSION.SDK_INT >= 31 && start == end
+  val isUniform: Boolean get() = start == end
 }
+
+/** The factor by which the `RenderEffect` path reduces the backdrop before blurring it. */
+internal fun backdropDownscale(radius: Float): Float = when {
+  radius >= 36f -> 4f
+  radius >= 12f -> 2f
+  else -> 1f
+}
+
+/**
+ * The Gaussian sigma, in pixels, that a radius produces. `RenderEffect` passes the radius to Skia as
+ * sigma = radius / sqrt(3) + 0.5 at the reduced size it renders at. The layer and CPU paths use the same
+ * sigma so that one radius looks alike on every path.
+ */
+internal fun backdropSigma(radius: Float, downscale: Float): Float = if (radius <= 0f) 0f else 0.57735f * radius + 0.5f * downscale
 
 internal fun backdropTransform(source: BlurTargetGroup, blur: View, result: Matrix, inverse: Matrix): Boolean {
   if (!blur.matrix.invert(inverse)) return false
@@ -174,7 +256,7 @@ internal fun backdropTransform(source: BlurTargetGroup, blur: View, result: Matr
 }
 
 @RequiresApi(31)
-private class HardwareBackdropRenderer {
+private class EffectBackdropRenderer {
   private val node = RenderNode("Nitro blurred backdrop")
   private val sourceToBlur = Matrix()
   private val nextTransform = Matrix()
@@ -185,7 +267,7 @@ private class HardwareBackdropRenderer {
   private var parameters: BackdropParameters? = null
   private var needsRecording = true
 
-  fun updateSource(source: BlurTargetGroup?, blur: BlurGroup): Boolean {
+  fun updateSource(source: BlurTargetGroup?, blur: View): Boolean {
     if (source == null) {
       val hadSource = lastSource != null
       lastSource = null
@@ -209,11 +291,7 @@ private class HardwareBackdropRenderer {
     val source = target.sourceNode
     if (lastSource !== source || !source.hasDisplayList()) return
 
-    val ratio = when {
-      next.maximumRadius >= 36f -> 4f
-      next.maximumRadius >= 12f -> 2f
-      else -> 1f
-    }
+    val ratio = backdropDownscale(next.maximumRadius)
     val padding = ceil(next.maximumRadius * 2f / ratio).toInt()
     if (parameters != next) {
       val width = ceil(next.width / ratio).toInt()
