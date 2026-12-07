@@ -6,6 +6,7 @@ import android.graphics.RenderNode
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.View
+import android.view.ViewGroup
 import androidx.annotation.RequiresApi
 
 class HybridNativeBlurTargetView
@@ -26,6 +27,23 @@ private constructor(
 internal class BlurTargetGroup(context: Context) : NitroViewGroup(context) {
   var drawingRevision: Int = 0
     private set
+
+  /** Layer chains shared by the uniform blur views over this view, by radius in pixels. */
+  private val sharedBackdrops = HashMap<Float, SharedBackdrop>()
+
+  /** The chain that uniform blur views of `radius` over this view share, hosted in `parent`'s overlay. */
+  internal fun sharedBackdrop(radius: Float, parent: ViewGroup): SharedBackdrop {
+    val current = sharedBackdrops[radius]
+    if (current != null && current.host === parent) return current
+    // This view moved to another parent. Its blur views leave the old chain on their next frame.
+    current?.release()
+    return SharedBackdrop(this, radius, parent).also { sharedBackdrops[radius] = it }
+  }
+
+  /** Called by a shared backdrop that lost its last member. */
+  internal fun forgetSharedBackdrop(radius: Float, backdrop: SharedBackdrop) {
+    if (sharedBackdrops[radius] === backdrop) sharedBackdrops.remove(radius)
+  }
 
   override fun onDescendantInvalidated(child: View, target: View) {
     drawingRevision++

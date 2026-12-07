@@ -56,6 +56,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
   private var path: BackdropPath? = null
   private var effect: EffectBackdropRenderer? = null
   private var layers: LayerBackdropRenderer? = null
+  private var shared: SharedBackdrop? = null
   private var cpu: CpuBackdropRenderer? = null
   private var observer: ViewTreeObserver? = null
   private val clip = Path()
@@ -97,7 +98,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
   private fun prepare() {
     val options = parameters()
     val source = if (options != null) findSource() else null
-    if (source == null || options == null) {
+    if (source == null || options == null || !isShown) {
       if (release()) invalidate()
       return
     }
@@ -108,15 +109,29 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
       AndroidHost.disableLayerBlur || scaleX != 1f || scaleY != 1f || rotation != 0f || rotationX != 0f || rotationY != 0f -> BackdropPath.CPU
       else -> BackdropPath.LAYERS
     }
-    if (next == BackdropPath.LAYERS) {
-      val renderer = layers ?: LayerBackdropRenderer(this).also { layers = it }
+    if (next == BackdropPath.LAYERS && options.isUniform) {
+      // Uniform blur views over the same source with the same radius share one chain. findSource checked that
+      // this view and the source have the same parent.
+      val backdrop = source.sharedBackdrop(options.start, parent as ViewGroup)
+      if (shared !== backdrop) {
+        leaveShared()
+        if (layers?.release() == true) invalidate()
+        backdrop.join(this)
+        shared = backdrop
+        invalidate()
+      }
       // The chain needs every layer to fit into a texture.
-      when (renderer.update(source, this, options, maximumLayerSize)) {
+      if (!backdrop.update(source, options, maximumLayerSize)) next = BackdropPath.CPU
+    } else if (next == BackdropPath.LAYERS) {
+      if (leaveShared()) invalidate()
+      val renderer = layers ?: LayerBackdropRenderer(this).also { layers = it }
+      when (renderer.update(source, left + translationX, top + translationY, width, height, options, maximumLayerSize)) {
         LayerBackdropRenderer.Result.UNCHANGED -> Unit
         LayerBackdropRenderer.Result.CHANGED -> invalidate()
         LayerBackdropRenderer.Result.TOO_LARGE -> next = BackdropPath.CPU
       }
     }
+    if (next != BackdropPath.LAYERS && leaveShared()) invalidate()
     if (next != BackdropPath.LAYERS && layers?.release() == true) invalidate()
     // Without hardware acceleration every draw computes the CPU blur and keeps it for the next one.
     if (next != BackdropPath.CPU && next != null && cpu?.clear() == true) invalidate()
@@ -151,7 +166,14 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
         maximumLayerSize = canvas.maximumBitmapWidth.coerceAtMost(canvas.maximumBitmapHeight)
         when (path) {
           BackdropPath.EFFECT -> if (Build.VERSION.SDK_INT >= 31) effect?.draw(canvas, source, options)
-          BackdropPath.LAYERS -> layers?.draw(canvas) { drawChild(canvas, it, drawingTime) }
+          BackdropPath.LAYERS -> {
+            val backdrop = shared
+            if (backdrop != null) {
+              backdrop.draw(canvas, this) { drawChild(canvas, it, drawingTime) }
+            } else {
+              layers?.draw(canvas, 0f, 0f) { drawChild(canvas, it, drawingTime) }
+            }
+          }
           BackdropPath.CPU -> cpu?.draw(canvas, options)
           null -> Unit
         }
@@ -161,9 +183,18 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
     super.draw(canvas)
   }
 
+  /** Leaves the shared chain. Returns whether this view was drawing it. */
+  private fun leaveShared(): Boolean {
+    val backdrop = shared ?: return false
+    shared = null
+    backdrop.leave(this)
+    return true
+  }
+
   /** Releases every renderer. Returns whether anything had been drawn. */
   private fun release(): Boolean {
-    val layered = layers?.release() == true
+    val leftChain = leaveShared()
+    val layered = layers?.release() == true || leftChain
     val computed = cpu?.clear() == true
     val effected = Build.VERSION.SDK_INT >= 31 && effect?.updateSource(null, this) == true
     effect = null

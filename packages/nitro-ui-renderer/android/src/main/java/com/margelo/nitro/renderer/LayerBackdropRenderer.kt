@@ -30,9 +30,10 @@ import kotlin.math.sqrt
  * so the blur cannot trail the content, and the UI thread only re-records one `drawRenderNode` op when the
  * source changes.
  *
- * The chain lives in the blur view's overlay, inside a holder that draws nothing, so that it is attached and
- * receives display-list updates without becoming one of the blur view's children. The blur view draws the
- * last layer by reference before its own content.
+ * The chain lives in the overlay of its host, the blur view itself or, when several blur views share it, their
+ * parent ([SharedBackdrop]), inside a holder that draws nothing. It is attached and receives display-list updates
+ * without becoming one of the host's children, and each blur view draws the last layer by reference before its
+ * own content.
  *
  * Every layer references the layer before it once. HWUI walks a node again for every reference, so two
  * references per level would double the walk at each level.
@@ -49,18 +50,30 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
   private var sourceTop = 0
   private var sourceRevision = 0
 
-  /** Brings the chain up to date for the next frame. */
-  fun update(source: BlurTargetGroup, blur: View, parameters: BackdropParameters, maximumLayerSize: Int): Result {
+  /** How many blur views draw this chain. See [SharedBackdrop]. */
+  var drawers = 1
+
+  /**
+   * Brings the chain up to date for the next frame. It covers the area from (`areaX`, `areaY`) of `width` by
+   * `height` pixels in the source's parent, plus the blur's reach.
+   */
+  fun update(
+    source: BlurTargetGroup,
+    areaX: Float,
+    areaY: Float,
+    width: Int,
+    height: Int,
+    parameters: BackdropParameters,
+    maximumLayerSize: Int,
+  ): Result {
     val downscale = backdropDownscale(parameters.maximumRadius)
     val startSigma = backdropSigma(parameters.start, downscale)
     val endSigma = backdropSigma(parameters.end, downscale)
     val sigma = max(startSigma, endSigma)
     val padding = ceil(sigma * 3f)
-    val blurX = blur.left + blur.translationX
-    val blurY = blur.top + blur.translationY
     sourceBounds.set(0f, 0f, source.width.toFloat(), source.height.toFloat())
     source.matrix.mapRect(sourceBounds)
-    sourceBounds.offset(source.left - blurX, source.top - blurY)
+    sourceBounds.offset(source.left - areaX, source.top - areaY)
 
     // Half-size capture with a prefilter measured best from a sigma of about 6 px. Smaller blurs need every pixel.
     var scale = if (sigma >= 6f) 0.5f else 1f
@@ -69,8 +82,8 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
     var vertical: LayerAxis?
     while (true) {
       plan = LayerPlan.create(startSigma, endSigma, scale)
-      horizontal = LayerAxis.fit(parameters.width, sourceBounds.left, sourceBounds.right, padding, scale, plan.multiple)
-      vertical = LayerAxis.fit(parameters.height, sourceBounds.top, sourceBounds.bottom, padding, scale, plan.multiple)
+      horizontal = LayerAxis.fit(width, sourceBounds.left, sourceBounds.right, padding, scale, plan.multiple)
+      vertical = LayerAxis.fit(height, sourceBounds.top, sourceBounds.bottom, padding, scale, plan.multiple)
       if (horizontal == null || vertical == null) return if (release()) Result.CHANGED else Result.UNCHANGED
       if (horizontal.texels <= maximumLayerSize && vertical.texels <= maximumLayerSize) break
       // Give up resolution before giving up the GPU, while the blur still spans a few texels.
@@ -88,7 +101,7 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
       chain = current
       changed = true
     }
-    if (current.place(source, blurX, blurY, horizontal, vertical, parameters, startSigma, endSigma)) changed = true
+    if (current.place(source, areaX, areaY, horizontal, vertical, width, height, parameters.axis, startSigma, endSigma)) changed = true
 
     // Before Android 12, HWUI damages a layer only the first time it meets a changed node in a frame, and the
     // window meets the source first. Re-recording the capture, a single drawRenderNode op, damages the chain.
@@ -104,15 +117,21 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
       // Android 8 does not bring the overlay's display lists up to date when they change. Re-recording the
       // blur view draws the chain through drawChild, which does.
       if (Build.VERSION.SDK_INT < 28) changed = true
+      // Before Android 12 only the first blur view that meets a shared chain in a frame is damaged. All of them
+      // re-record, so that the others' areas are drawn again too.
+      if (drawers > 1 && Build.VERSION.SDK_INT < 31) changed = true
     }
     return if (changed) Result.CHANGED else Result.UNCHANGED
   }
 
-  /** Draws the blurred backdrop in the blur view's coordinates through [drawChild]. */
-  fun draw(canvas: Canvas, drawChild: (View) -> Unit) {
+  /**
+   * Draws the blurred backdrop through [drawChild] in a view whose origin is (`-offsetX`, `-offsetY`) from the
+   * area's origin.
+   */
+  fun draw(canvas: Canvas, offsetX: Float, offsetY: Float, drawChild: (View) -> Unit) {
     val current = chain ?: return
     val save = canvas.save()
-    canvas.translate(current.topX, current.topY)
+    canvas.translate(current.topX + offsetX, current.topY + offsetY)
     drawChild(current.top)
     canvas.restoreToCount(save)
   }
@@ -128,14 +147,14 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
   }
 }
 
-/** One axis of the captured area, in the blur view's pixels. */
+/** One axis of the captured area, in pixels from the origin of the area it covers. */
 internal class LayerAxis(val origin: Float, val span: Float, val texels: Int) {
   /** Pixels per capture texel. */
   val texel: Float get() = span / texels
 
   companion object {
     /**
-     * Covers the blur view's extent plus [padding] with a whole number of [multiple] texels, within the
+     * Covers the area's extent plus [padding] with a whole number of [multiple] texels, within the
      * source where possible. Layer edges repeat their last texel, which extends the source's edge in place
      * of fading into transparent texels.
      */
@@ -294,15 +313,17 @@ private class LayerChain(
   /** Moves the chain over the source. Returns whether the blur view must draw again. */
   fun place(
     source: BlurTargetGroup,
-    blurX: Float,
-    blurY: Float,
+    areaX: Float,
+    areaY: Float,
     horizontal: LayerAxis,
     vertical: LayerAxis,
-    parameters: BackdropParameters,
+    width: Int,
+    height: Int,
+    axis: BlurAxis,
     startSigma: Float,
     endSigma: Float,
   ): Boolean {
-    capture.update(source, blurX + horizontal.origin, blurY + vertical.origin, 1f / horizontal.texel, 1f / vertical.texel)
+    capture.update(source, areaX + horizontal.origin, areaY + vertical.origin, 1f / horizontal.texel, 1f / vertical.texel)
     val nextX = horizontal.origin + origin * horizontal.texel
     val nextY = vertical.origin + origin * vertical.texel
     val scaleX = topTexel * horizontal.texel / drift
@@ -313,9 +334,9 @@ private class LayerChain(
     top.scaleX = scaleX
     top.scaleY = scaleY
     if (masks.isNotEmpty()) {
-      val alongY = parameters.axis == BlurAxis.VERTICAL
+      val alongY = axis == BlurAxis.VERTICAL
       val axis = if (alongY) vertical else horizontal
-      val extent = if (alongY) parameters.height else parameters.width
+      val extent = if (alongY) height else width
       val gridOrigin = axis.origin + origin * axis.texel
       for (mask in masks) {
         // Texel coordinate in the masked layer where the wanted sigma equals `value`.
@@ -416,7 +437,7 @@ private const val HALF = 0.4995f
  */
 private const val UNIT = 1f + 1f / 8192f
 
-/** Hosts the chain in the blur view's overlay. It draws nothing: the blur view draws the chain by reference. */
+/** Hosts the chain in an overlay. It draws nothing: the blur views draw the chain by reference. */
 private class LayerHolder(context: Context) : ViewGroup(context) {
   init {
     importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
