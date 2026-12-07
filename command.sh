@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/nitro-ui-renderer && bun test --isolate src/components/imperative-scroll.test.tsx >"$EVIDENCE_DIR/renderer-test.txt" 2>&1 && bun run typecheck >"$EVIDENCE_DIR/typecheck.txt" 2>&1
