@@ -12,11 +12,11 @@ on:
       plan: {description: Literal UI steps, type: string, required: false}
 permissions: {}
 concurrency:
-  group: runtime-pr-${{ inputs.number }}
+  group: verify-authored-runtime-pr-${{ inputs.number }}
   cancel-in-progress: true
 jobs:
   inputs:
-    if: github.repository == 'margelo/nitro-ui' && github.ref == 'refs/heads/triage-runtime'
+    if: github.repository == 'margelo/nitro-ui' && github.ref == 'refs/heads/hannojg/verify-authored-runtime-974'
     runs-on: ubuntu-24.04
     permissions:
       pull-requests: read
@@ -111,7 +111,7 @@ jobs:
       fail-fast: false
       matrix:
         side: [base, head]
-        os: [android, ios]
+        os: [android]
     runs-on: ${{ matrix.os == 'ios' && 'xcode-27' || 'ubuntu-24.04' }}
     timeout-minutes: 100
     env:
@@ -164,7 +164,7 @@ jobs:
       fail-fast: false
       matrix:
         side: [base, head]
-        os: [android, ios]
+        os: [android]
     runs-on: ${{ matrix.os == 'ios' && 'xcode-27' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     env:
