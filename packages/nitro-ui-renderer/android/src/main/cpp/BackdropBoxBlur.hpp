@@ -1,4 +1,5 @@
 #pragma once
+#include "BitmapPixels.hpp"
 #include <fbjni/fbjni.h>
 
 namespace margelo::nitro::renderer {
@@ -8,7 +9,8 @@ public:
   static void registerNatives();
 
 private:
-  static void filter(facebook::jni::alias_ref<jclass>, facebook::jni::alias_ref<facebook::jni::JArrayInt> pixels, jint width, jint height,
-                     facebook::jni::alias_ref<facebook::jni::JArrayFloat> sigmas, jboolean vertical);
+  static void filter(facebook::jni::alias_ref<jclass>, facebook::jni::alias_ref<JBitmap> input, facebook::jni::alias_ref<JBitmap> output,
+                     facebook::jni::alias_ref<facebook::jni::JArrayFloat> sigmas, jboolean vertical, jint left, jint top, jint right,
+                     jint bottom, jint sides);
 };
 } // namespace margelo::nitro::renderer

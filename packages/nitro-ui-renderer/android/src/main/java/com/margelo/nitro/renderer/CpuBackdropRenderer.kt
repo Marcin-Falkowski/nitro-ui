@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
 import java.lang.ref.WeakReference
-import java.util.Arrays
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -101,54 +100,36 @@ internal class CpuBackdropRenderer {
     val canvas = Canvas(capture)
     var hasOutput = false
     val sourceBounds = RectF()
-    private val pixels = IntArray(width * height)
     private val vertical = parameters.axis == BlurAxis.VERTICAL
-    private val gradient = if (vertical) height else width
     private val extent = if (vertical) parameters.height else parameters.width
-    private val sigmas = FloatArray(gradient) { coordinate ->
+    private val startSigma = backdropSigma(parameters.start, downscale)
+    private val endSigma = backdropSigma(parameters.end, downscale)
+    private val sigmas = FloatArray(if (vertical) height else width) { coordinate ->
       val fraction = ((coordinate + 0.5f - padding) * scale / extent).coerceIn(0f, 1f)
-      val radius = parameters.start + (parameters.end - parameters.start) * fraction
-      backdropSigma(radius, downscale) / scale
+      (startSigma + (endSigma - startSigma) * fraction) / scale
     }
 
     fun applyBlur() {
-      capture.getPixels(pixels, 0, width, 0, 0, width, height)
-      extendEdges()
-      BackdropBoxBlur.filter(pixels, width, height, sigmas, vertical)
-      output.setPixels(pixels, 0, width, 0, 0, width, height)
-      hasOutput = true
-    }
-
-    private fun extendEdges() {
-      if (sourceBounds.isEmpty) return
       // Only extend edges at or beyond the visible blur. Keep actual transparency inside it.
-      val extendLeft = sourceBounds.left <= 0f
-      val extendRight = sourceBounds.right >= parameters.width
-      val extendTop = sourceBounds.top <= 0f
-      val extendBottom = sourceBounds.bottom >= parameters.height
-      val left = (ceil(sourceBounds.left / scale).toInt() + padding).coerceIn(0, width)
-      val right = (floor(sourceBounds.right / scale).toInt() + padding).coerceIn(0, width)
-      val top = (ceil(sourceBounds.top / scale).toInt() + padding).coerceIn(0, height)
-      val bottom = (floor(sourceBounds.bottom / scale).toInt() + padding).coerceIn(0, height)
-      if (left >= right || top >= bottom) return
-
-      for (y in top until bottom) {
-        val offset = y * width
-        if (extendLeft) Arrays.fill(pixels, offset, offset + left, pixels[offset + left])
-        if (extendRight) Arrays.fill(pixels, offset + right, offset + width, pixels[offset + right - 1])
+      var sides = 0
+      if (!sourceBounds.isEmpty) {
+        if (sourceBounds.left <= 0f) sides = sides or 1
+        if (sourceBounds.top <= 0f) sides = sides or 2
+        if (sourceBounds.right >= parameters.width) sides = sides or 4
+        if (sourceBounds.bottom >= parameters.height) sides = sides or 8
       }
-      val first = if (extendLeft) 0 else left
-      val length = (if (extendRight) width else right) - first
-      if (extendTop) {
-        for (y in 0 until top) {
-          System.arraycopy(pixels, top * width + first, pixels, y * width + first, length)
-        }
-      }
-      if (extendBottom) {
-        for (y in bottom until height) {
-          System.arraycopy(pixels, (bottom - 1) * width + first, pixels, y * width + first, length)
-        }
-      }
+      BackdropBoxBlur.filter(
+        capture,
+        output,
+        sigmas,
+        vertical,
+        ceil(sourceBounds.left / scale).toInt() + padding,
+        ceil(sourceBounds.top / scale).toInt() + padding,
+        floor(sourceBounds.right / scale).toInt() + padding,
+        floor(sourceBounds.bottom / scale).toInt() + padding,
+        sides,
+      )
+      hasOutput = true
     }
   }
 }
