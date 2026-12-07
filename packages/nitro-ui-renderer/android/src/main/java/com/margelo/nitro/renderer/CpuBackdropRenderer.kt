@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 /**
  * Captures the backdrop with a software canvas and blurs it on the UI thread before the frame draws. The
  * fallback where the GPU paths cannot run: a canvas without hardware acceleration, a layer chain that does not
- * fit into textures, a scaled or rotated blur view below API 31, or [AndroidHost.disableLayerBlur].
+ * fit into textures, a scaled or rotated blur view where layers would draw it, or [AndroidHost.disableLayerBlur].
  */
 internal class CpuBackdropRenderer {
   private val transform = Matrix()
