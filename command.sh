@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/bundler && (bun test test/releaseSourceMapIntegration.test.ts test/releaseCliValidation.test.ts 2>&1 | tee "$EVIDENCE_DIR/bundler-release-sourcemap.log"); exit ${PIPESTATUS[0]}
