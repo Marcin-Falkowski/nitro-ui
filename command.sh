@@ -1,0 +1,1 @@
+cd apps/example/android && ./gradlew :runtime:testDebugUnitTest --tests 'com.margelo.nitroui.runtime.NitroActivityWarmupTest' --stacktrace | tee "$EVIDENCE_DIR/gradle-test.log"
