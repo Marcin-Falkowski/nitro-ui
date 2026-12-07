@@ -1,0 +1,1 @@
+cd packages/nitro-ui-runtime && bun install && cd ../.. && bun install && bun run nitro-ui prepare apps/example >/dev/null
