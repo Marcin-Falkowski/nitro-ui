@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun test packages/nitro-ui-renderer/test/processColor.test.ts packages/nitro-ui-navigation/test/native-tabs-host-colors.test.ts | tee "$EVIDENCE_DIR/bun-test.log"
