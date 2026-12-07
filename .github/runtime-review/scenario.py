@@ -114,10 +114,13 @@ def exercise(device, app, out):
                 stderr=subprocess.STDOUT,
                 timeout=120,
             )
-        except subprocess.TimeoutExpired:
+        except subprocess.TimeoutExpired as error:
+            output = (error.stdout or b"").decode(errors="replace")
+            (out / (name + ".log")).write_text(output[-8000:] + "\nMaestro timed out.\n")
             return "unobserved"
+        output = result.stdout.decode(errors="replace")
+        (out / (name + ".log")).write_text(output[-8000:])
         if result.returncode:
-            output = result.stdout.decode(errors="replace")
             if name == "assertion" and "Assertion is false" in output:
                 return "fail"
             return "unobserved"

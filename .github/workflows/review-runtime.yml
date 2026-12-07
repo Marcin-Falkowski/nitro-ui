@@ -209,6 +209,15 @@ jobs:
             set -eu
             python3 .github/runtime-review/install_android.py "$ANDROID_SERIAL" "$RUNNER_TEMP/package/app.apk"
             python3 .github/runtime-review/device.py android "$ANDROID_SERIAL" "$PROFILE" "$REVISION"
+      - name: Sample the recorded Android scenario
+        if: matrix.os == 'android' && (inputs.profile == 'scenario' || inputs.profile == 'authored')
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          ffmpeg -hide_banner -loglevel error -i "$EVIDENCE_DIR/session.mp4" \
+            -vf 'fps=15,scale=216:-2,mpdecimate=hi=96:lo=32:frac=0.005,tile=5x5:margin=2:padding=2' \
+            -frames:v 6 "$EVIDENCE_DIR/motion-%02d.jpg"
       - name: Run on a fresh iOS simulator
         if: matrix.os == 'ios'
         run: |
