@@ -1,0 +1,1 @@
+bun test scripts/releaseGitHub.fixture.test.ts --timeout 20000 | tee "$EVIDENCE_DIR/test-output.txt"
