@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/bundler && bun test test/releaseSourceMapIntegration.test.ts test/releaseCliValidation.test.ts >"$EVIDENCE_DIR/bundler-release-sourcemap.log" 2>&1
