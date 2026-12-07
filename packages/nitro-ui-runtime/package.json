@@ -28,6 +28,7 @@
       "default": "./src/index.ts"
     },
     "./internal": "./src/internal.ts",
+    "./headless": "./src/installHeadlessGlobals.ts",
     "./package.json": "./package.json"
   }
 }
