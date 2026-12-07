@@ -40,7 +40,10 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
       conditionNames: ['nitro-ui'],
       mainFields: ['module', 'main'],
     },
-    transform: { define: define(mode) },
+    transform: {
+      jsx: options.jsxImportSource === undefined ? undefined : { runtime: 'automatic', importSource: options.jsxImportSource },
+      define: define(mode),
+    },
     onLog(level, log, handler) {
       // Rolldown would otherwise turn it into a missing global at runtime.
       handler(log.code === 'UNRESOLVED_IMPORT' ? 'error' : level, log)

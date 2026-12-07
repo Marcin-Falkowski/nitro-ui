@@ -22,6 +22,8 @@ export interface BundleOptions {
   reactCompiler?: boolean
   /** The app's own bundler plugins, which run before NitroUI's. */
   appPlugins?: AppPlugins
+  /** Compiles JSX with this package's automatic runtime instead of React's, for example `nitro-ui-widgets`. */
+  jsxImportSource?: string
 }
 
 // The dev server sends this before the app bundle.
