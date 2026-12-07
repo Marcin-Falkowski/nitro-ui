@@ -29,9 +29,11 @@ import { AnimationsScreen } from './AnimationsScreen';
 import { AppearanceScreen } from './AppearanceScreen';
 import { MaskedViewScreen } from './MaskedViewScreen';
 import { Platform } from 'nitro-ui-core';
+import { ScrollContentOffsetScreen } from './ScrollContentOffsetScreen';
 import { PlatformScreen } from './PlatformScreen';
 import { ShadowsScreen } from './ShadowsScreen';
 import { SplitViewScreen } from './SplitViewScreen';
+import { ScrollViewScreen } from './ScrollViewScreen';
 import {
   ChatListScreen, ChatPhotoScreen, ChatPlaygroundProvider, ChatScreen, getConversation, type ChatRoutes,
 } from './ChatPlayground';
@@ -46,11 +48,14 @@ type Routes = {
   TextInput: undefined
   Typography: undefined
   List: undefined
+  ScrollView: undefined
+  ScrollViewSheet: undefined
   LinearGradient: undefined
   Colors: undefined
   Appearance: undefined
   Shadows: undefined
   MaskedView: undefined
+  ScrollContentOffset: undefined
   Platform: undefined
   Modal: undefined
   NestedModal: undefined
@@ -169,6 +174,7 @@ function HomeScreen() {
             flexGrow: 1,
           }}
         >
+          <Item text="Scroll content offsets" onTap={() => navigation.push('ScrollContentOffset')} />
           <Item text="Images" onTap={() => navigation.push('Images')} />
           <Item text="Animations" onTap={() => navigation.push('Animations')} />
           <Item text="Typography" onTap={() => navigation.push('Typography')} />
@@ -179,6 +185,8 @@ function HomeScreen() {
           <Item text="Appearance" onTap={() => navigation.push('Appearance')} />
           <Item text="Alpha masks" onTap={() => navigation.push('MaskedView')} />
           <Item text="Native List" onTap={() => navigation.push('List')} />
+          <Item text="Scroll view" onTap={() => navigation.push('ScrollView')} />
+          <Item text="Scroll view in a sheet" onTap={() => navigation.push('ScrollViewSheet')} />
           <Item text="Platform select" onTap={() => navigation.push('Platform')} />
           <Item text="Modal" onTap={() => navigation.push('Modal')} />
           <Item text="Nested modal" onTap={() => navigation.push('NestedModal')} />
@@ -276,6 +284,18 @@ function ExamplesTab() {
           <Stack.Screen name="Appearance" component={AppearanceScreen} />
           <Stack.Screen name="MaskedView" component={MaskedViewScreen} options={{ title: 'Alpha masks' }} />
           <Stack.Screen name="List" component={ListScreen} options={{ title: 'Native List' }} />
+          <Stack.Screen name="ScrollContentOffset" component={ScrollContentOffsetScreen} options={{ title: 'Scroll content offsets' }} />
+          <Stack.Screen name="ScrollView" component={ScrollViewScreen} options={{ title: 'Scroll view' }} />
+          <Stack.Screen
+            name="ScrollViewSheet"
+            component={ScrollViewScreen}
+            options={{
+              title: 'Scroll view in a sheet',
+              presentation: 'modal',
+              sheetAllowedDetents: [0.5, 1],
+              sheetGrabberVisible: true,
+            }}
+          />
           <Stack.Screen name="Platform" component={PlatformScreen} options={{ title: 'Platform select' }} />
           <Stack.Screen name="Modal" component={ModalScreen} options={{ presentation: 'modal' }} />
           <Stack.Screen name="NestedModal" component={NestedModal} options={{ presentation: 'modal', headerShown: false }} />
