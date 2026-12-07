@@ -11,6 +11,7 @@ export type {
   LayoutProps,
   RowProps,
   SpacerProps,
+  TextChild,
   TextProps,
   TextStyleProps,
   TextVariant,
@@ -21,5 +22,18 @@ export type {
 } from './components'
 export { defineWidget } from './defineWidget'
 export type { Timeline, TimelineEntry, Widget, WidgetDefinition } from './defineWidget'
-export { Widgets } from './specs/WidgetProvider.nitro'
 export type { WidgetContext, WidgetFamily, WidgetSize } from './specs/WidgetProvider.nitro'
+import { Platform } from 'nitro-ui-core'
+import { Widgets as NativeWidgets } from './specs/WidgetProvider.nitro'
+
+/** Asks WidgetKit to request new timelines, for example after the app changed the data widgets show. */
+export const Widgets = {
+  reloadTimelines(kind: string): void {
+    if (Platform.OS !== 'ios') return
+    NativeWidgets.reloadTimelines(kind)
+  },
+  reloadAllTimelines(): void {
+    if (Platform.OS !== 'ios') return
+    NativeWidgets.reloadAllTimelines()
+  },
+}

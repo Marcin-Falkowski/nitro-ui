@@ -18,12 +18,14 @@ import {
   type SwiftUIFontWeight,
   type SwiftUIFrame,
   type SwiftUITextStyle,
+  type TextChild,
 } from 'nitro-ui-swiftui'
 
 /** A view described for the current platform's widget system. */
 export type WidgetElement = SwiftUIElement
 /** `null`, `undefined` and booleans render nothing, so `cond && <Text />` works. */
 export type WidgetChild = SwiftUIChild
+export type { TextChild }
 /** A hex color (`#RRGGBB` or `#RRGGBBAA`) or a semantic color such as `primary`, `secondary` or `accent`. */
 export type WidgetColor = SwiftUIColor
 export type TextVariant = 'largeTitle' | 'title' | 'headline' | 'subheadline' | 'body' | 'callout' | 'footnote' | 'caption'
@@ -81,7 +83,7 @@ export interface BoxProps extends LayoutProps {
 export interface TextProps extends TextStyleProps {
   maxLines?: number
   strikethrough?: boolean
-  children?: string | number | ReadonlyArray<string | number>
+  children?: TextChild
 }
 
 export interface DateTextProps extends TextStyleProps {

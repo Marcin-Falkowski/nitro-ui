@@ -10,9 +10,14 @@ import type { NativeModule } from './nativeModules'
 import { packageDirectory } from './packageDirectory'
 
 // Widgets compile their JSX against nitro-ui-widgets, have no React to compile, and run the app's own bundler plugins.
+// Material Symbols rewrite sources into renderer ImageLoader SVG imports, which cannot run in the headless extension.
 async function widgetBundleOptions(root: string) {
   const config = await readAppConfig(root)
-  return { platform: 'ios', reactCompiler: false, jsxImportSource: 'nitro-ui-widgets', appPlugins: { root: root, entries: config.bundler.plugins } } as const
+  const entries = config.bundler.plugins.filter((entry) => {
+    const specifier = typeof entry === 'string' ? entry : entry[0]
+    return specifier !== 'nitro-ui-material-symbols/bundler'
+  })
+  return { platform: 'ios', reactCompiler: false, jsxImportSource: 'nitro-ui-widgets', appPlugins: { root: root, entries: entries } } as const
 }
 
 const familySchema = z.enum(['small', 'medium', 'large', 'extraLarge', 'accessoryCircular', 'accessoryRectangular', 'accessoryInline'])
@@ -72,7 +77,15 @@ function literalValue(node: unknown): unknown {
   const literal = literalSchema.safeParse(value)
   if (literal.success) return literal.data.value
   const array = arraySchema.safeParse(value)
-  if (array.success) return array.data.elements.map(literalValue)
+  if (array.success) {
+    const items: unknown[] = []
+    for (const element of array.data.elements) {
+      const item = literalValue(element)
+      if (item === undefined) return undefined
+      items.push(item)
+    }
+    return items
+  }
   return undefined
 }
 
@@ -103,10 +116,16 @@ async function readDeclaration(file: string): Promise<WidgetDeclaration> {
 export async function readWidgetDeclarations(files: string[]): Promise<WidgetDeclaration[]> {
   const declarations: WidgetDeclaration[] = []
   const kinds = new Set<string>()
+  const typeNames = new Set<string>()
   for (const file of files) {
     const declaration = await readDeclaration(file)
     if (kinds.has(declaration.kind)) throw new Error(`Two widgets use the kind "${declaration.kind}". Each kind must be unique.`)
     kinds.add(declaration.kind)
+    const typeName = swiftTypeName(declaration.kind)
+    if (typeNames.has(typeName)) {
+      throw new Error(`Widget kind "${declaration.kind}" conflicts with another widget's generated Swift type "${typeName}".`)
+    }
+    typeNames.add(typeName)
     declarations.push(declaration)
   }
   return declarations
