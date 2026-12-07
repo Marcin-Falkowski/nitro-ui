@@ -13,7 +13,7 @@ const types = new Map<string, Section>([
   ['feat', 'Features'], ['fix', 'Fixes'], ['perf', 'Performance'],
 ])
 // Commits with one of these as their type or area don't change the SDK that apps install, so the notes leave them out.
-const omitted = new Set(['chore', 'ci', 'docs', 'triage'])
+const omitted = new Set(['chore', 'ci', 'docs', 'release', 'test', 'triage'])
 
 function git(...args: string[]): string {
   const output = execFileSync('git', args, { cwd: root, encoding: 'utf8' })
