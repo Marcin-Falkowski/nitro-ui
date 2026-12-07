@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/bundler && bun test publicEnv.test.ts | tee "$EVIDENCE_DIR/publicEnv-test.log"
