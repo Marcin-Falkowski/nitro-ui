@@ -7,6 +7,9 @@ import {
 import meadow from './assets/images/blur-meadow.jpg'
 
 const android = Platform.OS === 'android'
+// Android draws other system font weights only from API 28, and this screen also runs on API 26.
+const bold = android ? 'regular' : 'bold'
+const semibold = android ? 'regular' : 'semibold'
 const colors = ['#2455d9', '#d12563', '#6636bd', '#047c85', '#ba5424']
 const photoBlur: BlurGradient = { axis: 'vertical', startRadius: 0, endRadius: 24 }
 
@@ -36,7 +39,7 @@ export function BlurScreen() {
       style={{ background: '#f4f6fe' }}
     >
       <View layout={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <Text layout={{ flexShrink: 1 }} fontSize={20} fontWeight="bold" color="#142450">
+        <Text layout={{ flexShrink: 1 }} fontSize={20} fontWeight={bold} color="#142450">
           {showPhoto ? 'Blur over a photo' : 'Scroll behind the tab bar'}
         </Text>
         <Text
@@ -45,7 +48,7 @@ export function BlurScreen() {
           style={{ background: enabled ? '#2250cc' : '#e5eaff', cornerRadius: 9 }}
           color={enabled ? '#ffffff' : '#193384'}
           fontSize={13}
-          fontWeight="semibold"
+          fontWeight={semibold}
         >
           {enabled ? 'Blur on' : 'Blur off'}
         </Text>
@@ -56,7 +59,7 @@ export function BlurScreen() {
           layout={{ alignSelf: 'flex-start', paddingVertical: 7 }}
           color="#2250cc"
           fontSize={14}
-          fontWeight="semibold"
+          fontWeight={semibold}
         >
           {showPhoto ? 'Show scroll example' : 'Show photo example'}
         </Text>
@@ -78,7 +81,7 @@ function ScrollExample({ enabled }: { enabled: boolean }) {
                 layout={{ height: 54, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, overflow: 'hidden' }}
                 style={{ background: colors[index % colors.length], cornerRadius: 10 }}
               >
-                <Text color="#ffffff" fontWeight="bold" fontSize={20}>{String(index + 1).padStart(2, '0')}</Text>
+                <Text color="#ffffff" fontWeight={bold} fontSize={20}>{String(index + 1).padStart(2, '0')}</Text>
                 <Text color="#ffffff" fontSize={15}>Moving content</Text>
               </View>
             ))}
@@ -95,9 +98,9 @@ function ScrollExample({ enabled }: { enabled: boolean }) {
         }}
         style={{ background: '#121d4870', cornerRadius: 13 }}
       >
-        <Text color="#ffffff" fontWeight="semibold" fontSize={14}>FEED</Text>
-        <Text color="#ffffff" fontWeight="semibold" fontSize={14}>SAVED</Text>
-        <Text color="#ffffff" fontWeight="semibold" fontSize={14}>PROFILE</Text>
+        <Text color="#ffffff" fontWeight={semibold} fontSize={14}>FEED</Text>
+        <Text color="#ffffff" fontWeight={semibold} fontSize={14}>SAVED</Text>
+        <Text color="#ffffff" fontWeight={semibold} fontSize={14}>PROFILE</Text>
       </Blur.Foreground>
     </Blur.Root>
   )
@@ -137,7 +140,7 @@ function PhotoExample({ enabled }: { enabled: boolean }) {
           style={{ background: '#e5eaff', cornerRadius: 9 }}
           color="#193384"
           fontSize={13}
-          fontWeight="semibold"
+          fontWeight={semibold}
         >
           {progressive ? 'Progressive' : 'Uniform'}
         </Text>
