@@ -38,7 +38,3 @@ No component renders while the keyboard moves. On iOS the function runs for ever
 The function can use its argument and values from the last render. A state update it causes takes effect once the keyboard rests.
 
 To read the keyboard's position in a component on every frame, use [`useKeyboardInset`](/docs/keyboard/use-keyboard-inset).
-
-## Android
-
-Set `android:windowSoftInputMode="adjustResize"` on the hosting activity. The starter does. NitroUI apps draw edge to edge, so the system keeps the window's bounds and hands the keyboard's insets to the app. Without a mode, Android pans the whole window while the keyboard opens on a screen with no scroll view, and the view moves twice. [Android keyboard layout](https://developer.android.com/develop/ui/views/layout/sw-keyboard)
