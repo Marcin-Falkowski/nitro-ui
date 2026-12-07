@@ -12,6 +12,7 @@ bun run start
 
 ```sh
 bun run ios --device <simulator-UDID>
+bun run macos
 bun run android --device <adb-serial>
 ```
 
@@ -141,6 +142,7 @@ List extra [Rolldown plugins](https://rolldown.rs/apis/plugin-api) under `bundle
 ```sh
 bun add -d nitro-ui-harness
 bun run nitro-ui test --platform ios
+bun run nitro-ui test --platform macos
 bun run nitro-ui test --platform android -t 'Storage'
 ```
 
