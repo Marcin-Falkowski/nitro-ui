@@ -1,0 +1,1 @@
+cd apps/example/android && ./gradlew :runtime:testDebugUnitTest --tests com.margelo.nitro.navigation.HeaderActionsTest | tee "$EVIDENCE_DIR/header-actions-test.log"
