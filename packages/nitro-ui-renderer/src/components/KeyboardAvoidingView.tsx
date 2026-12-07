@@ -40,17 +40,16 @@ export function KeyboardAvoidingView({ children, layout, contentLayout, ...props
     return removeLayoutListener
   }, [controller, renderer])
 
-  const content = useKeyboardLayout((keyboard) => {
+  const keyboard = useKeyboardLayout((keyboard) => {
     // The content rests on the safe area until the keyboard reaches it, then stays on top of the keyboard.
     const covered = Math.max(safeAreaBottom, keyboard.height) - bounds.bottomGap
-    const bottomInset = Math.min(bounds.height, Math.max(0, covered))
-    return { ...contentLayout, position: 'absolute', top: 0, right: 0, bottom: bottomInset, left: 0 }
+    return { bottom: Math.min(bounds.height, Math.max(0, covered)) }
   })
 
   return (
     <View {...props} ref={ref} layout={{ flex: 1, ...layout }}>
       {/* Keep the measured bounds fixed while the keyboard changes the space inside them. */}
-      <View {...content}>
+      <View layout={{ ...contentLayout, position: 'absolute', top: 0, right: 0, left: 0, ...keyboard }}>
         {children}
       </View>
     </View>
