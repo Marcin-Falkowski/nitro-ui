@@ -10,19 +10,20 @@ import type { NativeModule } from './nativeModules'
 import { packageDirectory } from './packageDirectory'
 
 // Widgets compile their JSX against nitro-ui-widgets, have no React to compile, and run the app's own bundler plugins.
-// Material Symbols rewrite sources into renderer ImageLoader SVG imports, which cannot run in the headless extension.
 async function widgetBundleOptions(root: string) {
   const config = await readAppConfig(root)
-  const entries = config.bundler.plugins.filter((entry) => {
-    const specifier = typeof entry === 'string' ? entry : entry[0]
-    return specifier !== 'nitro-ui-material-symbols/bundler'
-  })
-  return { platform: 'ios', reactCompiler: false, jsxImportSource: 'nitro-ui-widgets', appPlugins: { root: root, entries: entries } } as const
+  return {
+    target: 'widget',
+    platform: 'ios',
+    reactCompiler: false,
+    jsxImportSource: 'nitro-ui-widgets',
+    appPlugins: { root: root, entries: config.bundler.plugins },
+  } as const
 }
 
 const familySchema = z.enum(['small', 'medium', 'large', 'extraLarge', 'accessoryCircular', 'accessoryRectangular', 'accessoryInline'])
 const declarationSchema = z.object({
-  kind: z.string().regex(/^[A-Za-z0-9._-]+$/),
+  kind: z.string().regex(/^[A-Za-z0-9._-]+$/).regex(/[A-Za-z0-9]/, 'Widget kind must contain a letter or digit.'),
   displayName: z.string(),
   description: z.string(),
   families: z.array(familySchema).min(1),
