@@ -167,7 +167,10 @@ internal data class LayerPlan(
   /** Fractional shifts at the coarsest level, alternating in direction. */
   val passes: Int,
   val shift: Float,
-  /** Progressive only: the sigma in pixels of every level's image once it is shown in the window. */
+  /**
+   * Progressive only: the sigma in pixels, once shown in the window, of the image each level lays under the
+   * coarser ones: the prefiltered image of every level but the coarsest, and the coarsest level unfiltered.
+   */
   val levelSigmas: List<Float>?,
 ) {
   val multiple: Int get() = 1 shl levels
@@ -245,7 +248,12 @@ internal data class LayerPlan(
       var passes = min(16, ceil(remainder / 0.2499f - 0.001f).toInt())
       if (remainder < 0.02f && levels > 0) passes = 0
       if (passes % 2 == 1) passes++
-      val sigmas = List(levels + 1) { sqrt(shownVariance(it)) / scale }
+      // Below the coarsest level, mix each level's prefiltered image: at about 0.8 of its own texel it is twice
+      // as smooth as the decimated one, so its texels do not show, and neighboring levels stay about 2 x apart.
+      val sigmas = List(levels + 1) { level ->
+        val prefiltered = if (level < levels) 0.25f * prefilter * 4f.pow(level) else 0f
+        sqrt(shownVariance(level) + prefiltered) / scale
+      }
       return LayerPlan(scale, prefilter, levels, levels, passes, shiftFor(remainder, passes), sigmas)
     }
 
@@ -323,8 +331,9 @@ private class LayerChain(
       var chain: ChainLayer = capture
       var texel = 1f
       var origin = 0f
-      val levelOutput = arrayListOf<ChainLayer>(capture)
-      val levelOrigin = arrayListOf(0f)
+      // The image each level contributes to a progressive mix, and its grid offset in capture texels.
+      val levelOutput = ArrayList<ChainLayer>()
+      val levelOrigin = ArrayList<Float>()
       // Moves the child up and left by `amount` texels: output texel i reads child texel i + amount.
       fun shifted(amount: Float): ChainLayer {
         chain = FilterLayer(context, chain, chain.fixedWidth, chain.fixedHeight, 1f, amount)
@@ -334,15 +343,17 @@ private class LayerChain(
       for (level in 1..plan.levels) {
         if (plan.prefilter >= 1) shifted(HALF)
         if (plan.prefilter >= 2) shifted(-HALF)
+        levelOutput += chain
+        levelOrigin += origin
         // After one half-texel box the 2 x 2 box is centered on a texel, half a texel off the coarse grid.
         // Pair it the other way on the last level so the offsets nearly cancel.
         val pairing = if (plan.prefilter == 1 && level == plan.levels) -2f * HALF else 0f
         chain = FilterLayer(context, chain, chain.fixedWidth / 2, chain.fixedHeight / 2, 0.5f, pairing)
         origin += pairing * texel
         texel *= 2f
-        levelOutput += chain
-        levelOrigin += origin
       }
+      levelOutput += chain
+      levelOrigin += origin
       // Alternate directions so that the combined kernel stays symmetric and centered.
       for (pass in 0 until plan.passes) shifted(if (pass % 2 == 0) plan.shift else -plan.shift)
 

@@ -6,22 +6,30 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 
+/**
+ * The blur for radii `start` to `end` in window pixels, applied to the backdrop after it was reduced by
+ * `downscale`. `padding`, `width` and `height` are in reduced pixels.
+ */
 @RequiresApi(31)
 internal fun createBackdropEffect(
   axis: BlurAxis,
   start: Float,
   end: Float,
+  downscale: Float,
   padding: Int,
   width: Int,
   height: Int,
 ): RenderEffect {
-  if (start == end) return RenderEffect.createBlurEffect(start, start, Shader.TileMode.CLAMP)
+  if (start == end) return RenderEffect.createBlurEffect(start / downscale, start / downscale, Shader.TileMode.CLAMP)
   check(Build.VERSION.SDK_INT >= 33)
   val vertical = axis == BlurAxis.VERTICAL
   val extent = if (vertical) height else width
+  // The shader's Gaussian reaches three sigmas. Give it the sigma that RenderEffect uses for the same radius.
+  val from = 3f * backdropSigma(start, downscale) / downscale
+  val to = 3f * backdropSigma(end, downscale) / downscale
   // The second pass samples along equal-radius lines, so its input was blurred at the same radius.
-  val alongGradient = progressivePass(vertical, vertical, start, end, padding, extent, isFinalPass = false)
-  val acrossGradient = progressivePass(vertical, !vertical, start, end, padding, extent, isFinalPass = true)
+  val alongGradient = progressivePass(vertical, vertical, from, to, padding, extent, isFinalPass = false)
+  val acrossGradient = progressivePass(vertical, !vertical, from, to, padding, extent, isFinalPass = true)
   return RenderEffect.createChainEffect(acrossGradient, alongGradient)
 }
 

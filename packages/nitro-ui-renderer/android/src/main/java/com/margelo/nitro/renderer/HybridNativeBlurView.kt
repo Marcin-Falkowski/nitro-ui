@@ -292,12 +292,12 @@ private class EffectBackdropRenderer {
     if (lastSource !== source || !source.hasDisplayList()) return
 
     val ratio = backdropDownscale(next.maximumRadius)
-    val padding = ceil(next.maximumRadius * 2f / ratio).toInt()
+    val padding = ceil(maxOf(next.maximumRadius * 2f, 3f * backdropSigma(next.maximumRadius, ratio)) / ratio).toInt()
     if (parameters != next) {
       val width = ceil(next.width / ratio).toInt()
       val height = ceil(next.height / ratio).toInt()
       node.setPosition(0, 0, width + padding * 2, height + padding * 2)
-      node.setRenderEffect(createBackdropEffect(next.axis, next.start / ratio, next.end / ratio, padding, width, height))
+      node.setRenderEffect(createBackdropEffect(next.axis, next.start, next.end, ratio, padding, width, height))
       parameters = next
       needsRecording = true
     }
