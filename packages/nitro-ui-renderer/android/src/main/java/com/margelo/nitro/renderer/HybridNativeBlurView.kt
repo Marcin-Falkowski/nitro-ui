@@ -279,6 +279,12 @@ private class EffectBackdropRenderer {
     val sourceNode = source.sourceNode
     val changed = sourceRevision != source.drawingRevision
     sourceRevision = source.drawingRevision
+    // Android 12 keeps a node's filtered image until its RenderEffect changes, even when the content under the
+    // effect changed, so the blur would keep showing the first frame. A new effect object filters again.
+    // TODO: Remove once minSdk is 32. Android 12L re-filters when the layer changes:
+    // https://android.googlesource.com/platform/frameworks/base/+/f49068f09485c1d50d7398242c1caf08b6a4978f
+    // (issue 199242895).
+    if (changed && Build.VERSION.SDK_INT == 31) parameters = null
     if (lastSource === sourceNode && sourceAlpha == alpha && sourceToBlur == nextTransform) return changed
     lastSource = sourceNode
     sourceAlpha = alpha
