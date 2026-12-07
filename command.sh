@@ -1,0 +1,1 @@
+cd packages/nitro-ui-navigation && bun run typecheck > "$EVIDENCE_DIR/typecheck.log" 2>&1; status=$?; tail -n 40 "$EVIDENCE_DIR/typecheck.log"; exit $status

@@ -1,0 +1,1 @@
+cd packages/nitro-ui-navigation && bun install
