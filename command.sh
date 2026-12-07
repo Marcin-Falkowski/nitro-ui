@@ -1,0 +1,1 @@
+cd packages/nitro-ui-cli && bun test src/start.signal.test.ts
