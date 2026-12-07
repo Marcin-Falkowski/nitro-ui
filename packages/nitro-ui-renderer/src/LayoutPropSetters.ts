@@ -2,6 +2,7 @@ import type { NLAlignment, NLEdge, NLFlexDirection, NLFlexWrap, NLJustification,
 import type { View } from './specs/View.nitro'
 import type { LayoutLength, LayoutStyleProps } from './types/LayoutStyleProps'
 import { getViewLayoutNode } from './getViewLayoutNode'
+import { keyboardLayoutBindingOf, keyboardLayoutKey, type KeyboardBoundView, type KeyboardGeometry, type KeyboardLayoutBinding } from './KeyboardLayoutBinding'
 
 const directions = new Map<LayoutStyleProps['flexDirection'], NLFlexDirection>([
   ['row', nitroLayout.NLRow],
@@ -157,10 +158,76 @@ function gapLength(axisGap: LayoutLength | undefined, gap: LayoutLength | undefi
   return gap ?? 0
 }
 
+/** A view whose `layout` carries a keyboard layout binding. */
+class BoundLayout implements KeyboardBoundView {
+  constructor(
+    private readonly view: View,
+    public binding: KeyboardLayoutBinding,
+    /** The layout from the last render, which carries `binding`. */
+    public layout: LayoutStyleProps,
+    /** The layout props the view was last given. */
+    public applied: LayoutStyleProps,
+  ) {}
+
+  update(keyboard: KeyboardGeometry): boolean {
+    // On top of the rendered props, so shorthands resolve as if React had rendered the result.
+    const next = { ...this.layout, ...this.binding.layout(keyboard) }
+    const changed = applyLayout(this.view, next, this.applied)
+    this.applied = next
+    return changed
+  }
+}
+
+/** Views whose layout props carry a keyboard layout binding. */
+const boundLayouts = new Map<View, BoundLayout>()
+
 export function applyLayoutProps(view: View, props?: LayoutStyleProps, previousProps?: LayoutStyleProps): void {
   if (props === previousProps) return
   const next = props ?? emptyLayout
   const previous = previousProps ?? emptyLayout
+  // Props from useKeyboardLayout follow the keyboard, now or until this update.
+  if (keyboardLayoutKey in next || keyboardLayoutKey in previous) {
+    applyKeyboardLayoutProps(view, next, previous)
+    return
+  }
+  applyLayout(view, next, previous)
+}
+
+function applyKeyboardLayoutProps(view: View, next: LayoutStyleProps, previous: LayoutStyleProps): void {
+  const binding = keyboardLayoutBindingOf(next)
+  const bound = boundLayouts.get(view)
+  if (binding === undefined) {
+    detachKeyboardLayout(view)
+    // The keyboard may have moved the view since the last render.
+    applyLayout(view, next, bound?.applied ?? previous)
+    return
+  }
+  if (bound === undefined) {
+    const added = new BoundLayout(view, binding, next, previous)
+    boundLayouts.set(view, added)
+    binding.follower.add(added)
+    added.update(binding.follower.keyboard)
+    return
+  }
+  if (binding.follower !== bound.binding.follower) {
+    bound.binding.follower.remove(bound)
+    binding.follower.add(bound)
+  }
+  bound.binding = binding
+  bound.layout = next
+  bound.update(binding.follower.keyboard)
+}
+
+/** Stops laying out `view` for the keyboard. */
+export function detachKeyboardLayout(view: View): void {
+  const bound = boundLayouts.get(view)
+  if (bound === undefined) return
+  boundLayouts.delete(view)
+  bound.binding.follower.remove(bound)
+}
+
+/** Applies the props of `next` that differ from `previous`. Returns whether any did. */
+function applyLayout(view: View, next: LayoutStyleProps, previous: LayoutStyleProps): boolean {
   let changed = 0
   let key: keyof LayoutStyleProps
   for (key in next) {
@@ -169,7 +236,7 @@ export function applyLayoutProps(view: View, props?: LayoutStyleProps, previousP
   for (key in previous) {
     if (!(key in next) && previous[key] !== undefined) changed |= fields[key]
   }
-  if (changed === 0) return
+  if (changed === 0) return false
 
   const node = getViewLayoutNode(view)
   if (changed & Field.Overflow) {
@@ -239,6 +306,7 @@ export function applyLayoutProps(view: View, props?: LayoutStyleProps, previousP
     nitroLayout.NLSetBorder(node, nitroLayout.NLBottom, width)
     view.borderWidth = next.borderWidth
   }
+  return true
 }
 
 function applyEdges(node: NLNodeRef, next: LayoutStyleProps, changed: number) {

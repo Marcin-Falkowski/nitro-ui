@@ -57,9 +57,10 @@ points. It excludes the bottom safe area already reserved by the app. An externa
 undocked keyboard leaves the bottom content available. The value updates on every
 frame of the keyboard animation. On iOS it is predicted for the frame being drawn.
 
-`useKeyboardLayout(layout)` moves one view along a path you define: `layout` maps
-the keyboard's height to that view's layout. iOS runs it for every keyframe before
-a transition starts and animates the result, Android runs it on every frame.
+`useKeyboardLayout(layout)` moves a view along a path you define: `layout` maps
+the keyboard's height to the view's layout props that depend on it. Spread the
+result into the view's `layout`. iOS runs it for every keyframe before a
+transition starts and animates the result, Android runs it on every frame.
 
 The platform tracking follows the native Android window-inset animation and
 iOS keyboard-layout-guide techniques in
