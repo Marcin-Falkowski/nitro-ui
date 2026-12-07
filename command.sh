@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/nitro-ui-renderer && { bun test --isolate test/imperative-scroll-refs.test.tsx; echo "__TEST_EXIT:$?"; bun run typecheck; echo "__TYPECHECK_EXIT:$?"; } >"$EVIDENCE_DIR/imperative-scroll-refs.txt" 2>&1; tail -n 120 "$EVIDENCE_DIR/imperative-scroll-refs.txt"
