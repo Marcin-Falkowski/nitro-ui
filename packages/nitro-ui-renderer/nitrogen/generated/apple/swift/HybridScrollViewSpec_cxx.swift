@@ -171,6 +171,15 @@ public final class HybridScrollViewSpec_cxx: HybridViewSpec_cxx {
 
   // Methods
 
+  public final func setOnScroll(callback: (margelo.nitro.renderer.swift_bridge.Callback_void___NitroUIRenderer__ScrollEvent)?) -> bridge.Result_void {
+    do {
+      try __implementation.setOnScroll(callback: callback.map { $0 })
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
   public final func scrollTo(options: ScrollToOptions) -> bridge.Result_void {
     do {
       try __implementation.scrollTo(options: options)

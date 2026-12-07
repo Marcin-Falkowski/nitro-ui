@@ -1,9 +1,12 @@
 package com.margelo.nitro.renderer
 
+import com.margelo.nitro.core.Callback
 import kotlin.math.roundToInt
 
-class HybridScrollView private constructor(private val scrollView: NitroScrollView, override val nativeState: ViewState) :
-  HybridScrollViewSpec(), NativeView, ViewOperations by nativeState {
+class HybridScrollView private constructor(
+  private val scrollView: NitroScrollView,
+  override val nativeState: ViewState,
+) : HybridScrollViewSpec(), NativeView, ViewOperations by nativeState {
   init {
     nativeState.bind(this)
   }
@@ -34,6 +37,13 @@ class HybridScrollView private constructor(private val scrollView: NitroScrollVi
     val x = options.x?.let { (it * density).roundToInt() }
     val y = options.y?.let { (it * density).roundToInt() }
     scrollView.scrollToOffset(x, y, options.animated == true)
+  }
+
+  override fun setOnScroll(callback: Callback<(ScrollEvent) -> Unit>?) {
+    // The scroll view keeps its horizontal offset on an inner scroller, so it reports both axes itself.
+    scrollView.onContentOffsetChange = callback?.let {
+      { x: Int, y: Int -> it.reportScroll(x.toLong(), y.toLong(), nativeState.density) }
+    }
   }
 
   override fun appendChild(child: HybridViewSpec) {

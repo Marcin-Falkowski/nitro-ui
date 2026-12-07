@@ -1,4 +1,5 @@
 import { Android, iOS } from 'nitro-core'
+import type { ScrollEvent } from './ScrollEvent'
 import type { View } from './View.nitro'
 
 export * from '#nitro/ScrollView'
@@ -33,6 +34,8 @@ export interface ScrollToOptions {
 })
 export declare class ScrollView extends View {
   public constructor()
+
+  setOnScroll(callback: ((event: ScrollEvent) => void) | undefined): void
 
   /** Whether the vertical scroll indicator can be shown. Defaults to true. */
   showsVerticalScrollIndicator: boolean
