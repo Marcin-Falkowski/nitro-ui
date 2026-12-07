@@ -40,7 +40,8 @@ export async function buildMacApp(options: { root: string; release: boolean; bui
   const { root, release, build } = options
   if (build) await prepare(root, false)
   const config = await readAppConfig(root)
-  return buildXcodeApp(root, config, await macXcodebuildArguments(root, config, release), build)
+  if (build) await runMacBuild(root, config, release)
+  return buildXcodeApp(root, config, xcodebuildArguments(root, config, release, macCatalystDestination), false)
 }
 
 async function buildXcodeApp(root: string, config: AppConfig, arguments_: string[], build: boolean): Promise<IOSApp> {
@@ -75,14 +76,45 @@ async function appBuildSettings(root: string, config: AppConfig, arguments_: str
 }
 
 // A Mac build has to be signed even to run on this Mac, and automatic signing needs a development team for that.
-// Without a team, the build is signed to run locally, which needs no Apple account. Swift packages' resource bundles
-// are signed as their own targets, so only a command-line setting reaches all of them.
-async function macXcodebuildArguments(root: string, config: AppConfig, release: boolean) {
+// Without one, or without the team's certificate on this Mac, the build is signed to run locally, which needs no Apple
+// account. Swift packages' resource bundles are signed as their own targets, so only command-line settings reach all of them.
+const localSigning = ['DEVELOPMENT_TEAM=', 'CODE_SIGN_IDENTITY=-']
+
+/** Whether xcodebuild failed because this Mac can't sign with the app's team, as when its certificate isn't installed. */
+function isMissingSigningIdentity(output: string) {
+  return output.includes('No signing certificate') || output.includes('requires a development team') || output.includes('No Account for Team')
+}
+
+/** Builds the app to run on this Mac, signing it to run locally when it can't be signed with the app's team. */
+async function runMacBuild(root: string, config: AppConfig, release: boolean) {
   const arguments_ = xcodebuildArguments(root, config, release, macCatalystDestination)
   const app = await appBuildSettings(root, config, arguments_)
   const team = app.buildSettings.DEVELOPMENT_TEAM
-  if (team === undefined || team === '') arguments_.push('CODE_SIGN_IDENTITY=-')
-  return arguments_
+  if (team === undefined || team === '') {
+    await run([...arguments_, ...localSigning, 'build'], root)
+    return
+  }
+  const result = await runShowingOutput([...arguments_, 'build'], root)
+  if (result.status === 0) return
+  if (isMissingSigningIdentity(result.output) === false) throw new Error(`xcodebuild exited with status ${result.status}`)
+  console.log(`This Mac has no certificate for the development team ${team}. Signing the build to run locally instead.`)
+  await run([...arguments_, ...localSigning, 'build'], root)
+}
+
+/** Runs a command with its output shown as it comes, and also returns that output. */
+async function runShowingOutput(command: string[], cwd: string) {
+  const child = Bun.spawn(command, { cwd: cwd, stdin: 'inherit', stdout: 'pipe', stderr: 'pipe' })
+  let output = ''
+  async function forward(stream: ReadableStream<Uint8Array>, target: NodeJS.WriteStream) {
+    const decoder = new TextDecoder()
+    for await (const chunk of stream) {
+      target.write(chunk)
+      output += decoder.decode(chunk, { stream: true })
+    }
+  }
+  await Promise.all([forward(child.stdout, process.stdout), forward(child.stderr, process.stderr)])
+  const status = await child.exited
+  return { status: status, output: output }
 }
 
 function xcodebuildArguments(root: string, config: AppConfig, release: boolean, destination: string) {
@@ -121,7 +153,7 @@ export async function buildMac(options: { root: string; release: boolean; buildO
   if (buildOnly) {
     await prepare(root, false)
     const config = await readAppConfig(root)
-    await run([...await macXcodebuildArguments(root, config, release), 'build'], root)
+    await runMacBuild(root, config, release)
     return
   }
   const app = await buildMacApp({ root: root, release: release, build: true })

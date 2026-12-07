@@ -26,14 +26,21 @@ function appPath(entry: string, scheme: string) {
 }
 
 // A Mac build has to be signed even to run on this Mac, and automatic signing needs a development team for that.
-// Without a team, the build is signed to run locally, which needs no Apple account. Swift packages' resource bundles
-// are signed as their own targets, so only a command-line setting reaches all of them.
+// Without one, the build is signed to run locally, which needs no Apple account. Swift packages' resource bundles
+// are signed as their own targets, so only command-line settings reach all of them.
+const localSigning = ['DEVELOPMENT_TEAM=', 'CODE_SIGN_IDENTITY=-']
+
+/** Whether xcodebuild failed because this Mac can't sign with the app's team, as when its certificate isn't installed. */
+function isMissingSigningIdentity(output: string) {
+  return output.includes('No signing certificate') || output.includes('requires a development team') || output.includes('No Account for Team')
+}
+
 async function signingArguments(arguments_: string[], signal: AbortSignal) {
   const response: unknown = JSON.parse(await run([...arguments_, '-showBuildSettings', '-json', '-quiet'], { signal }))
   if (!Array.isArray(response)) throw new Error('Could not read the app settings from Xcode.')
   const apps = response.filter(isTargetSettings).filter((target) => target.buildSettings.PRODUCT_TYPE === 'com.apple.product-type.application')
   const hasTeam = apps.some((target) => typeof target.buildSettings.DEVELOPMENT_TEAM === 'string' && target.buildSettings.DEVELOPMENT_TEAM !== '')
-  return hasTeam ? [] : ['CODE_SIGN_IDENTITY=-']
+  return hasTeam ? [] : localSigning
 }
 
 /** Builds the Debug app to run on this Mac with Mac Catalyst, and returns its bundle. */
@@ -43,7 +50,15 @@ export async function buildMac(entry: string, ios: IOSProject, signal: AbortSign
     '-configuration', 'Debug', '-destination', destination, '-derivedDataPath', derivedDataPath(entry),
   ]
   console.log('Building for this Mac…')
-  await run([...arguments_, '-quiet', ...await signingArguments(arguments_, signal), 'build'], { signal })
+  const signing = await signingArguments(arguments_, signal)
+  try {
+    await run([...arguments_, '-quiet', ...signing, 'build'], { signal })
+  } catch (error) {
+    if (signing.length > 0 || !(error instanceof Error) || !isMissingSigningIdentity(error.message)) throw error
+    // A Debug build only runs on this Mac, so it doesn't need the team's certificate.
+    console.log('This Mac has no certificate for the app\'s development team. Signing the build to run locally instead.')
+    await run([...arguments_, '-quiet', ...localSigning, 'build'], { signal })
+  }
   return appPath(entry, ios.scheme)
 }
 
