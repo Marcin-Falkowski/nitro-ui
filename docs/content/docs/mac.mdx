@@ -7,14 +7,13 @@ Your iOS app also runs on a Mac. NitroUI builds it with Mac Catalyst, so the sam
 
 ## Run on a Mac
 
-Start the dev server, then build and open the app in another terminal.
+Start the dev server and press `d` to build and open the app on your Mac. `shift+d` opens the last build without building.
 
 ```sh
 bun run start
-bun run macos
 ```
 
-The app loads JavaScript from the dev server, as it does in the simulator, and Fast Refresh works. To build without opening the app, run `bun run macos --build-only`. Add `--release` for a Release build. You can also open the Xcode project, choose **My Mac (Mac Catalyst)** as the destination, and run it from there.
+The app loads JavaScript from the dev server, as it does in the simulator, and Fast Refresh works. You can also build and open it with `bun run macos` while the dev server runs. To build without opening the app, run `bun run macos --build-only`. Add `--release` for a Release build. You can also open the Xcode project, choose **My Mac (Mac Catalyst)** as the destination, and run it from there.
 
 A Mac app has to be signed even to run on your own Mac. When the app target has no development team, the CLI signs the build to run locally, which needs no Apple account. With a team set, Xcode signs it with that team's Mac development certificate. To share the app with others, set up signing in Xcode as for any Mac app.
 
