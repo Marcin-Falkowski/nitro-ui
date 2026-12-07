@@ -3,7 +3,7 @@ title: useKeyboardLayout
 description: Move a view with the keyboard along a path you define.
 ---
 
-To decide how a view moves while the keyboard opens and closes, use the `useKeyboardLayout` hook. Pass a function from the keyboard's height to the view's layout and spread the result on the view. [`KeyboardAvoidingView`](/docs/keyboard/keyboard-avoiding-view) is built on it.
+To decide how a view moves while the keyboard opens and closes, use the `useKeyboardLayout` hook. Pass a function from the keyboard's height to the layout props that depend on it, and spread the result into the view's `layout`. [`KeyboardAvoidingView`](/docs/keyboard/keyboard-avoiding-view) is built on it.
 
 The function receives `height`, how far the docked keyboard reaches above the bottom edge of the screen in points, and `targetHeight`, the height the keyboard is moving to.
 
@@ -16,25 +16,24 @@ import { Text, View, useKeyboardLayout, useSafeAreaInsets } from 'nitro-ui-rende
 
 export function ContinueButton() {
   const safeArea = useSafeAreaInsets()
-  const button = useKeyboardLayout((keyboard) => ({
-    position: 'absolute',
-    right: 16,
+  const keyboard = useKeyboardLayout((keyboard) => ({
     bottom: Math.max(safeArea.bottom, keyboard.height) + 12,
-    left: 16,
   }))
 
   return (
-    <View {...button}>
+    <View layout={{ position: 'absolute', right: 16, left: 16, ...keyboard }}>
       <Text layout={{ padding: 12 }}>Continue</Text>
     </View>
   )
 }
 ```
 
+Return only the props that depend on the keyboard and write the others next to the spread. The function's props take precedence over them. When the function returns all of the view's layout, pass the result on its own: `layout={keyboard}`.
+
 ## When the function runs
 
 No component renders while the keyboard moves. On iOS the function runs for every keyframe of a keyboard transition before the transition starts, and the view is animated through the frames that result. On Android it runs on every frame.
 
-The function can use its argument and values from the last render. A state update it causes takes effect once the keyboard rests.
+The function can use its argument and values from the last render. When the component renders again, the view is laid out with the new function right away.
 
 To read the keyboard's position in a component on every frame, use [`useKeyboardInset`](/docs/keyboard/use-keyboard-inset).
