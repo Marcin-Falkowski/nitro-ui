@@ -9,6 +9,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import kotlin.math.abs
@@ -100,6 +101,9 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
       sourceTop = source.top
       sourceMatrix.set(matrix)
       current.capture.invalidate()
+      // Android 8 does not bring the overlay's display lists up to date when they change. Re-recording the
+      // blur view draws the chain through drawChild, which does.
+      if (Build.VERSION.SDK_INT < 28) changed = true
     }
     return if (changed) Result.CHANGED else Result.UNCHANGED
   }
