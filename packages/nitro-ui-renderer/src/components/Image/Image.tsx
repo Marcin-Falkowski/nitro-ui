@@ -8,7 +8,18 @@ import type { ColorValue } from "../../ColorValue";
 import { applyStyleProps, imageStylePropSetters } from "../../StylePropSetters";
 import { isSameSymbol, loadSymbolImage, type SymbolSource } from "./SymbolSource";
 
-export type { MaterialSymbolSource, SFSymbolSource, SymbolScale, SymbolSource, SymbolWeight } from "./SymbolSource";
+export type {
+  MaterialSymbolName,
+  MaterialSymbolNames,
+  MaterialSymbolSource,
+  MaterialSymbolStyle,
+  MaterialSymbolWeight,
+  SFSymbolSource,
+  SymbolScale,
+  SymbolSource,
+  SymbolWeight,
+} from "./SymbolSource";
+export { loadSymbolImage } from "./SymbolSource";
 
 /** A shadow cast by the painted alpha, in logical units. */
 export type DropShadow = Pick<DropShadowOptions, "offsetX" | "offsetY"> & {

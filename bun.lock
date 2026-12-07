@@ -17,6 +17,7 @@
       "dependencies": {
         "react": "^19.3.0",
         "nitro-ui-core": "workspace:*",
+        "nitro-ui-material-symbols": "workspace:*",
         "nitro-mmkv": "workspace:*",
         "nitro-ui-navigation": "workspace:*",
         "nitro-networking": "workspace:*",
@@ -234,6 +235,36 @@
         "nitrogen": "catalog:",
       },
     },
+    "packages/nitro-ui-material-symbols": {
+      "name": "nitro-ui-material-symbols",
+      "version": "0.4.0",
+      "dependencies": {
+        "@material-symbols/svg-400": "0.50.0",
+        "nitro-ui-renderer": "workspace:*",
+        "oxc-walker": "^1.1.1",
+        "rolldown": "1.3.4",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.4.2",
+        "nitro-ui-bundler": "workspace:*",
+      },
+      "peerDependencies": {
+        "@material-symbols/svg-100": ">=0.50.0",
+        "@material-symbols/svg-200": ">=0.50.0",
+        "@material-symbols/svg-300": ">=0.50.0",
+        "@material-symbols/svg-500": ">=0.50.0",
+        "@material-symbols/svg-600": ">=0.50.0",
+        "@material-symbols/svg-700": ">=0.50.0",
+      },
+      "optionalPeers": [
+        "@material-symbols/svg-100",
+        "@material-symbols/svg-200",
+        "@material-symbols/svg-300",
+        "@material-symbols/svg-500",
+        "@material-symbols/svg-600",
+        "@material-symbols/svg-700",
+      ],
+    },
     "packages/nitro-ui-navigation": {
       "name": "nitro-ui-navigation",
       "version": "0.4.0",
@@ -303,6 +334,7 @@
 
     "@babel/types": ["@babel/types@7.29.11", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.11", "@babel/helper-validator-identifier": "^7.29.7" } }, "sha512-WCsemW40Cpc6gouC1SrY6PBaZ+oLRlEVY9XBvZBI7il/HyUrb2nJ505wE1MHEFyDZNnrWDEuy4jL50WVHfTTSQ=="],
 
+    "@material-symbols/svg-400": ["@material-symbols/svg-400@0.50.0", "", {}, "sha512-P0ELoXdhLrTo9jK789a334ejHxuwQwdfseR9V6vo3ogDBh5KTHw/GLLI/f5lngMZ/fyn2zQux6jGOEgnkV39Jw=="],
     "@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 
     "@oxc-transform-react/binding-android-arm-eabi": ["@oxc-transform-react/binding-android-arm-eabi@0.156.0", "", { "os": "android", "cpu": "arm" }, "sha512-8wQ5hpMtiN6czk57sNwyi4spVd3JlcD77yssCIlnmIZyn/BWLxHKdtxQvCi04JUbIDpQqKvw9bbLeZlzIIrLuw=="],
@@ -571,6 +603,7 @@
 
     "nitro-core": ["nitro-core@1.0.0-alpha.nightly.137.gd4793c40b8b8", "", {}, "sha512-9qahcBuzPx+yhhtL4whV798AQ3XtaI5aFUPGE59dNHIT6UDHxGb2jq1BhVNPIGP8wFKd724nIL8KW5fAmWb/jA=="],
 
+    "nitro-ui-material-symbols": ["nitro-ui-material-symbols@workspace:packages/nitro-ui-material-symbols"],
     "nitrogen": ["nitrogen@1.0.0-alpha.nightly.137.gd4793c40b8b8", "", { "dependencies": { "chalk": "^5.3.0", "nitro-core": "1.0.0-alpha.nightly.137.gd4793c40b8b8", "ts-morph": "^28.0.0", "yargs": "^18.1.0", "zod": "^4.4.3" }, "bin": { "nitrogen": "bin/nitrogen.js" } }, "sha512-U+/MugSAIfM55gzXCFyND9vb2c4FCOWROr/TlYEHE3Bt+55lXmxEFsmK/ohdGL3n7jiDrrWcR2gf7uf55C9eHw=="],
 
     "oniguruma-parser": ["oniguruma-parser@0.12.2", "", {}, "sha512-6HVa5oIrgMC6aA6WF6XyyqbhRPJrKR02L20+2+zpDtO5QAzGHAUGw5TKQvwi5vctNnRHkJYmjAhRVQF2EKdTQw=="],
