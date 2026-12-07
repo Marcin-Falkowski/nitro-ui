@@ -1,0 +1,1 @@
+cd apps/example && mkdir -p "$EVIDENCE_DIR" && bun test src/mountTracker.exec.test.ts | tee "$EVIDENCE_DIR/mountTracker-test.txt"
