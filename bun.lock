@@ -243,7 +243,6 @@
         "nitro-core": "catalog:",
         "react": "19.3.0",
         "nitro-ui-renderer": "workspace:*",
-        "sf-symbols-typescript": "2.2.0",
       },
       "devDependencies": {
         "@types/react": "19.3.0",
@@ -274,6 +273,7 @@
         "nitro-ui-layout": "workspace:*",
         "nitro-ui-runtime": "workspace:*",
         "react-reconciler": "0.34.0",
+        "sf-symbols-typescript": "2.2.0",
       },
       "devDependencies": {
         "@types/react": "19.3.0",

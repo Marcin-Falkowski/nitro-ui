@@ -14,7 +14,7 @@ destination = app / "src/performance"
 destination.mkdir()
 scenario_sources = args.checkout / "scripts/performance/scenarios"
 digest = hashlib.sha256()
-for name in ("render.tsx", "listEquivalentUpdate.tsx", "text.tsx"):
+for name in ("render.tsx", "listEquivalentUpdate.tsx", "text.tsx", "symbols.tsx"):
     workload = scenario_sources / name
     staged = destination / name
     shutil.copyfile(workload, staged)
