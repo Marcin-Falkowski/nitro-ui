@@ -277,6 +277,8 @@ private class LayerChain(
   private val origin: Float,
   /** Size of a top texel in capture texels. */
   private val topTexel: Float,
+  /** How much the same-size passes enlarged the image: each one draws at [UNIT] around the layer's origin. */
+  private val drift: Float,
   private val masks: List<Mask>,
 ) {
   data class Key(val plan: LayerPlan, val width: Int, val height: Int, val axis: BlurAxis)
@@ -303,8 +305,8 @@ private class LayerChain(
     capture.update(source, blurX + horizontal.origin, blurY + vertical.origin, 1f / horizontal.texel, 1f / vertical.texel)
     val nextX = horizontal.origin + origin * horizontal.texel
     val nextY = vertical.origin + origin * vertical.texel
-    val scaleX = topTexel * horizontal.texel
-    val scaleY = topTexel * vertical.texel
+    val scaleX = topTexel * horizontal.texel / drift
+    val scaleY = topTexel * vertical.texel / drift
     val changed = nextX != topX || nextY != topY || scaleX != top.scaleX || scaleY != top.scaleY
     topX = nextX
     topY = nextY
@@ -335,11 +337,13 @@ private class LayerChain(
       var chain: ChainLayer = capture
       var texel = 1f
       var origin = 0f
+      var sameSizePasses = 0
       // The image each level contributes to a progressive mix, and its grid offset in capture texels.
       val levelOutput = ArrayList<ChainLayer>()
       val levelOrigin = ArrayList<Float>()
       // Moves the child up and left by `amount` texels: output texel i reads child texel i + amount.
       fun shifted(amount: Float): ChainLayer {
+        sameSizePasses++
         chain = FilterLayer(context, chain, chain.fixedWidth, chain.fixedHeight, 1f, amount)
         origin += amount * texel
         return chain
@@ -376,6 +380,7 @@ private class LayerChain(
         if (plan.passes > 0) {
           masks += Mask(chain, sigmas[levels], maxOf(sigmas[levels], reachedSigma(plan, sigmas)), texel)
           chain = MixLayer(context, chain, levelOutput[levels], 1f, (origin - levelOrigin[levels]) / texel)
+          sameSizePasses++
         }
         masks += Mask(chain, below(levels), sigmas[levels], texel)
         for (level in levels - 1 downTo 0) {
@@ -387,7 +392,7 @@ private class LayerChain(
       val top = chain
       top.pivotX = 0f
       top.pivotY = 0f
-      return LayerChain(key, capture, top, origin, texel, masks)
+      return LayerChain(key, capture, top, origin, texel, UNIT.pow(sameSizePasses), masks)
     }
 
     /** The sigma, in pixels, that the whole progressive chain reaches at its coarsest level. */
@@ -406,7 +411,8 @@ private const val HALF = 0.4995f
  * Scale used where a layer is drawn at its own size. Android 8 snaps a layer to whole pixels and samples it
  * with GL_NEAREST when its transform is a pure translation (GlopBuilder::setModelViewOffsetRectSnap), which
  * would turn a half-texel shift into no filter at all. Any scale other than exactly 1 keeps bilinear
- * sampling. Across a 1000-texel layer this one drifts by an eighth of a texel.
+ * sampling. Each such draw enlarges the image by this factor around the layer's origin. The chain undoes that
+ * where it draws its last layer, so that a large chain stays registered with the content.
  */
 private const val UNIT = 1f + 1f / 8192f
 
