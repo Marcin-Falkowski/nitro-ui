@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/nitro-ui-renderer && { bun test --isolate test/imperative-list-ref.test.tsx; echo "__TEST_EXIT:$?"; } >"$EVIDENCE_DIR/imperative-list-ref.txt" 2>&1; tail -n 120 "$EVIDENCE_DIR/imperative-list-ref.txt"
