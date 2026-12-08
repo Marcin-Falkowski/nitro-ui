@@ -36,7 +36,6 @@ final class KeyboardInsets: NSObject {
   private struct Step {
     var start: CFTimeInterval
     let duration: CFTimeInterval
-    let animation: CABasicAnimation
     /// How far the guide was from its resting place when the animation started.
     let offset: CGFloat
     /// How much of `offset` is left at a time counted from `start`.
@@ -224,9 +223,8 @@ final class KeyboardInsets: NSObject {
         KeyboardTransition.snap()
         return nil
       }
-      let remaining = Self.model(of: animation, fromValue: Double(offset.y), toValue: 0, timestamp: now)
-      let step = Step(start: animation.beginTime, duration: animation.duration, animation: animation,
-                      offset: offset.y, remaining: remaining)
+      let remaining = Self.model(of: animation, fromValue: Double(offset.y), toValue: 0)
+      let step = Step(start: animation.beginTime, duration: animation.duration, offset: offset.y, remaining: remaining)
       steps.append(step)
     }
     // An animation that is not committed yet has no begin time: it starts with this turn's transaction.
@@ -277,12 +275,10 @@ final class KeyboardInsets: NSObject {
     )
   }
 
-  private static func model(
-    of animation: CABasicAnimation, fromValue: Double, toValue: Double, timestamp: CFTimeInterval
-  ) -> KeyboardAnimation {
+  private static func model(of animation: CABasicAnimation, fromValue: Double, toValue: Double) -> KeyboardAnimation {
     if let spring = animation as? CASpringAnimation {
-      return SpringAnimation(animation: spring, fromValue: fromValue, toValue: toValue, timestamp: timestamp)
+      return SpringAnimation(animation: spring, fromValue: fromValue, toValue: toValue)
     }
-    return TimingAnimation(animation: animation, fromValue: fromValue, toValue: toValue, timestamp: timestamp)
+    return TimingAnimation(animation: animation, fromValue: fromValue, toValue: toValue)
   }
 }
