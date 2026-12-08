@@ -57,6 +57,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
   private var effect: EffectBackdropRenderer? = null
   private var layers: LayerBackdropRenderer? = null
   private var shared: SharedBackdrop? = null
+  private var sharedCpu: SharedCpuBackdrop? = null
   private var cpu: CpuBackdropRenderer? = null
   private var observer: ViewTreeObserver? = null
   private val clip = Path()
@@ -132,6 +133,10 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
       }
     }
     if (next != BackdropPath.LAYERS && leaveShared()) invalidate()
+    // Uniform views whose own transform is a translation share one CPU blur. Others keep their own.
+    val shareCpu = next == BackdropPath.CPU && options.isUniform && scaleX == 1f && scaleY == 1f && rotation == 0f &&
+      rotationX == 0f && rotationY == 0f
+    if (!shareCpu && leaveSharedCpu()) invalidate()
     if (next != BackdropPath.LAYERS && layers?.release() == true) invalidate()
     // Without hardware acceleration every draw computes the CPU blur and keeps it for the next one.
     if (next != BackdropPath.CPU && next != null && cpu?.clear() == true) invalidate()
@@ -141,7 +146,17 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
         val renderer = effect ?: EffectBackdropRenderer().also { effect = it }
         if (renderer.updateSource(source, this)) invalidate()
       }
-      BackdropPath.CPU -> {
+      BackdropPath.CPU -> if (shareCpu) {
+        if (cpu?.clear() == true) invalidate()
+        val backdrop = source.sharedCpuBackdrop(options.start, parent as ViewGroup)
+        if (sharedCpu !== backdrop) {
+          leaveSharedCpu()
+          backdrop.join(this)
+          sharedCpu = backdrop
+          invalidate()
+        }
+        backdrop.update(source, options)
+      } else {
         val renderer = cpu ?: CpuBackdropRenderer().also { cpu = it }
         if (renderer.update(source, this, options)) invalidate()
       }
@@ -174,7 +189,10 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
               layers?.draw(canvas, 0f, 0f) { drawChild(canvas, it, drawingTime) }
             }
           }
-          BackdropPath.CPU -> cpu?.draw(canvas, options)
+          BackdropPath.CPU -> {
+            val backdrop = sharedCpu
+            if (backdrop != null) backdrop.draw(canvas, this) else cpu?.draw(canvas, options)
+          }
           null -> Unit
         }
       }
@@ -191,9 +209,17 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
     return true
   }
 
+  /** Leaves the shared CPU blur. Returns whether this view was drawing it. */
+  private fun leaveSharedCpu(): Boolean {
+    val backdrop = sharedCpu ?: return false
+    sharedCpu = null
+    backdrop.leave(this)
+    return true
+  }
+
   /** Releases every renderer. Returns whether anything had been drawn. */
   private fun release(): Boolean {
-    val leftChain = leaveShared()
+    val leftChain = leaveShared() or leaveSharedCpu()
     val layered = layers?.release() == true || leftChain
     val computed = cpu?.clear() == true
     val effected = Build.VERSION.SDK_INT >= 31 && effect?.updateSource(null, this) == true

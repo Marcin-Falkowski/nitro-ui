@@ -45,6 +45,22 @@ internal class BlurTargetGroup(context: Context) : NitroViewGroup(context) {
     if (sharedBackdrops[radius] === backdrop) sharedBackdrops.remove(radius)
   }
 
+  /** CPU blurs shared by the uniform blur views over this view that take the CPU path, by radius in pixels. */
+  private val sharedCpuBackdrops = HashMap<Float, SharedCpuBackdrop>()
+
+  /** The CPU blur that uniform blur views of `radius` over this view share, in `parent`'s coordinates. */
+  internal fun sharedCpuBackdrop(radius: Float, parent: ViewGroup): SharedCpuBackdrop {
+    val current = sharedCpuBackdrops[radius]
+    if (current != null && current.host === parent) return current
+    current?.release()
+    return SharedCpuBackdrop(this, radius, parent).also { sharedCpuBackdrops[radius] = it }
+  }
+
+  /** Called by a shared CPU blur that lost its last member. */
+  internal fun forgetSharedCpuBackdrop(radius: Float, backdrop: SharedCpuBackdrop) {
+    if (sharedCpuBackdrops[radius] === backdrop) sharedCpuBackdrops.remove(radius)
+  }
+
   override fun onDescendantInvalidated(child: View, target: View) {
     drawingRevision++
     super.onDescendantInvalidated(child, target)

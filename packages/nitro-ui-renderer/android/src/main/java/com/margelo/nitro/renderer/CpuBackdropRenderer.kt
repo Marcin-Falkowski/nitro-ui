@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
  * Captures the backdrop with a software canvas and blurs it on the UI thread before the frame draws. The
  * fallback where the GPU paths cannot run: a canvas without hardware acceleration, a layer chain that does not
  * fit into textures, a scaled or rotated blur view where layers would draw it, or [AndroidHost.disableLayerBlur].
+ * Uniform blur views that are not scaled or rotated share one capture and blur instead, see [SharedCpuBackdrop].
  */
 internal class CpuBackdropRenderer {
   private val transform = Matrix()
@@ -27,7 +28,7 @@ internal class CpuBackdropRenderer {
   private var previousSource: WeakReference<BlurTargetGroup>? = null
   private var previousRevision = 0
   private var previousAlpha = 1f
-  private var frame: Frame? = null
+  private var frame: CpuBlurFrame? = null
 
   /** Drops the output. Returns whether there was one. */
   fun clear(): Boolean {
@@ -50,7 +51,7 @@ internal class CpuBackdropRenderer {
     previousSource = WeakReference(source)
     previousRevision = source.drawingRevision
     previousTransform.set(transform)
-    val next = if (previous?.parameters == parameters) previous else Frame(parameters)
+    val next = if (previous?.parameters == parameters) previous else CpuBlurFrame(parameters, CpuBlurFrame.scaleFor(parameters))
     frame = next
     sourceBounds.set(0f, 0f, source.width.toFloat(), source.height.toFloat())
     if (transform.mapRect(sourceBounds)) {
@@ -87,49 +88,63 @@ internal class CpuBackdropRenderer {
     destination.set(-offset, -offset, frame.width * frame.scale - offset, frame.height * frame.scale - offset)
     canvas.drawBitmap(frame.output, null, destination, paint)
   }
+}
 
-  private class Frame(val parameters: BackdropParameters) {
-    private val downscale = backdropDownscale(parameters.maximumRadius)
-    private val reach = 3f * backdropSigma(parameters.maximumRadius, downscale)
-    val scale = maxOf(2f, (maxOf(parameters.width, parameters.height) + reach * 2f) / 320f)
-    val padding = ceil(reach / scale).toInt()
-    val width = ceil(parameters.width / scale).toInt() + padding * 2
-    val height = ceil(parameters.height / scale).toInt() + padding * 2
-    val capture: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val output: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(capture)
-    var hasOutput = false
-    val sourceBounds = RectF()
-    private val vertical = parameters.axis == BlurAxis.VERTICAL
-    private val extent = if (vertical) parameters.height else parameters.width
-    private val startSigma = backdropSigma(parameters.start, downscale)
-    private val endSigma = backdropSigma(parameters.end, downscale)
-    private val sigmas = FloatArray(if (vertical) height else width) { coordinate ->
-      val fraction = ((coordinate + 0.5f - padding) * scale / extent).coerceIn(0f, 1f)
-      (startSigma + (endSigma - startSigma) * fraction) / scale
+/**
+ * The bitmaps of one CPU blur: the area of `parameters` plus the blur's reach, captured and blurred at `scale`
+ * pixels per texel.
+ */
+internal class CpuBlurFrame(val parameters: BackdropParameters, val scale: Float) {
+  private val downscale = backdropDownscale(parameters.maximumRadius)
+  private val reach = 3f * backdropSigma(parameters.maximumRadius, downscale)
+  val padding = ceil(reach / scale).toInt()
+  val width = ceil(parameters.width / scale).toInt() + padding * 2
+  val height = ceil(parameters.height / scale).toInt() + padding * 2
+  val capture: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+  val output: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+  val canvas = Canvas(capture)
+  var hasOutput = false
+  val sourceBounds = RectF()
+  private val vertical = parameters.axis == BlurAxis.VERTICAL
+  private val extent = if (vertical) parameters.height else parameters.width
+  private val startSigma = backdropSigma(parameters.start, downscale)
+  private val endSigma = backdropSigma(parameters.end, downscale)
+  private val sigmas = FloatArray(if (vertical) height else width) { coordinate ->
+    val fraction = ((coordinate + 0.5f - padding) * scale / extent).coerceIn(0f, 1f)
+    (startSigma + (endSigma - startSigma) * fraction) / scale
+  }
+
+  /** Blurs the capture. The blur is shown over the first `visibleWidth` by `visibleHeight` pixels of the area. */
+  fun applyBlur(visibleWidth: Float = parameters.width.toFloat(), visibleHeight: Float = parameters.height.toFloat()) {
+    // Only extend edges at or beyond the visible blur. Keep actual transparency inside it.
+    var sides = 0
+    if (!sourceBounds.isEmpty) {
+      if (sourceBounds.left <= 0f) sides = sides or 1
+      if (sourceBounds.top <= 0f) sides = sides or 2
+      if (sourceBounds.right >= visibleWidth) sides = sides or 4
+      if (sourceBounds.bottom >= visibleHeight) sides = sides or 8
     }
+    BackdropBoxBlur.filter(
+      capture,
+      output,
+      sigmas,
+      vertical,
+      ceil(sourceBounds.left / scale).toInt() + padding,
+      ceil(sourceBounds.top / scale).toInt() + padding,
+      floor(sourceBounds.right / scale).toInt() + padding,
+      floor(sourceBounds.bottom / scale).toInt() + padding,
+      sides,
+    )
+    hasOutput = true
+  }
 
-    fun applyBlur() {
-      // Only extend edges at or beyond the visible blur. Keep actual transparency inside it.
-      var sides = 0
-      if (!sourceBounds.isEmpty) {
-        if (sourceBounds.left <= 0f) sides = sides or 1
-        if (sourceBounds.top <= 0f) sides = sides or 2
-        if (sourceBounds.right >= parameters.width) sides = sides or 4
-        if (sourceBounds.bottom >= parameters.height) sides = sides or 8
-      }
-      BackdropBoxBlur.filter(
-        capture,
-        output,
-        sigmas,
-        vertical,
-        ceil(sourceBounds.left / scale).toInt() + padding,
-        ceil(sourceBounds.top / scale).toInt() + padding,
-        floor(sourceBounds.right / scale).toInt() + padding,
-        floor(sourceBounds.bottom / scale).toInt() + padding,
-        sides,
-      )
-      hasOutput = true
+  companion object {
+    /** Pixels per texel for an area of `parameters`: at least 2, and few enough texels to blur in a few milliseconds. */
+    fun scaleFor(parameters: BackdropParameters): Float = scaleFor(parameters.maximumRadius, parameters.width, parameters.height)
+
+    fun scaleFor(radius: Float, width: Int, height: Int): Float {
+      val reach = 3f * backdropSigma(radius, backdropDownscale(radius))
+      return maxOf(2f, (maxOf(width, height) + reach * 2f) / 320f)
     }
   }
 }
