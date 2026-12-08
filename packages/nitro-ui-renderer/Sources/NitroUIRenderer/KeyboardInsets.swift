@@ -5,8 +5,8 @@ internal import UIKit
 // Reports the system keyboard guide's frame in the controller's local coordinate space.
 // UIKit moves the guide to its final frame once per keyboard transition and animates it there.
 // That animation says where the keyboard is at every moment of the transition. Height listeners get the whole path
-// before the transition starts, so the layout that answers them is animated once. Inset listeners follow the path
-// on every frame.
+// before the transition starts, so the layout that answers them is animated once. Inset listeners get where the guide
+// is on screen on every frame.
 final class KeyboardInsets: NSObject {
   private weak var root: UIView?
   // Constrained to the guide. It makes the controller's view lay out when the guide moves, and carries the
@@ -22,8 +22,6 @@ final class KeyboardInsets: NSObject {
   /// When the keyboard's path was last read, and how long the transaction of that turn then took to start.
   private var pathReadAt: CFTimeInterval = 0
   private var commitDelay: CFTimeInterval = 0
-  /// The transition the display link follows.
-  private var followed: Followed?
   private var displayLink: CADisplayLink?
   private lazy var frameTarget = FrameTarget(observer: self)
 
@@ -32,10 +30,6 @@ final class KeyboardInsets: NSObject {
     let duration: CFTimeInterval
     /// The keyboard's top edge in the root view's coordinates, at a time counted from the start of the transition.
     let top: (CFTimeInterval) -> CGFloat
-    /// The guide's way from where it is now to where it rests, along the animation UIKit added last.
-    let guide: KeyboardAnimation
-    /// The inset for a position of the guide.
-    let inset: (CGFloat) -> Double
   }
 
   /// One of the animations UIKit runs on the guide.
@@ -47,14 +41,6 @@ final class KeyboardInsets: NSObject {
     let offset: CGFloat
     /// How much of `offset` is left at a time counted from `start`.
     let remaining: KeyboardAnimation
-  }
-
-  /// What the display link needs to follow the keyboard through one transition.
-  private struct Followed {
-    let guide: KeyboardAnimation
-    let inset: (CGFloat) -> Double
-    /// Where the guide was on screen at the last frame.
-    var shownGuide: CGFloat?
   }
 
   // The display link retains its target.
@@ -83,8 +69,19 @@ final class KeyboardInsets: NSObject {
     return !insetListeners.isEmpty || !heightListeners.isEmpty
   }
 
+  // While the keyboard moves, the marker's presentation layer tracks the docked keyboard.
   var inset: Double {
-    return isObserved ? reportedInset : measure().inset
+    guard let root, root.window != nil else { return 0 }
+    let top: CGFloat
+    if displayLink != nil, let layer = marker.layer.presentation() {
+      top = layer.position.y
+    } else {
+      let frame = root.keyboardLayoutGuide.layoutFrame
+      guard frame.width > 0 else { return 0 }
+      top = frame.minY
+    }
+    let bottom = root.bounds.maxY - root.safeAreaInsets.bottom
+    return max(0, bottom - top)
   }
 
   var height: Double {
@@ -134,6 +131,9 @@ final class KeyboardInsets: NSObject {
       marker.heightAnchor.constraint(equalToConstant: 0),
     ])
     root.layoutIfNeeded()
+    let notifications = NotificationCenter.default
+    notifications.addObserver(self, selector: #selector(startTracking), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+    notifications.addObserver(self, selector: #selector(endTracking), name: UIResponder.keyboardDidChangeFrameNotification, object: nil)
     (lastInset, lastHeight) = measure()
     reportedInset = lastInset
   }
@@ -145,6 +145,7 @@ final class KeyboardInsets: NSObject {
       reportedInset = lastInset
     }
     if !isObserved {
+      NotificationCenter.default.removeObserver(self)
       marker.removeFromSuperview()
     }
   }
@@ -152,16 +153,15 @@ final class KeyboardInsets: NSObject {
   /// Called after the controller's view lays out.
   func emit() {
     guard isObserved else { return }
+    report(inset: inset)
     let next = measure()
     guard next.inset != lastInset || next.height != lastHeight else { return }
     lastInset = next.inset
     lastHeight = next.height
+    // Reading the path opens a transition for all layout in this run loop turn. Only height listeners need one.
+    guard !heightListeners.isEmpty else { return }
     let path = readPath()
     let heights = Array(heightListeners.values)
-    if !heights.isEmpty {
-      // A transition applies to all layout in this run loop turn. Only height listeners need one.
-      KeyboardTransition.begin(duration: path?.duration ?? 0)
-    }
     if let path, let root, !heights.isEmpty {
       // Each round lays out for one keyframe, and the frames it leaves become that keyframe's values.
       let bottom = root.bounds.maxY
@@ -172,12 +172,6 @@ final class KeyboardInsets: NSObject {
     } else {
       for listener in heights { listener(next.height, next.height) }
     }
-    if let path, !insetListeners.isEmpty {
-      follow(path)
-    } else {
-      stopFollowing()
-      report(inset: next.inset)
-    }
   }
 
   private func report(inset: Double) {
@@ -187,58 +181,36 @@ final class KeyboardInsets: NSObject {
     for listener in listeners { listener(inset) }
   }
 
-  private func follow(_ path: Path) {
-    followed = Followed(guide: path.guide, inset: path.inset)
-    guard displayLink == nil else { return }
+  @objc private func startTracking() {
+    guard displayLink == nil, !insetListeners.isEmpty, root?.window != nil else { return }
     let link = CADisplayLink(target: frameTarget, selector: #selector(FrameTarget.tick(_:)))
-    link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
     link.add(to: .main, forMode: .common)
     displayLink = link
   }
 
+  @objc private func endTracking() {
+    stopFollowing()
+    emit()
+  }
+
   private func stopFollowing() {
-    followed = nil
     displayLink?.invalidate()
     displayLink = nil
   }
 
-  /// Reports the inset for the frame that is being produced.
+  /// Reports the inset where the guide is on screen.
   private func tick(_ link: CADisplayLink) {
-    guard var current = followed, let shown = marker.layer.presentation(),
-          marker.layer.animationKeys()?.isEmpty == false else {
-      // The guide has come to rest.
-      stopFollowing()
-      report(inset: lastInset)
-      return
-    }
-    let shownGuide = shown.position.y
-    guard shownGuide != current.shownGuide else { return }
-    current.shownGuide = shownGuide
-    followed = current
-
-    let guide = current.guide
-    let time = guide.timingAt(value: Double(shownGuide))
-    #if targetEnvironment(simulator)
-    // The simulator does not space its frames evenly. How long the animation took to start is a closer estimate
-    // of the distance to the next frame than a fixed interval.
-    let ahead = guide.diff
-    #else
-    // The position on screen is one frame old, and the value is for the frame after this one.
-    let ahead = link.duration * 2
-    #endif
-    let predicted = guide.valueAt(time: time + ahead)
-    // The prediction never falls behind what is already on screen.
-    let position = guide.isIncreasing ? max(predicted, Double(shownGuide)) : min(predicted, Double(shownGuide))
-    report(inset: current.inset(CGFloat(position)))
+    report(inset: inset)
   }
 
-  /// Reads the keyboard's path from the animations UIKit gave the guide.
+  /// Reads the keyboard's path from the animations UIKit gave the guide, and opens a transition along it.
   /// Returns nil when UIKit does not animate the change.
   private func readPath() -> Path? {
     guard let root, let window = root.window else { return nil }
     let layer = marker.layer
     let keys = layer.animationKeys() ?? []
     guard UIView.areAnimationsEnabled, UIView.inheritedAnimationDuration > 0, !keys.isEmpty else {
+      KeyboardTransition.snap()
       return nil
     }
     // The animations' begin times are on the layer's clock, which an ancestor can shift against the media time.
@@ -249,6 +221,7 @@ final class KeyboardInsets: NSObject {
     for key in keys {
       guard let animation = layer.animation(forKey: key) as? CABasicAnimation, animation.isAdditive,
             let offset = (animation.fromValue as? NSValue)?.cgPointValue else {
+        KeyboardTransition.snap()
         return nil
       }
       let remaining = Self.model(of: animation, fromValue: Double(offset.y), toValue: 0, timestamp: now)
@@ -268,7 +241,6 @@ final class KeyboardInsets: NSObject {
       steps[index].start = origin
     }
     steps.sort { $0.start < $1.start }
-    guard let newest = steps.last else { return nil }
 
     let safeLine = root.bounds.maxY - root.safeAreaInsets.bottom
     let screenBottom = root.convert(CGPoint(x: 0, y: window.bounds.maxY), from: window).y
@@ -297,12 +269,11 @@ final class KeyboardInsets: NSObject {
       return position
     }
     let duration = steps.map { $0.start + $0.duration - origin }.max() ?? 0
+    KeyboardTransition.begin(duration: duration)
     guard duration > 0 else { return nil }
     return Path(
       duration: duration,
       top: { time in keyboardTop(guide(time)) },
-      guide: Self.model(of: newest.animation, fromValue: Double(guide(0)), toValue: Double(guideEnd), timestamp: now),
-      inset: { guide in Double(max(0, safeLine - keyboardTop(guide))) }
     )
   }
 

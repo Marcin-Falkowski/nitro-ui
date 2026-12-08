@@ -36,4 +36,4 @@ No component renders while the keyboard moves. On iOS the function runs for ever
 
 The function can use its argument and values from the last render. When the component renders again, the view is laid out with the new function right away.
 
-To read the keyboard's position in a component on every frame, use [`useKeyboardInset`](/docs/keyboard/use-keyboard-inset).
+The keyboard does not reach a render. To read it in a component for logic, keep using the deprecated [`useKeyboardInset`](/docs/keyboard/use-keyboard-inset) for now. Its [migration guide](/docs/keyboard/use-keyboard-inset#migration) shows how to move a layout from it to `useKeyboardLayout`.
