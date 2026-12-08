@@ -51,16 +51,20 @@ safe area reports zero. The controller's
 `remove()` on the returned subscription when it is no longer needed.
 
 
-`useKeyboardInset()` returns the additional bottom padding a safe-area layout needs
-while a docked software keyboard covers the current controller. Values are in
-points. Its native subscription follows the system keyboard animation and
-excludes the bottom safe area already reserved by the app. An external or
-undocked keyboard leaves the bottom content available.
-
 `useKeyboardLayout(layout)` moves a view along a path you define: `layout` maps
 the keyboard's height to the view's layout props that depend on it. Spread the
 result into the view's `layout`. iOS runs it for every keyframe before a
 transition starts and animates the result, Android runs it on every frame.
+
+`useKeyboardInset()` is deprecated. It renders the component on every frame of a
+keyboard transition, and the view falls behind the keyboard when the main thread
+is busy. Move views with `useKeyboardLayout` instead, as the
+[migration guide](https://nitro-ui.com/docs/keyboard/use-keyboard-inset#migration)
+shows. The deprecated hook returns the additional bottom padding a safe-area
+layout needs while a docked software keyboard covers the current controller.
+Values are in points. Its native subscription follows the system keyboard
+animation and excludes the bottom safe area already reserved by the app. An
+external or undocked keyboard leaves the bottom content available.
 
 The platform tracking follows the native Android window-inset animation and
 iOS keyboard-layout-guide techniques in

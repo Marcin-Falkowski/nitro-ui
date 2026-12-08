@@ -2,7 +2,7 @@
   "title": "Keyboard",
   "pages": [
     "index",
-    "use-keyboard-inset",
-    "use-keyboard-layout"
+    "use-keyboard-layout",
+    "use-keyboard-inset"
   ]
 }
