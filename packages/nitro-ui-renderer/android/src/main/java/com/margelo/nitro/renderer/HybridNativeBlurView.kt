@@ -14,6 +14,7 @@ import android.view.ViewTreeObserver
 import androidx.annotation.RequiresApi
 import java.lang.ref.WeakReference
 import kotlin.math.ceil
+import kotlin.math.floor
 
 class HybridNativeBlurView
 private constructor(
@@ -344,6 +345,8 @@ private class EffectBackdropRenderer {
   private var sourceRevision = 0
   private var underlay = 0
   private val underlayPaint = Paint()
+  private val nodeBounds = RectF()
+  private val sourceRect = RectF()
   private var lastSource: RenderNode? = null
   private var parameters: BackdropParameters? = null
   private var needsRecording = true
@@ -382,23 +385,36 @@ private class EffectBackdropRenderer {
 
     val ratio = backdropDownscale(next.maximumRadius)
     val padding = ceil(maxOf(next.maximumRadius * 2f, 3f * backdropSigma(next.maximumRadius, ratio)) / ratio).toInt()
+    val width = ceil(next.width / ratio).toInt()
+    val height = ceil(next.height / ratio).toInt()
     if (parameters != next) {
-      val width = ceil(next.width / ratio).toInt()
-      val height = ceil(next.height / ratio).toInt()
-      node.setPosition(0, 0, width + padding * 2, height + padding * 2)
       node.setRenderEffect(createBackdropEffect(next.axis, next.start, next.end, ratio, padding, width, height))
       parameters = next
       needsRecording = true
     }
 
     if (needsRecording || !node.hasDisplayList()) {
+      // A uniform blur repeats the edge of its input. Ending the input where the source ends extends the source's
+      // edge pixels, where a larger input would fade into the transparent area beyond the source.
+      nodeBounds.set(0f, 0f, (width + padding * 2).toFloat(), (height + padding * 2).toFloat())
+      if (next.isUniform) {
+        sourceRect.set(0f, 0f, target.width.toFloat(), target.height.toFloat())
+        sourceToBlur.mapRect(sourceRect)
+        sourceRect.set(sourceRect.left / ratio + padding, sourceRect.top / ratio + padding, sourceRect.right / ratio + padding, sourceRect.bottom / ratio + padding)
+        if (!nodeBounds.intersect(sourceRect)) nodeBounds.setEmpty()
+      }
+      val left = floor(nodeBounds.left).toInt()
+      val top = floor(nodeBounds.top).toInt()
+      node.setPosition(left, top, ceil(nodeBounds.right).toInt(), ceil(nodeBounds.bottom).toInt())
       val recording = node.beginRecording()
       try {
-        recording.translate(padding.toFloat(), padding.toFloat())
+        // The effect blurs the source over the colour under it on screen, see BackdropUnderlay. A uniform input ends
+        // where the source does, to within a reduced pixel that the colour fills too.
+        if (underlay != 0 && next.isUniform) recording.drawColor(underlay)
+        recording.translate((padding - left).toFloat(), (padding - top).toFloat())
         recording.scale(1f / ratio, 1f / ratio)
         recording.concat(sourceToBlur)
-        // The effect blurs the source over the colour under it on screen, see BackdropUnderlay.
-        if (underlay != 0) {
+        if (underlay != 0 && !next.isUniform) {
           underlayPaint.color = underlay
           recording.drawRect(0f, 0f, target.width.toFloat(), target.height.toFloat(), underlayPaint)
         }
