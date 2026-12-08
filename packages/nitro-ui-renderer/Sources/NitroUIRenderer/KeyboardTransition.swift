@@ -229,30 +229,26 @@ final class KeyboardTransition {
     let key = property.animationKey
     let isFollowing = now < followingUntil && layer.animation(forKey: key) != nil
     let value = property.value(of: layer)
-    guard let transition = current, !transition.keyTimes.isEmpty else {
+    guard let transition = current, let index = transition.recordingIndex else {
+      // Outside a recording the style is applied as usual. `view.animate()` may set it in the run loop turn of a
+      // keyboard change, and with animations turned off its change would jump to the end.
       try set()
       // The style changed for another reason, or the keyboard moved without an animation:
       // the values the property was following no longer lead to it.
-      if isFollowing, current != nil || property.value(of: layer) != value {
+      let keyboardSnapped = current?.keyTimes.isEmpty == true
+      if isFollowing, keyboardSnapped || property.value(of: layer) != value {
         layer.removeAnimation(forKey: key)
       }
       return
     }
     // A property that still follows an earlier transition starts from where it is on screen.
     let shown = isFollowing ? layer.presentation().map(property.value(of:)) : nil
-    // UIKit would otherwise add its own animation when this runs inside the keyboard's animation.
+    // The recording runs inside the keyboard's animation, where UIKit would add an animation of its own.
     // `UIView.performWithoutAnimation` does the same, but its closure cannot throw.
     let animationsEnabled = UIView.areAnimationsEnabled
     UIView.setAnimationsEnabled(false)
     defer { UIView.setAnimationsEnabled(animationsEnabled) }
     try set()
-    guard let index = transition.recordingIndex else {
-      // A style outside the recording moved the property away from the values it was given.
-      if isFollowing, property.value(of: layer) != value {
-        layer.removeAnimation(forKey: key)
-      }
-      return
-    }
     let identifier = StyleRecording.Key(layer: ObjectIdentifier(layer), property: property)
     let recording = transition.styleRecordings[identifier]
       ?? StyleRecording(view: view, layer: layer, property: property, start: shown ?? value)

@@ -67,6 +67,8 @@ These style props can follow the keyboard:
 
 A gradient `background` and `boxShadow` cannot follow the keyboard, so the function cannot return them.
 
+On iOS the `background` of a `Text` does not follow the keyboard either. It jumps to its final value when the keyboard starts to move. Put the color on a `View` around the text instead.
+
 Do not animate a property with `view.animate()` while it follows the keyboard. On iOS the one that starts later takes the property over, and translation, scale and rotation count as one property.
 
 ## When the function runs
