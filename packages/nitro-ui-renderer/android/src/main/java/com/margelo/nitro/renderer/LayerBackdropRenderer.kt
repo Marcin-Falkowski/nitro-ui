@@ -115,6 +115,7 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
       sourceTop = source.top
       sourceMatrix.set(matrix)
       current.capture.invalidate()
+      current.redrawMagnified()
       // Android 8 does not bring the overlay's display lists up to date when they change. Re-recording the
       // blur view draws the chain through drawChild, which does.
       if (Build.VERSION.SDK_INT < 28) changed = true
@@ -300,6 +301,8 @@ private class LayerChain(
   /** How much the same-size passes enlarged the image in all: each one draws at [UNIT] or its inverse around the layer's origin. */
   private val drift: Float,
   private val masks: List<Mask>,
+  /** The layers that draw their child enlarged: the doublings of a uniform chain and the mixes of a progressive one. */
+  private val magnified: List<ChainLayer>,
 ) {
   data class Key(val plan: LayerPlan, val width: Int, val height: Int, val axis: BlurAxis)
 
@@ -310,6 +313,17 @@ private class LayerChain(
     private set
   var topY = 0f
     private set
+
+  /**
+   * Records the enlarging layers again when the source changed, so that HWUI draws them again whole. On Android 9 it
+   * hands a layer's damage to the parent as the rectangle mapped through the child's transform, fractional shifts
+   * included, while it draws the child again out to whole texels. Every doubling then doubles the part that falls
+   * short, and the first or last texels of the last layers kept an earlier frame: next to the source's edge, the
+   * blur showed content from before the change.
+   */
+  fun redrawMagnified() {
+    for (layer in magnified) layer.invalidate()
+  }
 
   /** Moves the chain over the source. Returns whether the blur view must draw again. */
   fun place(
@@ -398,11 +412,13 @@ private class LayerChain(
       }
 
       val masks = ArrayList<Mask>()
+      val magnified = ArrayList<ChainLayer>()
       val sigmas = plan.levelSigmas
       if (sigmas == null) {
         repeat(plan.ups) {
           texel /= 2f
           chain = FilterLayer(context, chain, chain.fixedWidth * 2, chain.fixedHeight * 2, 2f, 0f)
+          magnified += chain
         }
       } else {
         // Mix the levels on the way back up. Each mix lays a level's own image under the coarser result,
@@ -412,19 +428,21 @@ private class LayerChain(
         if (plan.passes > 0) {
           masks += Mask(chain, sigmas[levels], maxOf(sigmas[levels], reachedSigma(plan, sigmas)), texel)
           chain = MixLayer(context, chain, levelOutput[levels], 1f, (origin - levelOrigin[levels]) / texel)
+          magnified += chain
           drift *= UNIT
         }
         masks += Mask(chain, below(levels), sigmas[levels], texel)
         for (level in levels - 1 downTo 0) {
           texel /= 2f
           chain = MixLayer(context, chain, levelOutput[level], 2f, (origin - levelOrigin[level]) / texel)
+          magnified += chain
           masks += Mask(chain, below(level), sigmas[level], texel)
         }
       }
       val top = chain
       top.pivotX = 0f
       top.pivotY = 0f
-      return LayerChain(key, capture, top, origin, texel, drift, masks)
+      return LayerChain(key, capture, top, origin, texel, drift, masks, magnified)
     }
 
     /** The sigma, in pixels, that the whole progressive chain reaches at its coarsest level. */
