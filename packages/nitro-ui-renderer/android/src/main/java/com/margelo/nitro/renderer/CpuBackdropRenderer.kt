@@ -2,7 +2,6 @@ package com.margelo.nitro.renderer
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
@@ -28,6 +27,7 @@ internal class CpuBackdropRenderer {
   private var previousSource: WeakReference<BlurTargetGroup>? = null
   private var previousRevision = 0
   private var previousAlpha = 1f
+  private var previousUnderlay = 0
   private var frame: CpuBlurFrame? = null
 
   /** Drops the output. Returns whether there was one. */
@@ -44,8 +44,10 @@ internal class CpuBackdropRenderer {
     val previous = frame
     val alphaChanged = previousAlpha != source.alpha
     previousAlpha = source.alpha
-    if (previous?.parameters == parameters && previousSource?.get() === source &&
-        previousRevision == source.drawingRevision && previousTransform == transform) {
+    val underlay = source.underlayColor
+    // Over an opaque underlay the source's opacity is part of the capture.
+    if (previous?.parameters == parameters && previousSource?.get() === source && previousRevision == source.drawingRevision &&
+        previousTransform == transform && previousUnderlay == underlay && !(underlay != 0 && alphaChanged)) {
       return alphaChanged
     }
     // Read before `next`, which can be the same frame, is changed.
@@ -53,6 +55,7 @@ internal class CpuBackdropRenderer {
     previousSource = WeakReference(source)
     previousRevision = source.drawingRevision
     previousTransform.set(transform)
+    previousUnderlay = underlay
     val next = if (previous?.parameters == parameters) previous else CpuBlurFrame(parameters, CpuBlurFrame.scaleFor(parameters))
     frame = next
     sourceBounds.set(0f, 0f, source.width.toFloat(), source.height.toFloat())
@@ -62,13 +65,14 @@ internal class CpuBackdropRenderer {
       next.sourceBounds.setEmpty()
     }
     val canvas = next.canvas
-    next.capture.eraseColor(Color.TRANSPARENT)
+    next.capture.eraseColor(underlay)
+    next.opaque = underlay != 0
     val save = canvas.save()
     val drawn = try {
       canvas.translate(next.padding.toFloat(), next.padding.toFloat())
       canvas.scale(1f / next.scale, 1f / next.scale)
       canvas.concat(transform)
-      drawCapture(canvas, source)
+      drawCapture(canvas, source, next.opaque)
     } finally {
       canvas.restoreToCount(save)
     }
@@ -84,7 +88,7 @@ internal class CpuBackdropRenderer {
     val frame = frame ?: return
     if (!frame.hasOutput || frame.parameters != parameters) return
     val source = previousSource?.get() ?: return
-    paint.alpha = (source.alpha * 255).roundToInt()
+    paint.alpha = if (frame.opaque) 255 else (source.alpha * 255).roundToInt()
     val offset = frame.padding * frame.scale
     destination.set(-offset, -offset, frame.width * frame.scale - offset, frame.height * frame.scale - offset)
     canvas.drawBitmap(frame.output, null, destination, paint)
@@ -105,6 +109,8 @@ internal class CpuBlurFrame(val parameters: BackdropParameters, val scale: Float
   val output: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
   val canvas = Canvas(capture)
   var hasOutput = false
+  /** Whether the capture starts from an opaque underlay and has the source's opacity applied already. */
+  var opaque = false
   val sourceBounds = RectF()
   private val vertical = parameters.axis == BlurAxis.VERTICAL
   private val extent = if (vertical) parameters.height else parameters.width
@@ -151,11 +157,14 @@ internal class CpuBlurFrame(val parameters: BackdropParameters, val scale: Float
 }
 
 /**
- * Draws `source` into the software canvas of a CPU capture. Returns false when the source holds something a software
- * canvas cannot draw, such as a hardware bitmap, a render node, a runtime shader or a shadow: that costs the blur for
- * this capture and never the app.
+ * Draws `source` into the software canvas of a CPU capture, with its opacity applied when the capture starts from an
+ * opaque underlay. Returns false when the source holds something a software canvas cannot draw, such as a hardware
+ * bitmap, a render node, a runtime shader or a shadow: that costs the blur for this capture and never the app.
  */
-internal fun drawCapture(canvas: Canvas, source: View): Boolean {
+internal fun drawCapture(canvas: Canvas, source: View, opaque: Boolean): Boolean {
+  if (opaque && source.alpha < 1f) {
+    canvas.saveLayerAlpha(0f, 0f, source.width.toFloat(), source.height.toFloat(), (source.alpha * 255).roundToInt())
+  }
   try {
     source.draw(canvas)
   } catch (error: IllegalArgumentException) {

@@ -211,17 +211,19 @@ export function BlurredLabel() {
 }
 ```
 
-Android uses a GPU effect for uniform blur from API 31 and progressive blur from
-API 33. Earlier versions downsample the target and filter changing frames on a
-worker, with captures capped at about 30 per second. On Android the blur
-samples the drawing of `Blur.Background`. Separately composited surfaces such as
-`SurfaceView` are outside that drawing. `style.background` provides a fallback fill
-while the target is unavailable. For rounded corners, combine
+Android uses `RenderEffect` for uniform blur from API 31 and a `RuntimeShader`
+effect for progressive blur from API 33. Earlier versions build the blur from
+hardware layers that the render thread composites in the same frame as the
+content, with a CPU blur on the UI thread as the fallback. On Android the blur
+samples the drawing of `Blur.Background` over the background colour of its
+ancestors. Other views behind `Blur.Root` and separately composited surfaces
+such as `SurfaceView` are outside that drawing. `style.background` provides a
+fallback fill while the target is unavailable. For rounded corners, combine
 `style.cornerRadius` with `layout.overflow: 'hidden'`.
 
 Open **Blur** in the example app to see a list scroll under a fixed tab bar. On
-Android, open **Show progressive blur** to compare a photograph with and without
-a vertical blur gradient.
+Android, open **Show photo example** to compare a photograph under uniform and
+progressive blur.
 
 ## View transforms
 

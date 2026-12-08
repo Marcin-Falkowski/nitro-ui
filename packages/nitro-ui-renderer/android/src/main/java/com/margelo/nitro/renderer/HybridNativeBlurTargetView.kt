@@ -61,6 +61,25 @@ internal class BlurTargetGroup(context: Context) : NitroViewGroup(context) {
     if (sharedCpuBackdrops[radius] === backdrop) sharedCpuBackdrops.remove(radius)
   }
 
+  private var underlayRevision = -1
+  private var underlayParent: java.lang.ref.WeakReference<android.view.ViewParent>? = null
+  private var underlay = 0
+
+  /**
+   * The colour that captures of this view start from, see [BackdropUnderlay]. It is resolved again only after a
+   * background colour changed somewhere or this view moved to another parent.
+   */
+  val underlayColor: Int
+    get() {
+      val currentParent = parent
+      if (underlayRevision != BackdropUnderlay.revision || underlayParent?.get() !== currentParent) {
+        underlayRevision = BackdropUnderlay.revision
+        underlayParent = currentParent?.let { java.lang.ref.WeakReference(it) }
+        underlay = BackdropUnderlay.resolve(this)
+      }
+      return underlay
+    }
+
   override fun onDescendantInvalidated(child: View, target: View) {
     drawingRevision++
     super.onDescendantInvalidated(child, target)

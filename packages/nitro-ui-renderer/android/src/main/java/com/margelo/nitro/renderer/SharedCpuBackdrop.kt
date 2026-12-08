@@ -1,7 +1,6 @@
 package com.margelo.nitro.renderer
 
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
@@ -37,6 +36,7 @@ internal class SharedCpuBackdrop(source: BlurTargetGroup, private val radius: Fl
   private val part = Rect()
   private var revision = 0
   private var alpha = 1f
+  private var underlay = 0
   private var frame: CpuBlurFrame? = null
 
   fun join(member: View) {
@@ -76,7 +76,10 @@ internal class SharedCpuBackdrop(source: BlurTargetGroup, private val radius: Fl
     sourceToHost.setTranslate(source.left.toFloat(), source.top.toFloat())
     sourceToHost.preConcat(source.matrix)
     val current = frame
-    if (current != null && revision == source.drawingRevision && captured == sourceToHost && capturedArea == area) {
+    val nextUnderlay = source.underlayColor
+    // Over an opaque underlay the source's opacity is part of the capture.
+    if (current != null && revision == source.drawingRevision && captured == sourceToHost && capturedArea == area &&
+        underlay == nextUnderlay && (nextUnderlay == 0 || alpha == source.alpha)) {
       if (alpha != source.alpha) {
         alpha = source.alpha
         invalidateMembers()
@@ -84,6 +87,7 @@ internal class SharedCpuBackdrop(source: BlurTargetGroup, private val radius: Fl
       return
     }
     alpha = source.alpha
+    underlay = nextUnderlay
     revision = source.drawingRevision
     captured.set(sourceToHost)
     capturedArea.set(area)
@@ -108,14 +112,15 @@ internal class SharedCpuBackdrop(source: BlurTargetGroup, private val radius: Fl
     next.sourceBounds.set(sourceBounds)
 
     val canvas = next.canvas
-    next.capture.eraseColor(Color.TRANSPARENT)
+    next.capture.eraseColor(underlay)
+    next.opaque = underlay != 0
     val save = canvas.save()
     val drawn = try {
       canvas.translate(next.padding.toFloat(), next.padding.toFloat())
       canvas.scale(1f / next.scale, 1f / next.scale)
       canvas.translate(-area.left, -area.top)
       canvas.concat(sourceToHost)
-      drawCapture(canvas, source)
+      drawCapture(canvas, source, next.opaque)
     } finally {
       canvas.restoreToCount(save)
     }
@@ -147,7 +152,7 @@ internal class SharedCpuBackdrop(source: BlurTargetGroup, private val radius: Fl
     val frame = frame ?: return
     if (!frame.hasOutput) return
     val source = source.get() ?: return
-    paint.alpha = (source.alpha * 255).roundToInt()
+    paint.alpha = if (frame.opaque) 255 else (source.alpha * 255).roundToInt()
     // Only the member's part of the output, with a texel around it for the filtering.
     val scale = frame.scale
     val memberX = -offsetX(member)

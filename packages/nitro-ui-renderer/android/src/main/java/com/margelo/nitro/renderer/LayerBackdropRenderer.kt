@@ -50,6 +50,7 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
   private var sourceLeft = 0
   private var sourceTop = 0
   private var sourceRevision = 0
+  private var sourceUnderlay = 0
 
   /** How many blur views draw this chain. See [SharedBackdrop]. */
   var drawers = 1
@@ -97,6 +98,7 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
     val key = LayerChain.Key(plan, horizontal.texels, vertical.texels, parameters.axis)
     if (current == null || current.key != key) {
       current = LayerChain.build(host.context, key, source)
+      current.capture.underlay = source.underlayColor
       if (holder.parent == null) host.overlay.add(holder)
       holder.show(current.top)
       chain = current
@@ -107,10 +109,13 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
     // Before Android 12, HWUI damages a layer only the first time it meets a changed node in a frame, and the
     // window meets the source first. Re-recording the capture, a single drawRenderNode op, damages the chain.
     val matrix = source.matrix
+    val underlay = source.underlayColor
     if (source.drawingRevision != sourceRevision || source.alpha != sourceAlpha || source.left != sourceLeft || source.top != sourceTop ||
-        matrix != sourceMatrix) {
+        matrix != sourceMatrix || underlay != sourceUnderlay) {
       sourceRevision = source.drawingRevision
       sourceAlpha = source.alpha
+      sourceUnderlay = underlay
+      current.capture.underlay = underlay
       sourceLeft = source.left
       sourceTop = source.top
       sourceMatrix.set(matrix)
@@ -618,6 +623,9 @@ private class CaptureLayer(context: Context, width: Int, height: Int) : ChainLay
   private var scaleX = 1f
   private var scaleY = 1f
 
+  /** The opaque colour the capture starts from, see [BackdropUnderlay], or 0. Set before the capture is invalidated. */
+  var underlay = 0
+
   init {
     clipChildren = false
   }
@@ -639,6 +647,8 @@ private class CaptureLayer(context: Context, width: Int, height: Int) : ChainLay
 
   override fun dispatchDraw(canvas: Canvas) {
     val source = source ?: return
+    // The window never reaches past the source, so the colour fills exactly what the source covers.
+    if (underlay != 0) canvas.drawColor(underlay)
     val save = canvas.save()
     canvas.scale(scaleX, scaleY)
     canvas.translate(-originX, -originY)

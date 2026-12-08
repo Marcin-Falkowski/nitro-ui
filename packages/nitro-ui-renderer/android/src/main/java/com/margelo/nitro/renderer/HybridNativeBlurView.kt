@@ -3,6 +3,7 @@ package com.margelo.nitro.renderer
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.RenderNode
@@ -341,6 +342,8 @@ private class EffectBackdropRenderer {
   private val inverse = Matrix()
   private var sourceAlpha = 0f
   private var sourceRevision = 0
+  private var underlay = 0
+  private val underlayPaint = Paint()
   private var lastSource: RenderNode? = null
   private var parameters: BackdropParameters? = null
   private var needsRecording = true
@@ -363,9 +366,11 @@ private class EffectBackdropRenderer {
     // https://android.googlesource.com/platform/frameworks/base/+/f49068f09485c1d50d7398242c1caf08b6a4978f
     // (issue 199242895).
     if (changed && Build.VERSION.SDK_INT == 31) parameters = null
-    if (lastSource === sourceNode && sourceAlpha == alpha && sourceToBlur == nextTransform) return changed
+    val nextUnderlay = source.underlayColor
+    if (lastSource === sourceNode && sourceAlpha == alpha && sourceToBlur == nextTransform && underlay == nextUnderlay) return changed
     lastSource = sourceNode
     sourceAlpha = alpha
+    underlay = nextUnderlay
     sourceToBlur.set(nextTransform)
     needsRecording = true
     return true
@@ -392,6 +397,11 @@ private class EffectBackdropRenderer {
         recording.translate(padding.toFloat(), padding.toFloat())
         recording.scale(1f / ratio, 1f / ratio)
         recording.concat(sourceToBlur)
+        // The effect blurs the source over the colour under it on screen, see BackdropUnderlay.
+        if (underlay != 0) {
+          underlayPaint.color = underlay
+          recording.drawRect(0f, 0f, target.width.toFloat(), target.height.toFloat(), underlayPaint)
+        }
         val opacityLayer = if (sourceAlpha < 1f) {
           recording.saveLayerAlpha(0f, 0f, target.width.toFloat(), target.height.toFloat(), (sourceAlpha * 255).toInt())
         } else 0
