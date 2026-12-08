@@ -15,6 +15,8 @@ import androidx.annotation.RequiresApi
 import java.lang.ref.WeakReference
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.round
 
 class HybridNativeBlurView
 private constructor(
@@ -347,7 +349,11 @@ private class EffectBackdropRenderer {
   private val underlayPaint = Paint()
   private val nodeBounds = RectF()
   private val sourceRect = RectF()
+  private val alignedSource = RectF()
+  private val recordedSource = RectF()
   private val sampledSource = RectF()
+  private val alignX = PixelAlignment()
+  private val alignY = PixelAlignment()
   private var lastSource: RenderNode? = null
   private var parameters: BackdropParameters? = null
   private var needsRecording = true
@@ -392,9 +398,17 @@ private class EffectBackdropRenderer {
     sourceRect.set(0f, 0f, target.width.toFloat(), target.height.toFloat())
     sourceToBlur.mapRect(sourceRect)
     sourceRect.set(sourceRect.left / ratio + padding, sourceRect.top / ratio + padding, sourceRect.right / ratio + padding, sourceRect.bottom / ratio + padding)
+    // A node pixel that the source covers only in part would mix the colour under the source into its edge, which the
+    // blur then repeats. Where the source ends inside the node, the node's pixels therefore end with it.
+    val extentX = (width + padding * 2).toFloat()
+    val extentY = (height + padding * 2).toFloat()
+    alignX.fit(sourceRect.left, sourceRect.right, extentX)
+    alignY.fit(sourceRect.top, sourceRect.bottom, extentY)
+    alignedSource.set(alignX.map(sourceRect.left), alignY.map(sourceRect.top), alignX.map(sourceRect.right), alignY.map(sourceRect.bottom))
+    if (alignedSource != recordedSource) needsRecording = true
     // A progressive blur samples only within the source, so its effect changes when the source moves.
-    if (parameters != next || !next.isUniform && sampledSource != sourceRect) {
-      sampledSource.set(sourceRect)
+    if (parameters != next || !next.isUniform && sampledSource != alignedSource) {
+      sampledSource.set(alignedSource)
       node.setRenderEffect(createBackdropEffect(next.axis, next.start, next.end, ratio, padding, width, height, sampledSource))
       parameters = next
       needsRecording = true
@@ -403,17 +417,20 @@ private class EffectBackdropRenderer {
     if (needsRecording || !node.hasDisplayList()) {
       // A uniform blur repeats the edge of its input. Ending the input where the source ends extends the source's
       // edge pixels, where a larger input would fade into the transparent area beyond the source.
-      nodeBounds.set(0f, 0f, (width + padding * 2).toFloat(), (height + padding * 2).toFloat())
-      if (next.isUniform && !nodeBounds.intersect(sourceRect)) nodeBounds.setEmpty()
+      nodeBounds.set(0f, 0f, extentX, extentY)
+      if (next.isUniform && !nodeBounds.intersect(alignedSource)) nodeBounds.setEmpty()
+      recordedSource.set(alignedSource)
       val left = floor(nodeBounds.left).toInt()
       val top = floor(nodeBounds.top).toInt()
       node.setPosition(left, top, ceil(nodeBounds.right).toInt(), ceil(nodeBounds.bottom).toInt())
       val recording = node.beginRecording()
       try {
         // The effect blurs the source over the colour under it on screen, see BackdropUnderlay. A uniform input ends
-        // where the source does, to within a reduced pixel that the colour fills too.
+        // where the source does.
         if (underlay != 0 && next.isUniform) recording.drawColor(underlay)
-        recording.translate((padding - left).toFloat(), (padding - top).toFloat())
+        recording.translate(alignX.offset - left, alignY.offset - top)
+        recording.scale(alignX.scale, alignY.scale)
+        recording.translate(padding.toFloat(), padding.toFloat())
         recording.scale(1f / ratio, 1f / ratio)
         recording.concat(sourceToBlur)
         if (underlay != 0 && !next.isUniform) {
@@ -434,7 +451,41 @@ private class EffectBackdropRenderer {
     val save = canvas.save()
     canvas.scale(ratio, ratio)
     canvas.translate(-padding.toFloat(), -padding.toFloat())
+    canvas.scale(1f / alignX.scale, 1f / alignY.scale)
+    canvas.translate(-alignX.offset, -alignY.offset)
     canvas.drawRenderNode(node)
     canvas.restoreToCount(save)
   }
+}
+
+/**
+ * Maps one axis of the blur node, `x * scale + offset`, so that the source's edges inside the node fall on whole
+ * pixels. One edge only moves, by at most half a pixel; with both edges inside, the node also scales by less than
+ * half a pixel over the source's extent. The blur view draws the node back through the inverse, so the content stays
+ * where it is.
+ */
+private class PixelAlignment {
+  var scale = 1f
+    private set
+  var offset = 0f
+    private set
+
+  fun fit(start: Float, end: Float, extent: Float) {
+    scale = 1f
+    offset = 0f
+    val startInside = start > 0f
+    val endInside = end < extent
+    if (startInside && endInside) {
+      val first = round(start)
+      val last = first + max(1f, round(end - start))
+      scale = (last - first) / (end - start)
+      offset = first - start * scale
+    } else if (startInside) {
+      offset = round(start) - start
+    } else if (endInside) {
+      offset = round(end) - end
+    }
+  }
+
+  fun map(value: Float) = value * scale + offset
 }
