@@ -251,7 +251,9 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
     val start = (options.startRadius * density).coerceIn(0.0, 150.0).toFloat()
     val end = (options.endRadius * density).coerceIn(0.0, 150.0).toFloat()
     if (start == 0f && end == 0f) return null
-    return BackdropParameters(options.axis, start, end, width, height)
+    // The axis only matters for a progressive blur. One value for uniform blur keeps views that share a radius on one
+    // chain and one CPU bitmap.
+    return BackdropParameters(if (start == end) BlurAxis.VERTICAL else options.axis, start, end, width, height)
   }
 
   private fun clipBackdrop(canvas: Canvas) {
