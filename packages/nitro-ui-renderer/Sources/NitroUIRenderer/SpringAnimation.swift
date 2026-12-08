@@ -14,7 +14,7 @@ final class SpringAnimation: KeyboardAnimation {
   private let a: Double
   private let b: Double
 
-  init(animation: CASpringAnimation, fromValue: Double, toValue: Double, timestamp: CFTimeInterval) {
+  init(animation: CASpringAnimation, fromValue: Double, toValue: Double) {
     let stiffness = Double(animation.stiffness)
     let damping = Double(animation.damping)
     let mass = Double(animation.mass)
@@ -35,7 +35,7 @@ final class SpringAnimation: KeyboardAnimation {
       b = v0 + omega0 * x0
     }
 
-    super.init(animation: animation, fromValue: fromValue, toValue: toValue, timestamp: timestamp)
+    super.init(animation: animation, fromValue: fromValue, toValue: toValue)
   }
 
   override func valueAt(time: Double) -> Double {

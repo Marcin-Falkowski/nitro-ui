@@ -8,7 +8,7 @@ final class TimingAnimation: KeyboardAnimation {
   private let p1: CGPoint
   private let p2: CGPoint
 
-  init(animation: CABasicAnimation, fromValue: Double, toValue: Double, timestamp: CFTimeInterval) {
+  init(animation: CABasicAnimation, fromValue: Double, toValue: Double) {
     // Without a timing function both control points stay at the origin, which is a linear curve.
     var first: [Float] = [0, 0]
     var second: [Float] = [0, 0]
@@ -18,7 +18,7 @@ final class TimingAnimation: KeyboardAnimation {
     p2 = CGPoint(x: CGFloat(second[0]), y: CGFloat(second[1]))
     duration = animation.duration
 
-    super.init(animation: animation, fromValue: fromValue, toValue: toValue, timestamp: timestamp)
+    super.init(animation: animation, fromValue: fromValue, toValue: toValue)
   }
 
   override func valueAt(time: Double) -> Double {
@@ -27,15 +27,6 @@ final class TimingAnimation: KeyboardAnimation {
     let t = findT(target: fraction) { $0.x }
     let progress = bezier(t: t) { $0.y }
     return fromValue + (toValue - fromValue) * progress
-  }
-
-  override func timingAt(value: Double) -> Double {
-    guard toValue != fromValue else { return 0 }
-    let progress = (value - fromValue) / (toValue - fromValue)
-    let clamped = max(min(progress, 1), 0)
-    let t = findT(target: clamped) { $0.y }
-    let fraction = bezier(t: t) { $0.x }
-    return fraction * duration / speed
   }
 
   private func bezier(t: CGFloat, component: (CGPoint) -> CGFloat) -> CGFloat {
