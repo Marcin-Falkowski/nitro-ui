@@ -64,18 +64,17 @@ internal class CpuBackdropRenderer {
     val canvas = next.canvas
     next.capture.eraseColor(Color.TRANSPARENT)
     val save = canvas.save()
-    try {
+    val drawn = try {
       canvas.translate(next.padding.toFloat(), next.padding.toFloat())
       canvas.scale(1f / next.scale, 1f / next.scale)
       canvas.concat(transform)
-      source.draw(canvas)
-    } catch (error: IllegalArgumentException) {
-      // A software canvas cannot draw hardware-only bitmap resources.
-      if (error.message?.contains("hardware bitmap", ignoreCase = true) != true) throw error
-      next.hasOutput = false
-      return hadOutput
+      drawCapture(canvas, source)
     } finally {
       canvas.restoreToCount(save)
+    }
+    if (!drawn) {
+      next.hasOutput = false
+      return hadOutput
     }
     next.applyBlur()
     return true
@@ -149,4 +148,22 @@ internal class CpuBlurFrame(val parameters: BackdropParameters, val scale: Float
       return maxOf(2f, (maxOf(width, height) + reach * 2f) / 320f)
     }
   }
+}
+
+/**
+ * Draws `source` into the software canvas of a CPU capture. Returns false when the source holds something a software
+ * canvas cannot draw, such as a hardware bitmap, a render node, a runtime shader or a shadow: that costs the blur for
+ * this capture and never the app.
+ */
+internal fun drawCapture(canvas: Canvas, source: View): Boolean {
+  try {
+    source.draw(canvas)
+  } catch (error: IllegalArgumentException) {
+    return false
+  } catch (error: IllegalStateException) {
+    return false
+  } catch (error: UnsupportedOperationException) {
+    return false
+  }
+  return true
 }

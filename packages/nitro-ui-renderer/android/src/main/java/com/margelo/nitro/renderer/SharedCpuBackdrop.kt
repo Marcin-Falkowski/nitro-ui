@@ -110,20 +110,19 @@ internal class SharedCpuBackdrop(source: BlurTargetGroup, private val radius: Fl
     val canvas = next.canvas
     next.capture.eraseColor(Color.TRANSPARENT)
     val save = canvas.save()
-    try {
+    val drawn = try {
       canvas.translate(next.padding.toFloat(), next.padding.toFloat())
       canvas.scale(1f / next.scale, 1f / next.scale)
       canvas.translate(-area.left, -area.top)
       canvas.concat(sourceToHost)
-      source.draw(canvas)
-    } catch (error: IllegalArgumentException) {
-      // A software canvas cannot draw hardware-only bitmap resources.
-      if (error.message?.contains("hardware bitmap", ignoreCase = true) != true) throw error
+      drawCapture(canvas, source)
+    } finally {
+      canvas.restoreToCount(save)
+    }
+    if (!drawn) {
       next.hasOutput = false
       invalidateMembers()
       return
-    } finally {
-      canvas.restoreToCount(save)
     }
     next.applyBlur(area.width(), area.height())
     invalidateMembers()
