@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -296,7 +297,7 @@ private class LayerChain(
   private val origin: Float,
   /** Size of a top texel in capture texels. */
   private val topTexel: Float,
-  /** How much the same-size passes enlarged the image: each one draws at [UNIT] around the layer's origin. */
+  /** How much the same-size passes enlarged the image in all: each one draws at [UNIT] or its inverse around the layer's origin. */
   private val drift: Float,
   private val masks: List<Mask>,
 ) {
@@ -358,33 +359,43 @@ private class LayerChain(
       var chain: ChainLayer = capture
       var texel = 1f
       var origin = 0f
-      var sameSizePasses = 0
+      var drift = 1f
       // The image each level contributes to a progressive mix, and its grid offset in capture texels.
       val levelOutput = ArrayList<ChainLayer>()
       val levelOrigin = ArrayList<Float>()
       // Moves the child up and left by `amount` texels: output texel i reads child texel i + amount.
-      fun shifted(amount: Float): ChainLayer {
-        sameSizePasses++
-        chain = FilterLayer(context, chain, chain.fixedWidth, chain.fixedHeight, 1f, amount)
+      fun shifted(amount: Float) {
+        val layer = FilterLayer(context, chain, chain.fixedWidth, chain.fixedHeight, 1f, amount)
+        drift *= layer.childScale
+        chain = layer
         origin += amount * texel
-        return chain
       }
+      val route = if (plan.levelSigmas == null) UniformRoute.of(plan) else null
       for (level in 1..plan.levels) {
-        if (plan.prefilter >= 1) shifted(HALF)
-        if (plan.prefilter >= 2) shifted(-HALF)
+        if (route != null) {
+          shifted(route.prefilters[level - 1] * HALF)
+        } else {
+          shifted(HALF)
+          shifted(-HALF)
+        }
         levelOutput += chain
         levelOrigin += origin
-        // After one half-texel box the 2 x 2 box is centered on a texel, half a texel off the coarse grid.
-        // Pair it the other way on the last level so the offsets nearly cancel.
-        val pairing = if (plan.prefilter == 1 && level == plan.levels) -2f * HALF else 0f
+        val pairing = (route?.pairings?.get(level - 1) ?: 0) * 2f * HALF
         chain = FilterLayer(context, chain, chain.fixedWidth / 2, chain.fixedHeight / 2, 0.5f, pairing)
         origin += pairing * texel
         texel *= 2f
       }
       levelOutput += chain
       levelOrigin += origin
-      // Alternate directions so that the combined kernel stays symmetric and centered.
-      for (pass in 0 until plan.passes) shifted(if (pass % 2 == 0) plan.shift else -plan.shift)
+      if (route != null) {
+        // The top layer must start where the capture does. Where the captured area ends at the source's edge,
+        // an offset grid would leave a strip of the area without blur.
+        val (even, odd) = route.passAmplitudes(-origin / texel)
+        for (pass in 0 until plan.passes) shifted(if (pass % 2 == 0) even else odd)
+      } else {
+        // Pairs of opposite shifts leave the coarse grid where it was, registered with the other levels.
+        for (pass in 0 until plan.passes) shifted(if (pass % 2 == 0) plan.shift else -plan.shift)
+      }
 
       val masks = ArrayList<Mask>()
       val sigmas = plan.levelSigmas
@@ -401,7 +412,7 @@ private class LayerChain(
         if (plan.passes > 0) {
           masks += Mask(chain, sigmas[levels], maxOf(sigmas[levels], reachedSigma(plan, sigmas)), texel)
           chain = MixLayer(context, chain, levelOutput[levels], 1f, (origin - levelOrigin[levels]) / texel)
-          sameSizePasses++
+          drift *= UNIT
         }
         masks += Mask(chain, below(levels), sigmas[levels], texel)
         for (level in levels - 1 downTo 0) {
@@ -413,7 +424,7 @@ private class LayerChain(
       val top = chain
       top.pivotX = 0f
       top.pivotY = 0f
-      return LayerChain(key, capture, top, origin, texel, UNIT.pow(sameSizePasses), masks)
+      return LayerChain(key, capture, top, origin, texel, drift, masks)
     }
 
     /** The sigma, in pixels, that the whole progressive chain reaches at its coarsest level. */
@@ -425,15 +436,98 @@ private class LayerChain(
   }
 }
 
-/** Just under half a texel, so that the last row and column of a shifted layer stay covered. */
-private const val HALF = 0.4995f
+/**
+ * The directions of a uniform chain, chosen so that its top layer's grid starts where the capture does. A
+ * half-texel prefilter filters alike in either direction, and a halving can pair each texel with the one before
+ * it or the one after it. Both choices only move the grid. The levels end an odd number of half texels off,
+ * and the coarse passes take the grid back with slightly different amplitudes up and down.
+ */
+private class UniformRoute(
+  private val plan: LayerPlan,
+  /** Direction of each level's prefilter, 1 or -1. */
+  val prefilters: IntArray,
+  /** Each level's pairing in whole finer texels, -1, 0 or 1. */
+  val pairings: IntArray,
+) {
+  /**
+   * Amplitudes of the even passes (up and left) and the odd passes (down and right) that move the grid by `sum`
+   * coarse texels in all, at the variance of the plan's passes. Where the passes cannot reach both, they keep
+   * the sum and give up a little variance.
+   */
+  fun passAmplitudes(sum: Float): Pair<Float, Float> {
+    val up = (plan.passes + 1) / 2
+    val down = plan.passes / 2
+    // A single pass cannot cancel anything. It is only planned at full size for a sigma of about half a pixel,
+    // where it moves the grid by less than half a pixel.
+    if (down == 0) return Pair(plan.shift, 0f)
+    val variance = plan.passes * plan.shift * (1f - plan.shift)
+    // With amplitudes a up and b down: up * a - down * b = sum and up * a(1 - a) + down * b(1 - b) = variance.
+    // The smaller root keeps both amplitudes below the vertex at about half a texel.
+    val qa = up.toFloat() * (up + down)
+    val qb = -2f * up * (down + sum)
+    val qc = down * sum + sum * sum + variance * down
+    val discriminant = qb * qb - 4f * qa * qc
+    var a = if (discriminant >= 0f) (-qb - sqrt(discriminant)) / (2f * qa) else -qb / (2f * qa)
+    var b = (up * a - sum) / down
+    if (b > HALF) {
+      b = HALF
+      a = (sum + down * b) / up
+    }
+    if (a > HALF) {
+      a = HALF
+      b = (up * a - sum) / down
+    }
+    return Pair(a.coerceIn(-HALF, HALF), -b.coerceIn(-HALF, HALF))
+  }
+
+  companion object {
+    fun of(plan: LayerPlan): UniformRoute {
+      val levels = plan.levels
+      val up = (plan.passes + 1) / 2
+      val down = plan.passes / 2
+      // Shifts up and left draw at UNIT and shifts down and right at its inverse. Balance them, so that the last
+      // layer stays as large as the captured area.
+      var balance = up - down
+      val prefilters = IntArray(levels) {
+        val direction = if (balance > 0) -1 else 1
+        balance += direction
+        direction
+      }
+      val pairings = IntArray(levels)
+      if (levels == 0) return UniformRoute(plan, prefilters, pairings)
+      // In half texels: the offset of the prefilters, and the one that the passes cancel at equal amplitudes.
+      var prefiltered = 0
+      for (level in 0 until levels) prefiltered += prefilters[level] shl level
+      val natural = -(up - down) * plan.shift * (1 shl levels) / HALF
+      val nearestOdd = 2 * floor(natural / 2f).toInt() + 1
+      // Pair the rest from the coarsest level down.
+      var rest = (nearestOdd - prefiltered) / 2
+      for (level in levels - 1 downTo 0) {
+        val texels = 1 shl level
+        val pairing = floor(rest.toFloat() / texels + 0.5f).toInt().coerceIn(-1, 1)
+        pairings[level] = pairing
+        rest -= pairing * texels
+      }
+      return UniformRoute(plan, prefilters, pairings)
+    }
+  }
+}
+
+/**
+ * Half a texel, less a margin. A shift down or right moves the layer's top or left edge in by this much. At
+ * 0.4995 the first row of such a layer came out transparent on the Android 9 and 12 emulators and on a Redmi
+ * Note 5 (Adreno 509), while its first column stayed covered, and the blur spread that row into a fade along
+ * the top of the area. At 0.49 the row is covered.
+ */
+private const val HALF = 0.49f
 
 /**
  * Scale used where a layer is drawn at its own size. Android 8 snaps a layer to whole pixels and samples it
  * with GL_NEAREST when its transform is a pure translation (GlopBuilder::setModelViewOffsetRectSnap), which
  * would turn a half-texel shift into no filter at all. Any scale other than exactly 1 keeps bilinear
- * sampling. Each such draw enlarges the image by this factor around the layer's origin. The chain undoes that
- * where it draws its last layer, so that a large chain stays registered with the content.
+ * sampling. A shift up and left draws at this factor, so that the layer's far edge stays covered, and a shift
+ * down and right at its inverse. Both scale around the layer's origin. The chain undoes what is left where it
+ * draws its last layer, so that a large chain stays registered with the content.
  */
 private const val UNIT = 1f + 1f / 8192f
 
@@ -542,11 +636,18 @@ private class FilterLayer(
   private val scale: Float,
   private val shift: Float,
 ) : ChainLayer(context, width, height) {
+  /** The scale the child is drawn at. */
+  val childScale = when {
+    scale != 1f -> scale
+    shift >= 0f -> UNIT
+    else -> 1f / UNIT
+  }
+
   init {
     child.pivotX = 0f
     child.pivotY = 0f
-    child.scaleX = if (scale == 1f) UNIT else scale
-    child.scaleY = if (scale == 1f) UNIT else scale
+    child.scaleX = childScale
+    child.scaleY = childScale
     addView(child, LayoutParams(child.fixedWidth, child.fixedHeight))
   }
 
