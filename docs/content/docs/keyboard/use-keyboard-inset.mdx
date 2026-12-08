@@ -17,7 +17,7 @@ To detect how much of a NitroUI screen's safe area the visible keyboard frame co
 
 Move the layout props that depend on the keyboard into the function you pass to `useKeyboardLayout`, and spread its result into the view's `layout`. Keep the other props next to the spread.
 
-Replace `safeArea.bottom + inset` with `Math.max(safeArea.bottom, keyboard.height)`. The inset counts only the part of the keyboard that covers the safe area, while `height` is measured from the bottom edge of the screen.
+The function can compute its props from the keyboard in any way, and no particular formula is required. The example below uses `Math.max` only to keep what the old code did: `useKeyboardInset` returned how far the keyboard reaches above the bottom safe area, while `keyboard.height` is measured from the bottom edge of the screen. So `safeArea.bottom + inset` equals `Math.max(safeArea.bottom, keyboard.height)`.
 
 This screen keeps a text field above the keyboard. Before:
 
@@ -75,7 +75,7 @@ export function MessageComposer() {
 
 Move the style props that depend on the keyboard into the function as well, and spread its result into the view's `style`. One result can carry layout and style props and go to `layout` and `style` alike. The [`useKeyboardLayout` page](/docs/keyboard/use-keyboard-layout#change-style-with-the-keyboard) lists the style props that can follow the keyboard.
 
-Where the old code used the inset on its own, use `Math.max(0, keyboard.height - safeArea.bottom)`.
+Where the old code used the inset on its own, `Math.max(0, keyboard.height - safeArea.bottom)` gives the same value.
 
 This hint fades out as the keyboard covers the safe area. Before:
 
