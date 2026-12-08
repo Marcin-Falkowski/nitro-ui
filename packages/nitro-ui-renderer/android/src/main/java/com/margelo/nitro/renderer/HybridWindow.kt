@@ -1,5 +1,6 @@
 package com.margelo.nitro.renderer
 
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -13,6 +14,9 @@ private constructor(
   private val controller: HybridViewController,
 ) : HybridWindowSpec() {
   private var isSplashScreenHeld = false
+  private var splashScreenHiddenAt = 0L
+  private var splashScreenReleased = false
+  private val releaseSplashScreen = Runnable { controller.rootState.view.invalidate() }
   private val showOnStart = LifecycleEventObserver { _, event ->
     if (event == Lifecycle.Event.ON_START) makeKeyAndVisible()
   }
@@ -26,13 +30,27 @@ private constructor(
 
   override fun hideSplashScreen() {
     isSplashScreenHeld = false
+    startSplashScreenWait()
+  }
+
+  private fun startSplashScreenWait() {
+    if (splashScreenHiddenAt != 0L) return
+    splashScreenHiddenAt = SystemClock.uptimeMillis()
+    // A vetoed draw is not retried by itself, so schedule one for when the wait ends.
+    controller.rootState.view.postDelayed(releaseSplashScreen, SPLASH_LAYOUT_WAIT_MS)
   }
 
   fun shouldKeepSplashScreen(): Boolean {
     if (isSplashScreenHeld) return true
+    if (splashScreenReleased) return false
+    startSplashScreenWait()
     val view = controller.rootState.view
-    if (view.isAttachedToWindow == false || view.isLaidOut == false) return true
-    return hasPendingLayout(view)
+    // A descendant that keeps requesting layout must not hold the starting window forever.
+    val timedOut = SystemClock.uptimeMillis() - splashScreenHiddenAt >= SPLASH_LAYOUT_WAIT_MS
+    if (timedOut == false && (view.isAttachedToWindow == false || view.isLaidOut == false || hasPendingLayout(view))) return true
+    splashScreenReleased = true
+    view.removeCallbacks(releaseSplashScreen)
+    return false
   }
 
   private fun hasPendingLayout(view: View): Boolean {
@@ -82,6 +100,8 @@ private constructor(
   }
 
   companion object : HybridWindowSpec.Companion {
+    private const val SPLASH_LAYOUT_WAIT_MS = 500L
+
     override fun constructor(
       scene: HybridWindowSceneSpec,
       rootViewController: HybridViewControllerSpec,

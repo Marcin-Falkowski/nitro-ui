@@ -108,12 +108,13 @@ Application.registerRoot((scene) => {
 ```
 
 If startup waits for data, call `hideSplashScreen()` when the ready or error UI
-has committed instead. There is no timer or minimum duration.
+has committed instead. There is no minimum duration.
 
 On Android, `NitroActivity` uses AndroidX SplashScreen to retain the system starting
 window. After `hideSplashScreen()`, drawing stays blocked until the native root and
-queued List cell layouts are ready. JavaScript, layout and posted cell work continue
-while the starting window is visible. The first content frame then replaces it;
+queued List cell layouts are ready, for at most 500 ms. A descendant that keeps
+requesting layout does not hold the starting window longer than that. JavaScript,
+layout and posted cell work continue while the starting window is visible. The first content frame then replaces it;
 there is no second splash overlay. Android controls its own exit transition.
 This applies only to initial startup, not runtime reload or later calls after the
 first content draw.
