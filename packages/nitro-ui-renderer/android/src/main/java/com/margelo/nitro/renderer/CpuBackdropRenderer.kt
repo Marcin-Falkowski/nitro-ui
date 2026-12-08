@@ -48,6 +48,8 @@ internal class CpuBackdropRenderer {
         previousRevision == source.drawingRevision && previousTransform == transform) {
       return alphaChanged
     }
+    // Read before `next`, which can be the same frame, is changed.
+    val hadOutput = previous?.hasOutput == true
     previousSource = WeakReference(source)
     previousRevision = source.drawingRevision
     previousTransform.set(transform)
@@ -71,7 +73,7 @@ internal class CpuBackdropRenderer {
       // A software canvas cannot draw hardware-only bitmap resources.
       if (error.message?.contains("hardware bitmap", ignoreCase = true) != true) throw error
       next.hasOutput = false
-      return previous?.hasOutput == true
+      return hadOutput
     } finally {
       canvas.restoreToCount(save)
     }
