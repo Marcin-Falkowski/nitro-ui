@@ -137,6 +137,11 @@ internal class SharedCpuBackdrop(source: BlurTargetGroup, private val radius: Fl
     const val SLACK = 64
   }
 
+  /** The offset of the shared area from `member`. It changes when the member moves within an unchanged area. */
+  fun offsetX(member: View): Float = capturedArea.left - member.left - member.translationX
+
+  fun offsetY(member: View): Float = capturedArea.top - member.top - member.translationY
+
   /** Draws the blurred backdrop in `member`'s coordinates. */
   fun draw(canvas: Canvas, member: View) {
     val frame = frame ?: return
@@ -145,8 +150,8 @@ internal class SharedCpuBackdrop(source: BlurTargetGroup, private val radius: Fl
     paint.alpha = (source.alpha * 255).roundToInt()
     // Only the member's part of the output, with a texel around it for the filtering.
     val scale = frame.scale
-    val memberX = member.left + member.translationX - capturedArea.left
-    val memberY = member.top + member.translationY - capturedArea.top
+    val memberX = -offsetX(member)
+    val memberY = -offsetY(member)
     part.set(
       (floor(memberX / scale).toInt() + frame.padding - 1).coerceIn(0, frame.width),
       (floor(memberY / scale).toInt() + frame.padding - 1).coerceIn(0, frame.height),

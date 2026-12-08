@@ -64,8 +64,13 @@ internal class SharedBackdrop(source: BlurTargetGroup, private val radius: Float
     return true
   }
 
+  /** The offset `member` draws the chain at. It changes when the member moves within an unchanged area. */
+  fun offsetX(member: View): Float = area.left - member.left - member.translationX
+
+  fun offsetY(member: View): Float = area.top - member.top - member.translationY
+
   /** Draws the blurred backdrop in `member`'s coordinates. */
   fun draw(canvas: Canvas, member: View, drawChild: (View) -> Unit) {
-    renderer.draw(canvas, area.left - member.left - member.translationX, area.top - member.top - member.translationY, drawChild)
+    renderer.draw(canvas, offsetX(member), offsetY(member), drawChild)
   }
 }

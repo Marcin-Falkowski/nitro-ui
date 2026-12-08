@@ -59,6 +59,9 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
   private var shared: SharedBackdrop? = null
   private var sharedCpu: SharedCpuBackdrop? = null
   private var cpu: CpuBackdropRenderer? = null
+  /** Where this view last drew a shared output, relative to the shared area. A translation does not record it again. */
+  private var drawnX = Float.NaN
+  private var drawnY = Float.NaN
   private var observer: ViewTreeObserver? = null
   private val clip = Path()
   private val bounds = RectF()
@@ -122,7 +125,11 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
         invalidate()
       }
       // The chain needs every layer to fit into a texture.
-      if (!backdrop.update(source, options, maximumLayerSize)) next = BackdropPath.CPU
+      if (!backdrop.update(source, options, maximumLayerSize)) {
+        next = BackdropPath.CPU
+      } else if (backdrop.offsetX(this) != drawnX || backdrop.offsetY(this) != drawnY) {
+        invalidate()
+      }
     } else if (next == BackdropPath.LAYERS) {
       if (leaveShared()) invalidate()
       val renderer = layers ?: LayerBackdropRenderer(this).also { layers = it }
@@ -156,6 +163,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
           invalidate()
         }
         backdrop.update(source, options)
+        if (backdrop.offsetX(this) != drawnX || backdrop.offsetY(this) != drawnY) invalidate()
       } else {
         val renderer = cpu ?: CpuBackdropRenderer().also { cpu = it }
         if (renderer.update(source, this, options)) invalidate()
@@ -184,6 +192,8 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
           BackdropPath.LAYERS -> {
             val backdrop = shared
             if (backdrop != null) {
+              drawnX = backdrop.offsetX(this)
+              drawnY = backdrop.offsetY(this)
               backdrop.draw(canvas, this) { drawChild(canvas, it, drawingTime) }
             } else {
               layers?.draw(canvas, 0f, 0f) { drawChild(canvas, it, drawingTime) }
@@ -191,7 +201,13 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
           }
           BackdropPath.CPU -> {
             val backdrop = sharedCpu
-            if (backdrop != null) backdrop.draw(canvas, this) else cpu?.draw(canvas, options)
+            if (backdrop != null) {
+              drawnX = backdrop.offsetX(this)
+              drawnY = backdrop.offsetY(this)
+              backdrop.draw(canvas, this)
+            } else {
+              cpu?.draw(canvas, options)
+            }
           }
           null -> Unit
         }
