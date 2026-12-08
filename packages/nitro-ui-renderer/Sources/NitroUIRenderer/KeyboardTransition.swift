@@ -1,9 +1,56 @@
 internal import Foundation
 internal import UIKit
 
+/// A layer property that style props set. A keyboard transition animates it through the values of its keyframes, the
+/// way it animates frames.
+enum KeyboardLayerProperty: String {
+  case opacity
+  case transform
+  case backgroundColor
+  case cornerRadius
+  case borderColor
+
+  fileprivate var animationKey: String { "NitroUIKeyboard.\(rawValue)" }
+
+  fileprivate func value(of layer: CALayer) -> LayerValue {
+    switch self {
+    case .opacity: return .number(CGFloat(layer.opacity))
+    case .transform: return .transform(layer.transform)
+    case .backgroundColor: return .color(layer.backgroundColor)
+    case .cornerRadius: return .number(layer.cornerRadius)
+    case .borderColor: return .color(layer.borderColor)
+    }
+  }
+}
+
+private enum LayerValue: Equatable {
+  case number(CGFloat)
+  case transform(CATransform3D)
+  case color(CGColor?)
+
+  static func == (lhs: LayerValue, rhs: LayerValue) -> Bool {
+    switch (lhs, rhs) {
+    case let (.number(lhs), .number(rhs)): return lhs == rhs
+    case let (.transform(lhs), .transform(rhs)): return CATransform3DEqualToTransform(lhs, rhs)
+    case let (.color(lhs), .color(rhs)): return lhs == rhs
+    default: return false
+    }
+  }
+
+  /// The value as a keyframe animation takes it. No color is a clear one.
+  var keyframe: Any {
+    switch self {
+    case let .number(value): return NSNumber(value: Double(value))
+    case let .transform(value): return NSValue(caTransform3D: value)
+    case let .color(value): return value ?? UIColor.clear.cgColor
+    }
+  }
+}
+
 /// One keyboard transition, divided into keyframes when the transition starts.
-/// JavaScript lays out once per keyframe before the keyboard moves, and the frames it leaves play back as keyframe
-/// animations that the render server runs, so they stay with the keyboard without further work on the main thread.
+/// JavaScript lays out and styles once per keyframe before the keyboard moves, and the frames and layer properties it
+/// leaves play back as keyframe animations that the render server runs, so they stay with the keyboard without further
+/// work on the main thread.
 final class KeyboardTransition {
   private static var current: KeyboardTransition?
   /// Until when views may still carry animations of the last transition.
@@ -19,6 +66,8 @@ final class KeyboardTransition {
   private var recordingIndex: Int?
   /// Frames that JavaScript's layout gave a view at each keyframe.
   private var recordings: [ObjectIdentifier: Recording] = [:]
+  /// Layer properties that JavaScript's style props gave a layer at each keyframe.
+  private var styleRecordings: [StyleRecording.Key: StyleRecording] = [:]
 
   private final class Recording {
     weak var view: UIView?
@@ -31,6 +80,26 @@ final class KeyboardTransition {
       self.view = view
       self.startPosition = startPosition
       self.startSize = startSize
+    }
+  }
+
+  private final class StyleRecording {
+    struct Key: Hashable {
+      let layer: ObjectIdentifier
+      let property: KeyboardLayerProperty
+    }
+
+    weak var view: UIView?
+    weak var layer: CALayer?
+    let property: KeyboardLayerProperty
+    let start: LayerValue
+    var values: [Int: LayerValue] = [:]
+
+    init(view: UIView, layer: CALayer, property: KeyboardLayerProperty, start: LayerValue) {
+      self.view = view
+      self.layer = layer
+      self.property = property
+      self.start = start
     }
   }
 
@@ -91,6 +160,17 @@ final class KeyboardTransition {
       }
       transition.animate(view.layer, positions: positions, sizes: sizes)
     }
+    for recording in transition.styleRecordings.values {
+      guard let view = recording.view, let layer = recording.layer, view.window != nil else { continue }
+      // A keyframe that did not set the property keeps the value of the keyframe before it.
+      var value = recording.start
+      var values: [LayerValue] = []
+      for index in transition.keyTimes.indices {
+        value = recording.values[index] ?? value
+        values.append(value)
+      }
+      transition.animate(layer, recording.property, values: values)
+    }
   }
 
   /// Applies a layout frame to `view`. While a transition records, the frame becomes a keyframe's value.
@@ -136,6 +216,50 @@ final class KeyboardTransition {
     recording.sizes[index] = layer.bounds.size
   }
 
+  /// Applies a style that sets `property` of `layer`, a layer of `view`. While a transition records, the property's
+  /// value becomes a keyframe's value.
+  static func apply(
+    _ property: KeyboardLayerProperty, of layer: CALayer, in view: UIView, _ set: () throws -> Void
+  ) rethrows {
+    let now = CACurrentMediaTime()
+    guard current != nil || now < followingUntil else {
+      try set()
+      return
+    }
+    let key = property.animationKey
+    let isFollowing = now < followingUntil && layer.animation(forKey: key) != nil
+    let value = property.value(of: layer)
+    guard let transition = current, !transition.keyTimes.isEmpty else {
+      try set()
+      // The style changed for another reason, or the keyboard moved without an animation:
+      // the values the property was following no longer lead to it.
+      if isFollowing, current != nil || property.value(of: layer) != value {
+        layer.removeAnimation(forKey: key)
+      }
+      return
+    }
+    // A property that still follows an earlier transition starts from where it is on screen.
+    let shown = isFollowing ? layer.presentation().map(property.value(of:)) : nil
+    // UIKit would otherwise add its own animation when this runs inside the keyboard's animation.
+    // `UIView.performWithoutAnimation` does the same, but its closure cannot throw.
+    let animationsEnabled = UIView.areAnimationsEnabled
+    UIView.setAnimationsEnabled(false)
+    defer { UIView.setAnimationsEnabled(animationsEnabled) }
+    try set()
+    guard let index = transition.recordingIndex else {
+      // A style outside the recording moved the property away from the values it was given.
+      if isFollowing, property.value(of: layer) != value {
+        layer.removeAnimation(forKey: key)
+      }
+      return
+    }
+    let identifier = StyleRecording.Key(layer: ObjectIdentifier(layer), property: property)
+    let recording = transition.styleRecordings[identifier]
+      ?? StyleRecording(view: view, layer: layer, property: property, start: shown ?? value)
+    transition.styleRecordings[identifier] = recording
+    recording.values[index] = property.value(of: layer)
+  }
+
   private static func stopFollowing(_ layer: CALayer) {
     layer.removeAnimation(forKey: positionKey)
     layer.removeAnimation(forKey: sizeKey)
@@ -154,7 +278,16 @@ final class KeyboardTransition {
     }
   }
 
-  private func keyframes(keyPath: String, values: [NSValue]) -> CAKeyframeAnimation {
+  /// Moves a layer property through one value per keyframe. Its model already holds the last of them.
+  private func animate(_ layer: CALayer, _ property: KeyboardLayerProperty, values: [LayerValue]) {
+    layer.removeAnimation(forKey: property.animationKey)
+    let model = property.value(of: layer)
+    guard values.contains(where: { $0 != model }) else { return }
+    let animation = keyframes(keyPath: property.rawValue, values: values.map(\.keyframe))
+    layer.add(animation, forKey: property.animationKey)
+  }
+
+  private func keyframes(keyPath: String, values: [Any]) -> CAKeyframeAnimation {
     let animation = CAKeyframeAnimation(keyPath: keyPath)
     animation.values = values
     animation.keyTimes = keyTimes

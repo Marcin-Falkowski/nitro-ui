@@ -160,6 +160,8 @@ function gapLength(axisGap: LayoutLength | undefined, gap: LayoutLength | undefi
 
 /** A view whose `layout` carries a keyboard layout binding. */
 class BoundLayout implements KeyboardBoundView {
+  readonly prop = 'layout'
+
   constructor(
     private readonly view: View,
     public binding: KeyboardLayoutBinding,
@@ -170,8 +172,9 @@ class BoundLayout implements KeyboardBoundView {
   ) {}
 
   update(keyboard: KeyboardGeometry): boolean {
-    // On top of the rendered props, so shorthands resolve as if React had rendered the result.
-    const next = { ...this.layout, ...this.binding.layout(keyboard) }
+    // On top of the rendered props, so shorthands resolve as if React had rendered the result. Style keys in the
+    // result change no layout field.
+    const next = { ...this.layout, ...this.binding.result(keyboard) }
     const changed = applyLayout(this.view, next, this.applied)
     this.applied = next
     return changed

@@ -11,6 +11,8 @@ export function TextInputScreen() {
   const keyboard = useKeyboardLayout((keyboard) => ({
     // The content rests on the safe area until the keyboard reaches it, then stays on top of the keyboard.
     paddingBottom: Math.max(insets.bottom, keyboard.height),
+    // Done editing is dimmed while there is no keyboard to dismiss, and brightens over the keyboard's first 100 pt.
+    opacity: 0.4 + 0.6 * Math.min(1, keyboard.height / 100),
   }))
   const [name, setName] = useState('HANNO')
   const [message, setMessage] = useState(initialMessage)
@@ -171,7 +173,7 @@ export function TextInputScreen() {
         />
         <Text
           layout={{ padding: 12 }}
-          style={{ background: 0x2454bfff, cornerRadius: 6 }}
+          style={{ background: 0x2454bfff, cornerRadius: 6, ...keyboard }}
           color="white"
           gestureRecognizers={[doneGesture]}
         >Done editing</Text>

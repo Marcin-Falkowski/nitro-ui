@@ -7,6 +7,7 @@ import type { StrictMap } from "./types/StrictMap";
 import { groupPropSetter, type PropSetter } from "./PropSetter";
 import { arePropArraysEqual } from "./utils/arePropArraysEqual";
 import { processColor } from "./ColorValue";
+import { keyboardLayoutBindingOf, keyboardLayoutKey, type KeyboardBoundView, type KeyboardGeometry, type KeyboardLayoutBinding, type KeyboardLayoutProps } from "./KeyboardLayoutBinding";
 
 type CommonStyleProps = Omit<SharedStyleProps, "background">;
 const StrictMap: StrictMap<keyof CommonStyleProps, PropSetter<View, CommonStyleProps, PropertyKey>> = Map;
@@ -252,7 +253,108 @@ export function applyStyleProps<TView extends View, Props extends object>(
   if (props === previousProps) {
     return;
   }
-  const nextProps: Partial<Props> = props ?? emptyStyleProps;
+  // Props from useKeyboardLayout follow the keyboard, now or until this update.
+  if ((props !== undefined && keyboardLayoutKey in props) || (previousProps !== undefined && keyboardLayoutKey in previousProps)) {
+    applyKeyboardStyleProps(view, props, previousProps, setters);
+    return;
+  }
+  applyStyle(view, props ?? emptyStyleProps, previousProps, setters);
+}
+
+/** A view whose `style` carries a keyboard layout binding. */
+class BoundStyle implements KeyboardBoundView {
+  readonly prop = "style";
+
+  constructor(
+    public binding: KeyboardLayoutBinding,
+    /** Gives the view the style of the last render with a result on top. */
+    public follow: (result: KeyboardLayoutProps) => void,
+    /** The result the view was last given. */
+    public result: KeyboardLayoutProps,
+  ) {}
+
+  update(keyboard: KeyboardGeometry): boolean {
+    const result = this.binding.result(keyboard);
+    this.follow(result);
+    this.result = result;
+    return false;
+  }
+}
+
+/** Views whose style props carry a keyboard layout binding. */
+const boundStyles = new Map<View, BoundStyle>();
+
+function applyKeyboardStyleProps<TView extends View, Props extends object>(
+  view: TView,
+  props: Props | undefined,
+  previousProps: Props | undefined,
+  setters: ReadonlyMap<keyof Props, PropSetter<TView, Partial<Props>>>,
+): void {
+  const binding = props === undefined ? undefined : keyboardLayoutBindingOf(props);
+  const bound = boundStyles.get(view);
+  // The keyboard may have changed the view since the last render.
+  let shown: Partial<Props> | undefined = previousProps;
+  if (bound !== undefined && previousProps !== undefined) {
+    shown = { ...previousProps, ...bound.result };
+  }
+  if (props === undefined || binding === undefined) {
+    detachKeyboardStyle(view);
+    applyStyle(view, props ?? emptyStyleProps, shown, setters);
+    return;
+  }
+  const follow = styleFollower(view, props, shown, setters);
+  if (bound === undefined) {
+    const added = new BoundStyle(binding, follow, {});
+    boundStyles.set(view, added);
+    binding.follower.add(added);
+    added.update(binding.follower.keyboard);
+    return;
+  }
+  if (binding.follower !== bound.binding.follower) {
+    bound.binding.follower.remove(bound);
+    binding.follower.add(bound);
+  }
+  bound.binding = binding;
+  bound.follow = follow;
+  bound.update(binding.follower.keyboard);
+}
+
+/** Gives `view` the rendered `style` with each result on top, starting from the style it shows. */
+function styleFollower<TView extends View, Props extends object>(
+  view: TView,
+  style: Props,
+  shown: Partial<Props> | undefined,
+  setters: ReadonlyMap<keyof Props, PropSetter<TView, Partial<Props>>>,
+): (result: KeyboardLayoutProps) => void {
+  let applied = shown;
+  return (result) => {
+    // Layout keys in the result have no style setter.
+    const next = { ...style, ...result };
+    if (applyStyle(view, next, applied, setters)) {
+      view.afterUpdate();
+    }
+    applied = next;
+  };
+}
+
+/** Stops styling `view` for the keyboard. */
+export function detachKeyboardStyle(view: View): void {
+  const bound = boundStyles.get(view);
+  if (bound === undefined) {
+    return;
+  }
+  boundStyles.delete(view);
+  bound.binding.follower.remove(bound);
+}
+
+/** Applies the props of `nextProps` that differ from `previousProps`. Returns whether any did. */
+function applyStyle<TView extends View, Props extends object>(
+  view: TView,
+  nextProps: Partial<Props>,
+  previousProps: Partial<Props> | undefined,
+  setters: ReadonlyMap<keyof Props, PropSetter<TView, Partial<Props>>>,
+): boolean {
+  let changed = false;
   let key: keyof Props;
   // A performance benchmark showed that Hermes favored scanning present keys
   // over Object.keys() allocations or checking every supported prop.
@@ -275,11 +377,12 @@ export function applyStyleProps<TView extends View, Props extends object>(
       continue;
     }
     setter(view, nextProps, key, previousProps);
+    changed = true;
   }
 
   // Apply removed style prop values next:
   if (previousProps == null) {
-    return;
+    return changed;
   }
   for (key in previousProps) {
     if (key in nextProps || previousProps[key] === undefined) {
@@ -292,5 +395,7 @@ export function applyStyleProps<TView extends View, Props extends object>(
     // we always pass the full style object
     // in this case the prop exists on the previousProps but not in nextProps, so the read here will be "undefined"
     setter(view, nextProps, key, previousProps);
+    changed = true;
   }
+  return changed;
 }

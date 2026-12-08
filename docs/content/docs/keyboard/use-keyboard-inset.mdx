@@ -1,9 +1,9 @@
 ---
 title: useKeyboardInset
-description: Deprecated. Use useKeyboardLayout to move a view with the keyboard.
+description: Deprecated. Use useKeyboardLayout to move or restyle a view with the keyboard.
 ---
 
-`useKeyboardInset` is deprecated. To move a view with the keyboard, use [`useKeyboardLayout`](/docs/keyboard/use-keyboard-layout). The [migration guide](#migration) below shows how.
+`useKeyboardInset` is deprecated. To move a view with the keyboard or change its style with it, use [`useKeyboardLayout`](/docs/keyboard/use-keyboard-layout). The [migration guide](#migration) below shows how.
 
 `useKeyboardInset` returns a new value on every frame while the keyboard moves, so the component renders on every frame of the transition. Those renders run on the main thread, and when the thread is busy the view falls behind the keyboard. `useKeyboardLayout` renders nothing while the keyboard moves. On iOS it hands the system the view's whole path before the keyboard starts to move, so the view keeps following the keyboard while the main thread is busy. On Android it lays the view out on every frame without rendering the component.
 
@@ -73,7 +73,40 @@ export function MessageComposer() {
 
 ### Style
 
-Values in `style`, such as an opacity or a transform, are not covered by `useKeyboardLayout` yet, so keep `useKeyboardInset` for them for now.
+Move the style props that depend on the keyboard into the function as well, and spread its result into the view's `style`. One result can carry layout and style props and go to `layout` and `style` alike. The [`useKeyboardLayout` page](/docs/keyboard/use-keyboard-layout#change-style-with-the-keyboard) lists the style props that can follow the keyboard.
+
+Where the old code used the inset on its own, use `Math.max(0, keyboard.height - safeArea.bottom)`.
+
+This hint fades out as the keyboard covers the safe area. Before:
+
+```tsx
+import { Text, useKeyboardInset } from 'nitro-ui-renderer'
+
+export function ComposerHint() {
+  const keyboardInset = useKeyboardInset()
+
+  return (
+    <Text style={{ opacity: 1 - Math.min(1, keyboardInset / 200) }}>
+      Everyone in this room can read your message.
+    </Text>
+  )
+}
+```
+
+After:
+
+```tsx
+import { Text, useKeyboardLayout, useSafeAreaInsets } from 'nitro-ui-renderer'
+
+export function ComposerHint() {
+  const safeArea = useSafeAreaInsets()
+  const keyboard = useKeyboardLayout((keyboard) => ({
+    opacity: 1 - Math.min(1, Math.max(0, keyboard.height - safeArea.bottom) / 200),
+  }))
+
+  return <Text style={keyboard}>Everyone in this room can read your message.</Text>
+}
+```
 
 ### Logic in a render
 
