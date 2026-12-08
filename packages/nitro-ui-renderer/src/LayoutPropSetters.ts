@@ -2,7 +2,7 @@ import type { NLAlignment, NLEdge, NLFlexDirection, NLFlexWrap, NLJustification,
 import type { View } from './specs/View.nitro'
 import type { LayoutLength, LayoutStyleProps } from './types/LayoutStyleProps'
 import { getViewLayoutNode } from './getViewLayoutNode'
-import { keyboardLayoutBindingOf, keyboardLayoutKey, type KeyboardBoundView, type KeyboardGeometry, type KeyboardLayoutBinding } from './KeyboardLayoutBinding'
+import { KeyboardBoundProp, keyboardLayoutBindingsOf, keyboardLayoutKey, keyboardResult, type KeyboardLayoutBinding } from './KeyboardLayoutBinding'
 
 const directions = new Map<LayoutStyleProps['flexDirection'], NLFlexDirection>([
   ['row', nitroLayout.NLRow],
@@ -158,30 +158,32 @@ function gapLength(axisGap: LayoutLength | undefined, gap: LayoutLength | undefi
   return gap ?? 0
 }
 
-/** A view whose `layout` carries a keyboard layout binding. */
-class BoundLayout implements KeyboardBoundView {
+/** The `layout` of a view that carries keyboard layout bindings. */
+class BoundLayout extends KeyboardBoundProp {
   readonly prop = 'layout'
 
   constructor(
     private readonly view: View,
-    public binding: KeyboardLayoutBinding,
-    /** The layout from the last render, which carries `binding`. */
+    bindings: readonly KeyboardLayoutBinding[],
+    /** The layout from the last render, which carries the bindings. */
     public layout: LayoutStyleProps,
     /** The layout props the view was last given. */
     public applied: LayoutStyleProps,
-  ) {}
+  ) {
+    super(bindings)
+  }
 
-  update(keyboard: KeyboardGeometry): boolean {
-    // On top of the rendered props, so shorthands resolve as if React had rendered the result. Style keys in the
+  update(): boolean {
+    // On top of the rendered props, so shorthands resolve as if React had rendered the results. Style keys in a
     // result change no layout field.
-    const next = { ...this.layout, ...this.binding.result(keyboard) }
+    const next = { ...this.layout, ...keyboardResult(this.bindings) }
     const changed = applyLayout(this.view, next, this.applied)
     this.applied = next
     return changed
   }
 }
 
-/** Views whose layout props carry a keyboard layout binding. */
+/** Views whose layout props carry keyboard layout bindings. */
 const boundLayouts = new Map<View, BoundLayout>()
 
 export function applyLayoutProps(view: View, props?: LayoutStyleProps, previousProps?: LayoutStyleProps): void {
@@ -197,28 +199,25 @@ export function applyLayoutProps(view: View, props?: LayoutStyleProps, previousP
 }
 
 function applyKeyboardLayoutProps(view: View, next: LayoutStyleProps, previous: LayoutStyleProps): void {
-  const binding = keyboardLayoutBindingOf(next)
+  const bindings = keyboardLayoutBindingsOf(next)
   const bound = boundLayouts.get(view)
-  if (binding === undefined) {
+  if (bindings.length === 0) {
     detachKeyboardLayout(view)
     // The keyboard may have moved the view since the last render.
     applyLayout(view, next, bound?.applied ?? previous)
     return
   }
   if (bound === undefined) {
-    const added = new BoundLayout(view, binding, next, previous)
+    const added = new BoundLayout(view, bindings, next, previous)
     boundLayouts.set(view, added)
-    binding.follower.add(added)
-    added.update(binding.follower.keyboard)
+    added.follow()
+    added.update()
     return
   }
-  if (binding.follower !== bound.binding.follower) {
-    bound.binding.follower.remove(bound)
-    binding.follower.add(bound)
-  }
-  bound.binding = binding
+  bound.bindings = bindings
   bound.layout = next
-  bound.update(binding.follower.keyboard)
+  bound.follow()
+  bound.update()
 }
 
 /** Stops laying out `view` for the keyboard. */
@@ -226,7 +225,7 @@ export function detachKeyboardLayout(view: View): void {
   const bound = boundLayouts.get(view)
   if (bound === undefined) return
   boundLayouts.delete(view)
-  bound.binding.follower.remove(bound)
+  bound.unfollow()
 }
 
 /** Applies the props of `next` that differ from `previous`. Returns whether any did. */

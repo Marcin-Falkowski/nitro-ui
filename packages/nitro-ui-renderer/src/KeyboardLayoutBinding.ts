@@ -36,12 +36,14 @@ export type KeyboardStyleProps = Pick<SharedStyleProps<ColorValue>, (typeof keyb
 export type KeyboardLayoutProps = LayoutStyleProps & KeyboardStyleProps
 
 /**
- * The key under which `layout` and `style` props carry a {@linkcode KeyboardLayoutBinding}. Object spread copies symbol
- * keys, so the binding stays with the props it is spread into, and `for...in` skips them, so diffing props ignores it.
+ * The key that marks `layout` and `style` props that carry a {@linkcode KeyboardLayoutBinding}. The binding itself is
+ * under the key of its hook, so the bindings of two hooks stay apart when both results are spread into one prop.
+ * Object spread copies symbol keys, so a binding stays with the props it is spread into, and `for...in` skips them,
+ * so diffing props ignores it.
  */
 export const keyboardLayoutKey = Symbol('useKeyboardLayout')
 
-type BoundProps = KeyboardLayoutProps & { [keyboardLayoutKey]?: KeyboardLayoutBinding }
+type BoundProps = KeyboardLayoutProps & { [keyboardLayoutKey]?: true; [hook: symbol]: unknown }
 
 /** The function of one render of `useKeyboardLayout`, and the keyboard it follows. */
 export class KeyboardLayoutBinding {
@@ -52,19 +54,22 @@ export class KeyboardLayoutBinding {
     readonly follower: KeyboardFollower,
     /** Returns the props that depend on the keyboard. They go on top of the rest of the view's `layout` and `style`. */
     readonly layout: (keyboard: KeyboardGeometry) => KeyboardLayoutProps,
+    /** The key of the hook in the props that carry its result. A later result of the hook replaces an earlier one. */
+    private readonly key: symbol,
   ) {}
 
   /** Props that carry this binding and nothing else. */
   props(): KeyboardLayoutProps {
-    const props: BoundProps = { [keyboardLayoutKey]: this }
+    const props: BoundProps = { [keyboardLayoutKey]: true, [this.key]: this }
     return props
   }
 
   /**
-   * The function's result for `keyboard`. The follower passes one object per keyboard change, so the views bound to
-   * this binding share one call per change, through `layout` and `style` alike.
+   * The function's result for where the keyboard is. The follower has one object per keyboard change, so the views
+   * bound to this binding share one call per change, through `layout` and `style` alike.
    */
-  result(keyboard: KeyboardGeometry): KeyboardLayoutProps {
+  result(): KeyboardLayoutProps {
+    const keyboard = this.follower.keyboard
     if (keyboard !== this.lastKeyboard) {
       this.lastResult = this.layout(keyboard)
       this.lastKeyboard = keyboard
@@ -78,25 +83,73 @@ export class KeyboardLayoutBinding {
   }
 }
 
-export function keyboardLayoutBindingOf(props: object): KeyboardLayoutBinding | undefined {
-  if (!(keyboardLayoutKey in props)) return undefined
-  const binding = props[keyboardLayoutKey]
-  return binding instanceof KeyboardLayoutBinding ? binding : undefined
+/** The bindings that `props` carry, in the order in which their results were spread. */
+export function keyboardLayoutBindingsOf(props: object): KeyboardLayoutBinding[] {
+  const bindings: KeyboardLayoutBinding[] = []
+  for (const key of Object.getOwnPropertySymbols(props)) {
+    const value: unknown = Reflect.get(props, key)
+    if (value instanceof KeyboardLayoutBinding) bindings.push(value)
+  }
+  return bindings
 }
 
-/** A view whose `layout` or `style` follows the keyboard. */
-export interface KeyboardBoundView {
-  readonly binding: KeyboardLayoutBinding
-  /** The prop that carries the binding. */
-  readonly prop: 'layout' | 'style'
-  /** Applies the binding's result for `keyboard`. Returns whether the view's layout props changed. */
-  update(keyboard: KeyboardGeometry): boolean
+/** The results of `bindings` for where the keyboard is. A later binding's props go on top of an earlier one's. */
+export function keyboardResult(bindings: readonly KeyboardLayoutBinding[]): KeyboardLayoutProps {
+  let result: KeyboardLayoutProps | undefined
+  let isCopy = false
+  for (const binding of bindings) {
+    const next = binding.result()
+    if (result === undefined) {
+      result = next
+      continue
+    }
+    // The first result belongs to its binding.
+    if (!isCopy) {
+      result = { ...result }
+      isCopy = true
+    }
+    Object.assign(result, next)
+  }
+  return result ?? {}
+}
+
+/** A prop of a view that carries keyboard layout bindings: its `layout` or its `style`. */
+export abstract class KeyboardBoundProp {
+  abstract readonly prop: 'layout' | 'style'
+  /** The followers that report keyboard changes to this prop. */
+  private followers: readonly KeyboardFollower[] = []
+
+  constructor(
+    /** The bindings that the prop carries, in the order in which their results were spread. */
+    public bindings: readonly KeyboardLayoutBinding[],
+  ) {}
+
+  /** Applies the bindings' results for where the keyboard is. Returns whether the view's layout props changed. */
+  abstract update(): boolean
+
+  /** Follows the keyboard for the bindings that the prop carries now. */
+  follow(): void {
+    const followers = this.bindings.map((binding) => binding.follower)
+    for (const follower of followers) follower.add(this)
+    for (const follower of this.followers) {
+      if (!followers.includes(follower)) follower.remove(this)
+    }
+    this.followers = followers
+  }
+
+  /** Stops following the keyboard. */
+  unfollow(): void {
+    for (const follower of this.followers) follower.remove(this)
+    this.followers = []
+  }
 }
 
 /** Follows the keyboard of one view controller while views are bound to it, with one layout pass per change. */
 export class KeyboardFollower {
-  private readonly views = new Set<KeyboardBoundView>()
-  private following: { subscription: ListenerSubscription; keyboard: KeyboardGeometry } | undefined
+  private readonly props = new Set<KeyboardBoundProp>()
+  private subscription: ListenerSubscription | undefined
+  /** Where the keyboard was last seen. One object per change, so a binding keeps its result until the next one. */
+  private last: KeyboardGeometry | undefined
 
   constructor(
     private readonly controller: ViewController,
@@ -105,38 +158,40 @@ export class KeyboardFollower {
 
   /** Where the keyboard is now. */
   get keyboard(): KeyboardGeometry {
-    if (this.following !== undefined) return this.following.keyboard
+    if (this.subscription !== undefined && this.last !== undefined) return this.last
+    // Nothing reports changes while no view follows the keyboard.
     const height = this.controller.keyboardHeight
-    return { height: height, targetHeight: height }
+    if (this.last?.height !== height || this.last.targetHeight !== height) {
+      this.last = { height: height, targetHeight: height }
+    }
+    return this.last
   }
 
-  add(view: KeyboardBoundView): void {
-    this.views.add(view)
-    if (this.following !== undefined) return
-    const subscription = this.controller.addOnKeyboardHeightChangedListener(this.onKeyboardChanged)
-    const height = this.controller.keyboardHeight
-    this.following = { subscription: subscription, keyboard: { height: height, targetHeight: height } }
+  add(prop: KeyboardBoundProp): void {
+    this.props.add(prop)
+    if (this.subscription !== undefined) return
+    this.last = this.keyboard
+    this.subscription = this.controller.addOnKeyboardHeightChangedListener(this.onKeyboardChanged)
   }
 
-  remove(view: KeyboardBoundView): void {
-    this.views.delete(view)
-    if (this.views.size > 0 || this.following === undefined) return
-    this.following.subscription.remove()
-    this.following = undefined
+  remove(prop: KeyboardBoundProp): void {
+    this.props.delete(prop)
+    if (this.props.size > 0 || this.subscription === undefined) return
+    this.subscription.remove()
+    this.subscription = undefined
   }
 
   private readonly onKeyboardChanged = (height: number, targetHeight: number): void => {
-    if (this.following === undefined) return
-    const keyboard: KeyboardGeometry = { height: height, targetHeight: targetHeight }
-    this.following.keyboard = keyboard
+    if (this.subscription === undefined) return
+    this.last = { height: height, targetHeight: targetHeight }
     let changed = false
-    for (const view of this.views) {
-      if (view.update(keyboard)) changed = true
+    for (const prop of this.props) {
+      if (prop.update()) changed = true
     }
     // On iOS the frames of this pass belong to the keyframe that is being laid out.
     if (changed) this.flushLayout()
     // About once per transition: the keyboard is at its target at the last keyframe or frame.
-    if (__DEV__ && height === targetHeight) warnAboutUntakenProps(this.views)
+    if (__DEV__ && height === targetHeight) warnAboutUntakenProps(this.props)
   }
 }
 
@@ -144,12 +199,14 @@ const warnings = new Set<string>()
 const styleKeys: ReadonlySet<string> = new Set(keyboardStyleKeys)
 
 /** Warns once about returned props that no view takes, usually because the result is not spread into one prop. */
-function warnAboutUntakenProps(views: ReadonlySet<KeyboardBoundView>): void {
+function warnAboutUntakenProps(props: ReadonlySet<KeyboardBoundProp>): void {
   const bindings = new Map<KeyboardLayoutBinding, { layout: boolean; style: boolean }>()
-  for (const view of views) {
-    const taken = bindings.get(view.binding) ?? { layout: false, style: false }
-    taken[view.prop] = true
-    bindings.set(view.binding, taken)
+  for (const bound of props) {
+    for (const binding of bound.bindings) {
+      const taken = bindings.get(binding) ?? { layout: false, style: false }
+      taken[bound.prop] = true
+      bindings.set(binding, taken)
+    }
   }
   for (const [binding, taken] of bindings) {
     const untaken: { layout: string[]; style: string[] } = { layout: [], style: [] }
