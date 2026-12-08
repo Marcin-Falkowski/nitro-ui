@@ -176,20 +176,20 @@ final class KeyboardTransition {
   /// Applies a layout frame to `view`. While a transition records, the frame becomes a keyframe's value.
   static func apply(to view: UIView, _ setFrame: () throws -> Void) throws {
     let layer = view.layer
-    let isFollowing = CACurrentMediaTime() < followingUntil
-      && (layer.animation(forKey: positionKey) != nil || layer.animation(forKey: sizeKey) != nil)
-    let position = layer.position
-    let size = layer.bounds.size
     guard let transition = current, !transition.keyTimes.isEmpty else {
       try setFrame()
-      // Layout moved the view for another reason, or the keyboard moved without an animation:
-      // the path the view was on no longer leads to its frame.
-      if isFollowing, current != nil || layer.position != position || layer.bounds.size != size {
+      // The keyboard moved without an animation: the path a view was on leads nowhere now.
+      // Layout for another reason leaves a view on its path, which is relative to the frame it has.
+      if current != nil {
         stopFollowing(layer)
       }
       return
     }
+    let position = layer.position
+    let size = layer.bounds.size
     // A view that still follows an earlier transition starts from where it is on screen.
+    let isFollowing = CACurrentMediaTime() < followingUntil
+      && (layer.animation(forKey: positionKey) != nil || layer.animation(forKey: sizeKey) != nil)
     let shown = isFollowing ? layer.presentation() : nil
     var failure: (any Error)?
     // UIKit would otherwise add its own animation when this runs inside the keyboard's animation.
@@ -201,13 +201,8 @@ final class KeyboardTransition {
       }
     }
     if let failure { throw failure }
-    guard let index = transition.recordingIndex else {
-      // Layout outside the recording moved the view away from the path it was given.
-      if isFollowing, layer.position != position || layer.bounds.size != size {
-        stopFollowing(layer)
-      }
-      return
-    }
+    // Layout outside the recording leaves the view on the path it was given, which is relative to the frame it has.
+    guard let index = transition.recordingIndex else { return }
     let identifier = ObjectIdentifier(view)
     let recording = transition.recordings[identifier]
       ?? Recording(view: view, startPosition: shown?.position ?? position, startSize: shown?.bounds.size ?? size)
@@ -262,15 +257,25 @@ final class KeyboardTransition {
   }
 
   /// Moves a layer through one frame per keyframe. Its model already holds the last of them.
+  ///
+  /// The animations add each keyframe's distance from that last frame to the layer's model, the way UIKit animates
+  /// frames. When layout moves or resizes the layer for another reason while the keyboard moves, the layer takes the
+  /// new frame at once and stays on the keyboard's path from there.
   private func animate(_ layer: CALayer, positions: [CGPoint], sizes: [CGSize]) {
     Self.stopFollowing(layer)
-    if positions.contains(where: { $0 != layer.position }) {
-      let values = positions.map { NSValue(cgPoint: $0) }
-      layer.add(keyframes(keyPath: "position", values: values), forKey: Self.positionKey)
+    let position = layer.position
+    if positions.contains(where: { $0 != position }) {
+      let values = positions.map { NSValue(cgPoint: CGPoint(x: $0.x - position.x, y: $0.y - position.y)) }
+      let animation = keyframes(keyPath: "position", values: values)
+      animation.isAdditive = true
+      layer.add(animation, forKey: Self.positionKey)
     }
-    if sizes.contains(where: { $0 != layer.bounds.size }) {
-      let values = sizes.map { NSValue(cgSize: $0) }
-      layer.add(keyframes(keyPath: "bounds.size", values: values), forKey: Self.sizeKey)
+    let size = layer.bounds.size
+    if sizes.contains(where: { $0 != size }) {
+      let values = sizes.map { NSValue(cgSize: CGSize(width: $0.width - size.width, height: $0.height - size.height)) }
+      let animation = keyframes(keyPath: "bounds.size", values: values)
+      animation.isAdditive = true
+      layer.add(animation, forKey: Self.sizeKey)
     }
   }
 
