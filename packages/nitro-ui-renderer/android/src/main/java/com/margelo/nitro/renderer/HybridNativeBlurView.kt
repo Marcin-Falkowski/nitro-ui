@@ -347,6 +347,7 @@ private class EffectBackdropRenderer {
   private val underlayPaint = Paint()
   private val nodeBounds = RectF()
   private val sourceRect = RectF()
+  private val sampledSource = RectF()
   private var lastSource: RenderNode? = null
   private var parameters: BackdropParameters? = null
   private var needsRecording = true
@@ -387,8 +388,14 @@ private class EffectBackdropRenderer {
     val padding = ceil(maxOf(next.maximumRadius * 2f, 3f * backdropSigma(next.maximumRadius, ratio)) / ratio).toInt()
     val width = ceil(next.width / ratio).toInt()
     val height = ceil(next.height / ratio).toInt()
-    if (parameters != next) {
-      node.setRenderEffect(createBackdropEffect(next.axis, next.start, next.end, ratio, padding, width, height))
+    // The source's area in the node, which covers the blur view and the blur's reach at the reduced size.
+    sourceRect.set(0f, 0f, target.width.toFloat(), target.height.toFloat())
+    sourceToBlur.mapRect(sourceRect)
+    sourceRect.set(sourceRect.left / ratio + padding, sourceRect.top / ratio + padding, sourceRect.right / ratio + padding, sourceRect.bottom / ratio + padding)
+    // A progressive blur samples only within the source, so its effect changes when the source moves.
+    if (parameters != next || !next.isUniform && sampledSource != sourceRect) {
+      sampledSource.set(sourceRect)
+      node.setRenderEffect(createBackdropEffect(next.axis, next.start, next.end, ratio, padding, width, height, sampledSource))
       parameters = next
       needsRecording = true
     }
@@ -397,12 +404,7 @@ private class EffectBackdropRenderer {
       // A uniform blur repeats the edge of its input. Ending the input where the source ends extends the source's
       // edge pixels, where a larger input would fade into the transparent area beyond the source.
       nodeBounds.set(0f, 0f, (width + padding * 2).toFloat(), (height + padding * 2).toFloat())
-      if (next.isUniform) {
-        sourceRect.set(0f, 0f, target.width.toFloat(), target.height.toFloat())
-        sourceToBlur.mapRect(sourceRect)
-        sourceRect.set(sourceRect.left / ratio + padding, sourceRect.top / ratio + padding, sourceRect.right / ratio + padding, sourceRect.bottom / ratio + padding)
-        if (!nodeBounds.intersect(sourceRect)) nodeBounds.setEmpty()
-      }
+      if (next.isUniform && !nodeBounds.intersect(sourceRect)) nodeBounds.setEmpty()
       val left = floor(nodeBounds.left).toInt()
       val top = floor(nodeBounds.top).toInt()
       node.setPosition(left, top, ceil(nodeBounds.right).toInt(), ceil(nodeBounds.bottom).toInt())

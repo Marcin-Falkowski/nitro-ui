@@ -1,14 +1,18 @@
 package com.margelo.nitro.renderer
 
+import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * The blur for radii `start` to `end` in window pixels, applied to the backdrop after it was reduced by
- * `downscale`. `padding`, `width` and `height` are in reduced pixels.
+ * `downscale`. `padding`, `width` and `height` are in reduced pixels. A progressive blur samples only within
+ * `source`, the source's area in the same pixels, and repeats its edge beyond it.
  */
 @RequiresApi(31)
 internal fun createBackdropEffect(
@@ -19,6 +23,7 @@ internal fun createBackdropEffect(
   padding: Int,
   width: Int,
   height: Int,
+  source: RectF,
 ): RenderEffect {
   if (start == end) return RenderEffect.createBlurEffect(start / downscale, start / downscale, Shader.TileMode.CLAMP)
   check(Build.VERSION.SDK_INT >= 33)
@@ -28,8 +33,8 @@ internal fun createBackdropEffect(
   val from = 3f * backdropSigma(start, downscale) / downscale
   val to = 3f * backdropSigma(end, downscale) / downscale
   // The second pass samples along equal-radius lines, so its input was blurred at the same radius.
-  val alongGradient = progressivePass(vertical, vertical, from, to, padding, extent, isFinalPass = false)
-  val acrossGradient = progressivePass(vertical, !vertical, from, to, padding, extent, isFinalPass = true)
+  val alongGradient = progressivePass(vertical, vertical, from, to, padding, extent, source, isFinalPass = false)
+  val acrossGradient = progressivePass(vertical, !vertical, from, to, padding, extent, source, isFinalPass = true)
   return RenderEffect.createChainEffect(acrossGradient, alongGradient)
 }
 
@@ -41,9 +46,21 @@ private fun progressivePass(
   end: Float,
   padding: Int,
   extent: Int,
+  source: RectF,
   isFinalPass: Boolean,
 ): RenderEffect {
   val shader = RuntimeShader(PROGRESSIVE_BLUR)
+  // Keep the samples on the centers of the source's edge pixels or inside them. The input is transparent beyond the
+  // source, which would fade the blur along its edge.
+  val centerX = source.centerX()
+  val centerY = source.centerY()
+  shader.setFloatUniform(
+    "sampleBounds",
+    min(source.left + 0.5f, centerX),
+    min(source.top + 0.5f, centerY),
+    max(source.right - 0.5f, centerX),
+    max(source.bottom - 0.5f, centerY),
+  )
   shader.setFloatUniform("radiusRange", start, end)
   shader.setFloatUniform("gradientAxis", if (verticalGradient) 0f else 1f, if (verticalGradient) 1f else 0f)
   shader.setFloatUniform("sampleAxis", if (verticalPass) 0f else 1f, if (verticalPass) 1f else 0f)
@@ -58,6 +75,7 @@ private const val PROGRESSIVE_BLUR = """
   uniform float2 gradientAxis;
   uniform float2 sampleAxis;
   uniform float2 gradientBounds;
+  uniform float4 sampleBounds;
   uniform int isFinalPass;
 
   half4 main(float2 pixel) {
@@ -74,7 +92,9 @@ private const val PROGRESSIVE_BLUR = """
       float distance = float(step) / 16.0;
       float weight = exp(-4.5 * distance * distance);
       float2 offset = sampleAxis * (radius * distance);
-      color += half(weight) * (content.eval(pixel - offset) + content.eval(pixel + offset));
+      half4 before = content.eval(clamp(pixel - offset, sampleBounds.xy, sampleBounds.zw));
+      half4 after = content.eval(clamp(pixel + offset, sampleBounds.xy, sampleBounds.zw));
+      color += half(weight) * (before + after);
       weightSum += 2.0 * weight;
     }
     return color * (opacity / half(weightSum));
