@@ -30,6 +30,8 @@ export function ContinueButton() {
 
 Return only the props that depend on the keyboard and write the others next to the spread. The function's props take precedence over them. When the function returns all of the view's layout, pass the result on its own: `layout={keyboard}`.
 
+The results of several hooks can go into one prop: `layout={{ ...padding, ...lift }}`. Where two functions return the same prop, the result that is spread last decides it.
+
 ## Change style with the keyboard
 
 The function can return style props next to layout props. Spread the result into `style` as well: `layout` takes the layout props from it and `style` takes the style props. One result can go to several views.

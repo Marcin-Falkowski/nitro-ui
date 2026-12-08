@@ -7,7 +7,7 @@ import type { StrictMap } from "./types/StrictMap";
 import { groupPropSetter, type PropSetter } from "./PropSetter";
 import { arePropArraysEqual } from "./utils/arePropArraysEqual";
 import { processColor } from "./ColorValue";
-import { keyboardLayoutBindingOf, keyboardLayoutKey, type KeyboardBoundView, type KeyboardGeometry, type KeyboardLayoutBinding, type KeyboardLayoutProps } from "./KeyboardLayoutBinding";
+import { KeyboardBoundProp, keyboardLayoutBindingsOf, keyboardLayoutKey, keyboardResult, type KeyboardLayoutBinding, type KeyboardLayoutProps } from "./KeyboardLayoutBinding";
 
 type CommonStyleProps = Omit<SharedStyleProps, "background">;
 const StrictMap: StrictMap<keyof CommonStyleProps, PropSetter<View, CommonStyleProps, PropertyKey>> = Map;
@@ -261,28 +261,33 @@ export function applyStyleProps<TView extends View, Props extends object>(
   applyStyle(view, props ?? emptyStyleProps, previousProps, setters);
 }
 
-/** A view whose `style` carries a keyboard layout binding. */
-class BoundStyle implements KeyboardBoundView {
+/** The `style` of a view that carries keyboard layout bindings. */
+class BoundStyle extends KeyboardBoundProp {
   readonly prop = "style";
 
   constructor(
-    public binding: KeyboardLayoutBinding,
+    bindings: readonly KeyboardLayoutBinding[],
     /** Gives the view the style of the last render with a result on top. */
-    public follow: (result: KeyboardLayoutProps) => void,
+    public restyle: (result: KeyboardLayoutProps) => void,
     /** The result the view was last given. */
     public result: KeyboardLayoutProps,
-  ) {}
+  ) {
+    super(bindings);
+  }
 
-  update(keyboard: KeyboardGeometry): boolean {
-    const result = this.binding.result(keyboard);
-    this.follow(result);
+  update(): boolean {
+    const result = keyboardResult(this.bindings);
+    this.restyle(result);
     this.result = result;
     return false;
   }
 }
 
-/** Views whose style props carry a keyboard layout binding. */
-const boundStyles = new Map<View, BoundStyle>();
+/**
+ * Views whose style props carry keyboard layout bindings. The map holds a view weakly: React does not report a view of
+ * a render that it discards, so nothing would take such a view out again.
+ */
+const boundStyles = new WeakMap<View, BoundStyle>();
 
 function applyKeyboardStyleProps<TView extends View, Props extends object>(
   view: TView,
@@ -290,33 +295,44 @@ function applyKeyboardStyleProps<TView extends View, Props extends object>(
   previousProps: Props | undefined,
   setters: ReadonlyMap<keyof Props, PropSetter<TView, Partial<Props>>>,
 ): void {
-  const binding = props === undefined ? undefined : keyboardLayoutBindingOf(props);
+  const bindings = props === undefined ? [] : keyboardLayoutBindingsOf(props);
   const bound = boundStyles.get(view);
   // The keyboard may have changed the view since the last render.
   let shown: Partial<Props> | undefined = previousProps;
   if (bound !== undefined && previousProps !== undefined) {
     shown = { ...previousProps, ...bound.result };
   }
-  if (props === undefined || binding === undefined) {
+  if (props === undefined || bindings.length === 0) {
     detachKeyboardStyle(view);
     applyStyle(view, props ?? emptyStyleProps, shown, setters);
     return;
   }
-  const follow = styleFollower(view, props, shown, setters);
+  // The view is styled for where the keyboard is. It follows the keyboard from `followKeyboardStyle` on.
+  const restyle = styleFollower(view, props, shown, setters);
   if (bound === undefined) {
-    const added = new BoundStyle(binding, follow, {});
+    const added = new BoundStyle(bindings, restyle, {});
     boundStyles.set(view, added);
-    binding.follower.add(added);
-    added.update(binding.follower.keyboard);
+    added.update();
     return;
   }
-  if (binding.follower !== bound.binding.follower) {
-    bound.binding.follower.remove(bound);
-    binding.follower.add(bound);
+  bound.bindings = bindings;
+  bound.restyle = restyle;
+  bound.update();
+}
+
+/**
+ * Styles `view` for the keyboard from now on, if its `style` carries keyboard layout bindings. The renderer calls it
+ * when React commits the view or an update of it.
+ */
+export function followKeyboardStyle(view: View): void {
+  const bound = boundStyles.get(view);
+  if (bound === undefined) {
+    return;
   }
-  bound.binding = binding;
-  bound.follow = follow;
-  bound.update(binding.follower.keyboard);
+  // The keyboard may have moved between the render that created the view and its commit.
+  if (bound.follow()) {
+    bound.update();
+  }
 }
 
 /** Gives `view` the rendered `style` with each result on top, starting from the style it shows. */
@@ -344,7 +360,7 @@ export function detachKeyboardStyle(view: View): void {
     return;
   }
   boundStyles.delete(view);
-  bound.binding.follower.remove(bound);
+  bound.unfollow();
 }
 
 /** Applies the props of `nextProps` that differ from `previousProps`. Returns whether any did. */
