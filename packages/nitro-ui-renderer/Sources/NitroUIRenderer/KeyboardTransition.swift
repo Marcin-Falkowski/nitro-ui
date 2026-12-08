@@ -73,13 +73,16 @@ final class KeyboardTransition {
     weak var view: UIView?
     let startPosition: CGPoint
     let startSize: CGSize
+    /// Whether the view got its first frame while the transition was recorded, so it has nowhere to come from.
+    let isNew: Bool
     var positions: [Int: CGPoint] = [:]
     var sizes: [Int: CGSize] = [:]
 
-    init(view: UIView, startPosition: CGPoint, startSize: CGSize) {
+    init(view: UIView, startPosition: CGPoint, startSize: CGSize, isNew: Bool) {
       self.view = view
       self.startPosition = startPosition
       self.startSize = startSize
+      self.isNew = isNew
     }
   }
 
@@ -146,7 +149,7 @@ final class KeyboardTransition {
     }
     transition.recordingIndex = nil
     for recording in transition.recordings.values {
-      guard let view = recording.view, view.window != nil, recording.startSize != .zero else { continue }
+      guard let view = recording.view, view.window != nil, !recording.isNew else { continue }
       // A keyframe that did not move the view keeps the frame of the keyframe before it.
       var position = recording.startPosition
       var size = recording.startSize
@@ -204,8 +207,14 @@ final class KeyboardTransition {
     // Layout outside the recording leaves the view on the path it was given, which is relative to the frame it has.
     guard let index = transition.recordingIndex else { return }
     let identifier = ObjectIdentifier(view)
-    let recording = transition.recordings[identifier]
-      ?? Recording(view: view, startPosition: shown?.position ?? position, startSize: shown?.bounds.size ?? size)
+    let recording = transition.recordings[identifier] ?? Recording(
+      view: view,
+      startPosition: shown?.position ?? position,
+      startSize: shown?.bounds.size ?? size,
+      // A layer that was never on screen has no presentation layer. One that was collapsed to nothing has, and it
+      // grows from there.
+      isNew: position == .zero && size == .zero && layer.presentation() == nil
+    )
     transition.recordings[identifier] = recording
     recording.positions[index] = layer.position
     recording.sizes[index] = layer.bounds.size
