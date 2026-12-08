@@ -53,9 +53,9 @@ safe area reports zero. The controller's
 
 `useKeyboardInset()` returns the additional bottom padding a safe-area layout needs
 while a docked software keyboard covers the current controller. Values are in
-points. It excludes the bottom safe area already reserved by the app. An external or
-undocked keyboard leaves the bottom content available. The value updates on every
-frame of the keyboard animation. On iOS it is predicted for the frame being drawn.
+points. Its native subscription follows the system keyboard animation and
+excludes the bottom safe area already reserved by the app. An external or
+undocked keyboard leaves the bottom content available.
 
 `useKeyboardLayout(layout)` moves a view along a path you define: `layout` maps
 the keyboard's height to the view's layout props that depend on it. Spread the
@@ -65,8 +65,8 @@ transition starts and animates the result, Android runs it on every frame.
 The platform tracking follows the native Android window-inset animation and
 iOS keyboard-layout-guide techniques in
 [React Native Keyboard Controller 1.22.7](https://github.com/kirillzyusko/react-native-keyboard-controller/tree/1.22.7).
-The iOS models of the keyboard's animation, which predict its position for the next
-frame, are ported from [version 1.25.0](https://github.com/kirillzyusko/react-native-keyboard-controller/tree/1.25.0/ios/animations).
+The iOS models of the keyboard's animation, which give its position at any moment
+of a transition, are ported from [version 1.25.0](https://github.com/kirillzyusko/react-native-keyboard-controller/tree/1.25.0/ios/animations).
 Its [MIT license](./src/licenses/react-native-keyboard-controller.txt) is included.
 
 ## Light and dark mode

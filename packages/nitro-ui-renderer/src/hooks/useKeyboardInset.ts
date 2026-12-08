@@ -1,10 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { useRootContext } from './useRootContext'
 
-/**
- * Additional bottom padding required above the safe area to avoid a docked keyboard.
- * Updates on every frame while the keyboard moves.
- */
+/** Additional bottom padding required above the safe area to avoid a docked keyboard. */
 export function useKeyboardInset(): number {
   const controller = useRootContext()
   const store = useMemo(() => ({
