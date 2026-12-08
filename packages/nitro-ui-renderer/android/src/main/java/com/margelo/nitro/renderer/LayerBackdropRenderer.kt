@@ -82,10 +82,13 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
     var plan: LayerPlan
     var horizontal: LayerAxis?
     var vertical: LayerAxis?
+    // Android 8 reads texels that nothing drew past a layer's top and right edges. There the capture reaches past the
+    // source's edges by the blur's reach and fills that margin itself, see [CaptureLayer].
+    val margins = Build.VERSION.SDK_INT < 28
     while (true) {
       plan = LayerPlan.create(startSigma, endSigma, scale)
-      horizontal = LayerAxis.fit(width, sourceBounds.left, sourceBounds.right, padding, scale, plan.multiple)
-      vertical = LayerAxis.fit(height, sourceBounds.top, sourceBounds.bottom, padding, scale, plan.multiple)
+      horizontal = LayerAxis.fit(width, sourceBounds.left, sourceBounds.right, padding, scale, plan.multiple, beyondEnd = margins)
+      vertical = LayerAxis.fit(height, sourceBounds.top, sourceBounds.bottom, padding, scale, plan.multiple, beyondStart = margins)
       if (horizontal == null || vertical == null) return if (release()) Result.CHANGED else Result.UNCHANGED
       if (horizontal.texels <= maximumLayerSize && vertical.texels <= maximumLayerSize) break
       // Give up resolution before giving up the GPU, while the blur still spans a few texels.
@@ -104,7 +107,7 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
       chain = current
       changed = true
     }
-    if (current.place(source, areaX, areaY, horizontal, vertical, width, height, parameters.axis, startSigma, endSigma)) changed = true
+    if (current.place(source, areaX, areaY, areaY + sourceBounds.top, areaX + sourceBounds.right, horizontal, vertical, width, height, parameters.axis, startSigma, endSigma)) changed = true
 
     // Before Android 12, HWUI damages a layer only the first time it meets a changed node in a frame, and the
     // window meets the source first. Re-recording the capture, a single drawRenderNode op, damages the chain.
@@ -163,17 +166,29 @@ internal class LayerAxis(val origin: Float, val span: Float, val texels: Int) {
     /**
      * Covers the area's extent plus [padding] with a whole number of [multiple] texels, within the
      * source where possible. Layer edges repeat their last texel, which extends the source's edge in place
-     * of fading into transparent texels.
+     * of fading into transparent texels. With [beyondStart] or [beyondEnd] the texels reach past that edge of
+     * the source as they do inside it, for a capture that fills that margin itself.
      */
-    fun fit(extent: Int, sourceStart: Float, sourceEnd: Float, padding: Float, scale: Float, multiple: Int): LayerAxis? {
-      val start = max(-padding, sourceStart)
-      val end = min(extent + padding, sourceEnd)
-      if (end - start < 1f) return null
+    fun fit(
+      extent: Int,
+      sourceStart: Float,
+      sourceEnd: Float,
+      padding: Float,
+      scale: Float,
+      multiple: Int,
+      beyondStart: Boolean = false,
+      beyondEnd: Boolean = false,
+    ): LayerAxis? {
+      if (min(extent + padding, sourceEnd) - max(-padding, sourceStart) < 1f) return null
+      val low = if (beyondStart) Float.NEGATIVE_INFINITY else sourceStart
+      val high = if (beyondEnd) Float.POSITIVE_INFINITY else sourceEnd
+      val start = max(-padding, low)
+      val end = min(extent + padding, high)
       val texels = (ceil((end - start) * scale).toInt() + multiple) / multiple * multiple
       val span = texels / scale
-      if (span <= sourceEnd - sourceStart) {
+      if (span <= high - low) {
         // Spread the texels left over from rounding around the area, but keep them inside the source.
-        val origin = (start - (span - (end - start)) / 2f).coerceIn(sourceStart, sourceEnd - span)
+        val origin = (start - (span - (end - start)) / 2f).coerceIn(low, high - span)
         return LayerAxis(origin, span, texels)
       }
       // The source is narrower than the texels. Stretch them over it so the layer ends where the source does.
@@ -330,11 +345,16 @@ private class LayerChain(
     for (layer in magnified) layer.invalidate()
   }
 
-  /** Moves the chain over the source. Returns whether the blur view must draw again. */
+  /**
+   * Moves the chain over the source, whose top and right edges are at `sourceTop` and `sourceRight` in its parent.
+   * Returns whether the blur view must draw again.
+   */
   fun place(
     source: BlurTargetGroup,
     areaX: Float,
     areaY: Float,
+    sourceTop: Float,
+    sourceRight: Float,
     horizontal: LayerAxis,
     vertical: LayerAxis,
     width: Int,
@@ -345,7 +365,15 @@ private class LayerChain(
   ): Boolean {
     // Android 8 brings the overlay's display lists up to date only when the blur view draws again, so a capture that
     // moved with the blur view would keep its old origin.
-    val captureMoved = capture.update(source, areaX + horizontal.origin, areaY + vertical.origin, 1f / horizontal.texel, 1f / vertical.texel)
+    val captureMoved = capture.update(
+      source,
+      areaX + horizontal.origin,
+      areaY + vertical.origin,
+      1f / horizontal.texel,
+      1f / vertical.texel,
+      sourceTop,
+      sourceRight,
+    )
     val nextX = horizontal.origin + origin * horizontal.texel
     val nextY = vertical.origin + origin * vertical.texel
     val scaleX = topTexel * horizontal.texel / drift
@@ -557,6 +585,15 @@ private const val HALF = 0.49f
  */
 private const val UNIT = 1f + 1f / 8192f
 
+/**
+ * How much the margins of an Android 8 capture compress the mirrored source: a margin texel shows the source this
+ * many times closer to the edge than it is itself. That comes close to repeating the edge texel, as the other edges
+ * and the other paths do, while the margin draws text and paths at most this many times their size. Stretching the
+ * last texel over the whole margin drew text too large for HWUI's glyph cache, which dropped it and logged an error
+ * every frame.
+ */
+private const val MARGIN_COMPRESSION = 4f
+
 /** Hosts the chain in an overlay. It draws nothing: the blur views draw the chain by reference. */
 private class LayerHolder(context: Context) : ViewGroup(context) {
   init {
@@ -573,6 +610,12 @@ private class LayerHolder(context: Context) : ViewGroup(context) {
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) = Unit
 
   override fun dispatchDraw(canvas: Canvas) = Unit
+}
+
+/** Leaves every pixel it is drawn over as it was. See [ChainLayer.coverLastTexels]. */
+private val keepPaint = Paint().apply {
+  color = 0xff000000.toInt()
+  xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
 }
 
 private abstract class ChainLayer(context: Context, val fixedWidth: Int, val fixedHeight: Int) : ViewGroup(context) {
@@ -603,6 +646,18 @@ private abstract class ChainLayer(context: Context, val fixedWidth: Int, val fix
     invalidate()
   }
 
+  /**
+   * Android 8 composites a layer only over the pixels that its drawing covered, rounded down to whole pixels
+   * (OffscreenBuffer::dirty). A child drawn a fraction short of the far edge, as a shift up and left draws it,
+   * leaves the last column and row out, and the next layer reads them as transparent. Drawing an opaque rectangle
+   * with DST_IN over them changes no pixel but covers them.
+   */
+  protected fun coverLastTexels(canvas: Canvas) {
+    if (Build.VERSION.SDK_INT >= 28) return
+    canvas.drawRect(fixedWidth - 1f, 0f, fixedWidth.toFloat(), fixedHeight.toFloat(), keepPaint)
+    canvas.drawRect(0f, fixedHeight - 1f, fixedWidth.toFloat(), fixedHeight.toFloat(), keepPaint)
+  }
+
   protected fun drawMask(canvas: Canvas) {
     mask?.let { canvas.drawRect(0f, 0f, fixedWidth.toFloat(), fixedHeight.toFloat(), it) }
   }
@@ -615,13 +670,23 @@ private abstract class ChainLayer(context: Context, val fixedWidth: Int, val fix
   }
 }
 
-/** Draws the source view's existing RenderNode into this layer without running its draw() again. */
+/**
+ * Draws the source view's existing RenderNode into this layer without running its draw() again.
+ *
+ * Android 8 rounds a layer's texture up to a multiple of 64 pixels (OffscreenBuffer::computeIdealDimension). The
+ * extra texels lie past the layer's top and right edges, nothing clears them, and the bilinear sampling of a shifted
+ * layer reads them, which the blur spreads into a fade along those edges. On Android 8 the capture therefore
+ * reaches past the source's top and right edges by the blur's reach and fills that margin with the source drawn
+ * again, mirrored at the edge, so that the fade stays outside the area. See [MARGIN_COMPRESSION].
+ */
 private class CaptureLayer(context: Context, width: Int, height: Int) : ChainLayer(context, width, height) {
   var source: View? = null
   private var originX = 0f
   private var originY = 0f
   private var scaleX = 1f
   private var scaleY = 1f
+  private var sourceTop = 0f
+  private var sourceRight = 0f
 
   /** The opaque colour the capture starts from, see [BackdropUnderlay], or 0. Set before the capture is invalidated. */
   var underlay = 0
@@ -631,27 +696,59 @@ private class CaptureLayer(context: Context, width: Int, height: Int) : ChainLay
   }
 
   /**
-   * Captures the source from (`x`, `y`) in its parent's pixels at `scaleX` by `scaleY` texels per pixel. Returns
-   * whether that moved the capture.
+   * Captures the source from (`x`, `y`) in its parent's pixels at `scaleX` by `scaleY` texels per pixel. The
+   * source's top and right edges are at `sourceTop` and `sourceRight`. Returns whether that moved the capture.
    */
-  fun update(source: View, x: Float, y: Float, scaleX: Float, scaleY: Float): Boolean {
-    if (this.source === source && originX == x && originY == y && this.scaleX == scaleX && this.scaleY == scaleY) return false
+  fun update(source: View, x: Float, y: Float, scaleX: Float, scaleY: Float, sourceTop: Float, sourceRight: Float): Boolean {
+    val edgesMoved = Build.VERSION.SDK_INT < 28 && (this.sourceTop != sourceTop || this.sourceRight != sourceRight)
+    if (this.source === source && originX == x && originY == y && this.scaleX == scaleX && this.scaleY == scaleY && !edgesMoved) return false
     this.source = source
     originX = x
     originY = y
     this.scaleX = scaleX
     this.scaleY = scaleY
+    this.sourceTop = sourceTop
+    this.sourceRight = sourceRight
     invalidate()
     return true
   }
 
   override fun dispatchDraw(canvas: Canvas) {
     val source = source ?: return
-    // The window never reaches past the source, so the colour fills exactly what the source covers.
+    // The colour fills what the source covers, and the margins that mirror its edges.
     if (underlay != 0) canvas.drawColor(underlay)
     val save = canvas.save()
     canvas.scale(scaleX, scaleY)
     canvas.translate(-originX, -originY)
+    drawChild(canvas, source, drawingTime)
+    if (Build.VERSION.SDK_INT < 28) {
+      val right = originX + fixedWidth / scaleX
+      val bottom = originY + fixedHeight / scaleY
+      val above = sourceTop > originY
+      val past = sourceRight < right
+      if (above) drawMirrored(canvas, source, originX, originY, min(sourceRight, right), sourceTop, alongX = false, alongY = true)
+      if (past) drawMirrored(canvas, source, sourceRight, max(sourceTop, originY), right, bottom, alongX = true, alongY = false)
+      if (above && past) drawMirrored(canvas, source, sourceRight, originY, right, sourceTop, alongX = true, alongY = true)
+    }
+    canvas.restoreToCount(save)
+    coverLastTexels(canvas)
+  }
+
+  /** Draws the source again within the given margin, mirrored at its right or top edge. */
+  private fun drawMirrored(
+    canvas: Canvas,
+    source: View,
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    alongX: Boolean,
+    alongY: Boolean,
+  ) {
+    val save = canvas.save()
+    canvas.clipRect(left, top, right, bottom)
+    if (alongX) canvas.scale(-MARGIN_COMPRESSION, 1f, sourceRight, 0f)
+    if (alongY) canvas.scale(1f, -MARGIN_COMPRESSION, 0f, sourceTop)
     drawChild(canvas, source, drawingTime)
     canvas.restoreToCount(save)
   }
@@ -691,6 +788,7 @@ private class FilterLayer(
     canvas.translate(-shift * scale, -shift * scale)
     super.dispatchDraw(canvas)
     canvas.restoreToCount(save)
+    coverLastTexels(canvas)
     drawMask(canvas)
   }
 }
@@ -729,6 +827,7 @@ private class MixLayer(
     canvas.scale(UNIT / base.scaleX, UNIT / base.scaleY)
     drawChild(canvas, base, drawingTime)
     canvas.restoreToCount(save)
+    coverLastTexels(canvas)
     drawMask(canvas)
   }
 }
