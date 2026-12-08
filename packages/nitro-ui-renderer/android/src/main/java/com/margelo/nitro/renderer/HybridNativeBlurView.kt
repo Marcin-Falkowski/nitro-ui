@@ -106,6 +106,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
       if (release()) invalidate()
       return
     }
+    var tooLarge = false
     var next = when {
       !isHardwareAccelerated -> null
       Build.VERSION.SDK_INT >= 33 || Build.VERSION.SDK_INT >= 31 && options.isUniform -> BackdropPath.EFFECT
@@ -124,9 +125,11 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
         shared = backdrop
         invalidate()
       }
-      // The chain needs every layer to fit into a texture.
+      // The chain needs every layer to fit into a texture. A view whose shared chain does not fit stays a member, so
+      // that it neither joins nor leaves on every frame, and takes the CPU path until the chain fits again.
       if (!backdrop.update(source, options, maximumLayerSize)) {
         next = BackdropPath.CPU
+        tooLarge = true
       } else if (backdrop.offsetX(this) != drawnX || backdrop.offsetY(this) != drawnY) {
         invalidate()
       }
@@ -139,7 +142,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
         LayerBackdropRenderer.Result.TOO_LARGE -> next = BackdropPath.CPU
       }
     }
-    if (next != BackdropPath.LAYERS && leaveShared()) invalidate()
+    if (next != BackdropPath.LAYERS && !tooLarge && leaveShared()) invalidate()
     // Uniform views whose own transform is a translation share one CPU blur. Others keep their own.
     val shareCpu = next == BackdropPath.CPU && options.isUniform && scaleX == 1f && scaleY == 1f && rotation == 0f &&
       rotationX == 0f && rotationY == 0f

@@ -57,7 +57,11 @@ internal class SharedBackdrop(source: BlurTargetGroup, private val radius: Float
     val width = ceil(area.width()).toInt()
     val height = ceil(area.height()).toInt()
     val result = renderer.update(source, area.left, area.top, width, height, parameters, maximumLayerSize)
-    if (result == LayerBackdropRenderer.Result.TOO_LARGE) return false
+    if (result == LayerBackdropRenderer.Result.TOO_LARGE) {
+      // A chain built while the area was smaller would otherwise stay in the overlay.
+      renderer.release()
+      return false
+    }
     if (result == LayerBackdropRenderer.Result.CHANGED) {
       for (reference in members) reference.get()?.invalidate()
     }
