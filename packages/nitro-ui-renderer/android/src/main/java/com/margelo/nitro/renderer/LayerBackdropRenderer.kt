@@ -338,12 +338,15 @@ private class LayerChain(
     startSigma: Float,
     endSigma: Float,
   ): Boolean {
-    capture.update(source, areaX + horizontal.origin, areaY + vertical.origin, 1f / horizontal.texel, 1f / vertical.texel)
+    // Android 8 brings the overlay's display lists up to date only when the blur view draws again, so a capture that
+    // moved with the blur view would keep its old origin.
+    val captureMoved = capture.update(source, areaX + horizontal.origin, areaY + vertical.origin, 1f / horizontal.texel, 1f / vertical.texel)
     val nextX = horizontal.origin + origin * horizontal.texel
     val nextY = vertical.origin + origin * vertical.texel
     val scaleX = topTexel * horizontal.texel / drift
     val scaleY = topTexel * vertical.texel / drift
-    val changed = nextX != topX || nextY != topY || scaleX != top.scaleX || scaleY != top.scaleY
+    val changed = nextX != topX || nextY != topY || scaleX != top.scaleX || scaleY != top.scaleY ||
+      captureMoved && Build.VERSION.SDK_INT < 28
     topX = nextX
     topY = nextY
     top.scaleX = scaleX
@@ -619,15 +622,19 @@ private class CaptureLayer(context: Context, width: Int, height: Int) : ChainLay
     clipChildren = false
   }
 
-  /** Captures the source from (`x`, `y`) in its parent's pixels at `scaleX` by `scaleY` texels per pixel. */
-  fun update(source: View, x: Float, y: Float, scaleX: Float, scaleY: Float) {
-    if (this.source === source && originX == x && originY == y && this.scaleX == scaleX && this.scaleY == scaleY) return
+  /**
+   * Captures the source from (`x`, `y`) in its parent's pixels at `scaleX` by `scaleY` texels per pixel. Returns
+   * whether that moved the capture.
+   */
+  fun update(source: View, x: Float, y: Float, scaleX: Float, scaleY: Float): Boolean {
+    if (this.source === source && originX == x && originY == y && this.scaleX == scaleX && this.scaleY == scaleY) return false
     this.source = source
     originX = x
     originY = y
     this.scaleX = scaleX
     this.scaleY = scaleY
     invalidate()
+    return true
   }
 
   override fun dispatchDraw(canvas: Canvas) {
