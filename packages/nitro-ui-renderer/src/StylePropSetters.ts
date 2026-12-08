@@ -283,8 +283,11 @@ class BoundStyle extends KeyboardBoundProp {
   }
 }
 
-/** Views whose style props carry keyboard layout bindings. */
-const boundStyles = new Map<View, BoundStyle>();
+/**
+ * Views whose style props carry keyboard layout bindings. The map holds a view weakly: React does not report a view of
+ * a render that it discards, so nothing would take such a view out again.
+ */
+const boundStyles = new WeakMap<View, BoundStyle>();
 
 function applyKeyboardStyleProps<TView extends View, Props extends object>(
   view: TView,
@@ -304,18 +307,32 @@ function applyKeyboardStyleProps<TView extends View, Props extends object>(
     applyStyle(view, props ?? emptyStyleProps, shown, setters);
     return;
   }
+  // The view is styled for where the keyboard is. It follows the keyboard from `followKeyboardStyle` on.
   const restyle = styleFollower(view, props, shown, setters);
   if (bound === undefined) {
     const added = new BoundStyle(bindings, restyle, {});
     boundStyles.set(view, added);
-    added.follow();
     added.update();
     return;
   }
   bound.bindings = bindings;
   bound.restyle = restyle;
-  bound.follow();
   bound.update();
+}
+
+/**
+ * Styles `view` for the keyboard from now on, if its `style` carries keyboard layout bindings. The renderer calls it
+ * when React commits the view or an update of it.
+ */
+export function followKeyboardStyle(view: View): void {
+  const bound = boundStyles.get(view);
+  if (bound === undefined) {
+    return;
+  }
+  // The keyboard may have moved between the render that created the view and its commit.
+  if (bound.follow()) {
+    bound.update();
+  }
 }
 
 /** Gives `view` the rendered `style` with each result on top, starting from the style it shows. */

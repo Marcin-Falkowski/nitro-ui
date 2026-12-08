@@ -83,6 +83,11 @@ export class KeyboardLayoutBinding {
   }
 }
 
+/** Whether a `layout` or `style` prop carries a result of `useKeyboardLayout`. */
+export function carriesKeyboardBindings(props: unknown): boolean {
+  return typeof props === 'object' && props !== null && keyboardLayoutKey in props
+}
+
 /** The bindings that `props` carry, in the order in which their results were spread. */
 export function keyboardLayoutBindingsOf(props: object): KeyboardLayoutBinding[] {
   const bindings: KeyboardLayoutBinding[] = []
@@ -116,7 +121,7 @@ export function keyboardResult(bindings: readonly KeyboardLayoutBinding[]): Keyb
 /** A prop of a view that carries keyboard layout bindings: its `layout` or its `style`. */
 export abstract class KeyboardBoundProp {
   abstract readonly prop: 'layout' | 'style'
-  /** The followers that report keyboard changes to this prop. */
+  /** The followers that report keyboard changes to this prop. None until React commits the view. */
   private followers: readonly KeyboardFollower[] = []
 
   constructor(
@@ -127,14 +132,23 @@ export abstract class KeyboardBoundProp {
   /** Applies the bindings' results for where the keyboard is. Returns whether the view's layout props changed. */
   abstract update(): boolean
 
-  /** Follows the keyboard for the bindings that the prop carries now. */
-  follow(): void {
+  /**
+   * Follows the keyboard for the bindings that the prop carries now. Returns whether the prop followed no keyboard
+   * before.
+   *
+   * Call it in the commit phase only. React creates views while it renders, and it does not report the views of a
+   * render that it discards, for example when a component next to them suspends. A view that followed the keyboard
+   * from its creation on would keep doing so after React dropped it.
+   */
+  follow(): boolean {
+    const started = this.followers.length === 0
     const followers = this.bindings.map((binding) => binding.follower)
     for (const follower of followers) follower.add(this)
     for (const follower of this.followers) {
       if (!followers.includes(follower)) follower.remove(this)
     }
     this.followers = followers
+    return started
   }
 
   /** Stops following the keyboard. */
@@ -170,6 +184,7 @@ export class KeyboardFollower {
   add(prop: KeyboardBoundProp): void {
     this.props.add(prop)
     if (this.subscription !== undefined) return
+    // Keeps the object that views were laid out for before they were committed, unless the keyboard has moved since.
     this.last = this.keyboard
     this.subscription = this.controller.addOnKeyboardHeightChangedListener(this.onKeyboardChanged)
   }

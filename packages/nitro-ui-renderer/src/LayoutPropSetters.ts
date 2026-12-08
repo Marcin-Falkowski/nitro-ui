@@ -183,8 +183,11 @@ class BoundLayout extends KeyboardBoundProp {
   }
 }
 
-/** Views whose layout props carry keyboard layout bindings. */
-const boundLayouts = new Map<View, BoundLayout>()
+/**
+ * Views whose layout props carry keyboard layout bindings. The map holds a view weakly: React does not report a view
+ * of a render that it discards, so nothing would take such a view out again.
+ */
+const boundLayouts = new WeakMap<View, BoundLayout>()
 
 export function applyLayoutProps(view: View, props?: LayoutStyleProps, previousProps?: LayoutStyleProps): void {
   if (props === previousProps) return
@@ -207,17 +210,27 @@ function applyKeyboardLayoutProps(view: View, next: LayoutStyleProps, previous: 
     applyLayout(view, next, bound?.applied ?? previous)
     return
   }
+  // The view is laid out for where the keyboard is. It follows the keyboard from `followKeyboardLayout` on.
   if (bound === undefined) {
     const added = new BoundLayout(view, bindings, next, previous)
     boundLayouts.set(view, added)
-    added.follow()
     added.update()
     return
   }
   bound.bindings = bindings
   bound.layout = next
-  bound.follow()
   bound.update()
+}
+
+/**
+ * Lays out `view` for the keyboard from now on, if its `layout` carries keyboard layout bindings. The renderer calls
+ * it when React commits the view or an update of it. Returns whether the view's layout props changed.
+ */
+export function followKeyboardLayout(view: View): boolean {
+  const bound = boundLayouts.get(view)
+  if (bound === undefined) return false
+  // The keyboard may have moved between the render that created the view and its commit.
+  return bound.follow() && bound.update()
 }
 
 /** Stops laying out `view` for the keyboard. */
