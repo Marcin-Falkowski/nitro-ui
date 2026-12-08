@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
-import { Keyboard, KeyboardAvoidingView, ScrollView, ScrollViewContent, TapGestureRecognizer, TextInput, View, useSafeAreaInsets, type KeyboardDismissOptions, type TextInputRef, type TextRange } from 'nitro-ui-renderer'
+import { Keyboard, KeyboardAvoidingView, ScrollView, ScrollViewContent, TapGestureRecognizer, TextInput, View, useKeyboardLayout, useSafeAreaInsets, type KeyboardDismissOptions, type TextInputRef, type TextRange } from 'nitro-ui-renderer'
 import { Text } from './Text'
 
 const initialMessage = 'First line\nSecond line'
@@ -8,6 +8,10 @@ const initialMessage = 'First line\nSecond line'
 export function TextInputScreen() {
   const navigation = useNavigation<StackNavigationProp<{ TextInput: undefined }>>()
   const insets = useSafeAreaInsets()
+  const keyboard = useKeyboardLayout((keyboard) => ({
+    // Done editing is dimmed while there is no keyboard to dismiss, and brightens over the keyboard's first 100 pt.
+    opacity: 0.4 + 0.6 * Math.min(1, keyboard.height / 100),
+  }))
   const [name, setName] = useState('HANNO')
   const [message, setMessage] = useState(initialMessage)
   const [status, setStatus] = useState('Ready')
@@ -167,7 +171,7 @@ export function TextInputScreen() {
         />
         <Text
           layout={{ padding: 12 }}
-          style={{ background: 0x2454bfff, cornerRadius: 6 }}
+          style={{ background: 0x2454bfff, cornerRadius: 6, ...keyboard }}
           color="white"
           gestureRecognizers={[doneGesture]}
         >Done editing</Text>

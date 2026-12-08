@@ -1,23 +1,29 @@
 import { useContext, useMemo } from 'react'
 import { RendererContext } from '../contexts/RendererContext'
-import { KeyboardLayoutBinding, keyboardFollower, type KeyboardGeometry } from '../KeyboardLayoutBinding'
-import type { LayoutStyleProps } from '../types/LayoutStyleProps'
+import {
+  KeyboardLayoutBinding,
+  keyboardFollower,
+  type KeyboardGeometry,
+  type KeyboardLayoutProps,
+  type KeyboardStyleProps,
+} from '../KeyboardLayoutBinding'
 import { useRootContext } from './useRootContext'
 
-export type { KeyboardGeometry }
+export type { KeyboardGeometry, KeyboardLayoutProps, KeyboardStyleProps }
 
 /**
- * Layout that follows the keyboard along a path the caller decides.
+ * Layout and style that follow the keyboard along a path the caller decides.
  *
- * `layout` maps the keyboard's height to the layout props of a view that depend on it. Spread the result into the
- * view's `layout`, next to the props that do not: `<View layout={{ flex: 1, ...keyboard }} />`. The keyboard's props
- * take precedence over the ones next to them.
+ * `layout` maps the keyboard's height to the props of a view that depend on it: layout props, and the style props in
+ * {@linkcode KeyboardStyleProps}. Spread the result into the view's `layout`, its `style`, or both, next to the props
+ * that do not depend on the keyboard: `<View layout={{ flex: 1, ...keyboard }} style={{ opacity: 1, ...keyboard }} />`.
+ * Each prop takes its own keys from the result, and they take precedence over the props next to them.
  *
  * iOS calls `layout` for every keyframe of a keyboard transition before the transition starts, and animates the view
- * through the frames that result. Android calls it on every frame. Either way no component renders while the keyboard
- * moves, so `layout` must only depend on its argument and on values from the last render.
+ * through the frames and style values that result. Android calls it on every frame. Either way no component renders
+ * while the keyboard moves, so `layout` must only depend on its argument and on values from the last render.
  */
-export function useKeyboardLayout(layout: (keyboard: KeyboardGeometry) => LayoutStyleProps): LayoutStyleProps {
+export function useKeyboardLayout(layout: (keyboard: KeyboardGeometry) => KeyboardLayoutProps): KeyboardLayoutProps {
   const controller = useRootContext()
   const renderer = useContext(RendererContext)
   if (renderer === undefined) {
