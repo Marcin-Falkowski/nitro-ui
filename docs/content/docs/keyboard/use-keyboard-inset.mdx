@@ -71,6 +71,10 @@ export function MessageComposer() {
 }
 ```
 
+### Style
+
+Values in `style`, such as an opacity or a transform, are not covered by `useKeyboardLayout` yet, so keep `useKeyboardInset` for them for now.
+
 ### Logic in a render
 
 `useKeyboardLayout` does not pass the keyboard to a render. If a component reads the keyboard for logic, for example whether it is up or how much of the screen it covers, keep using `useKeyboardInset` for now.
