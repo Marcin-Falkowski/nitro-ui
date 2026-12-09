@@ -1,0 +1,1 @@
+cd packages/bundler && bun test > "$EVIDENCE_DIR/suite.log" 2>&1; rc=$?; echo suite_exit=$rc; grep -E '\(fail\)|^ *[0-9]+ (pass|fail)|^Ran ' "$EVIDENCE_DIR/suite.log" | head -30; grep -n -B2 -A12 '(fail)' "$EVIDENCE_DIR/suite.log" | grep -E 'error|Expected|Received|Error' | head -20; exit $rc
