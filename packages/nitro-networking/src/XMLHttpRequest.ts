@@ -234,7 +234,8 @@ export class XMLHttpRequest extends RequestEventTarget {
     this.#sendStart = Date.now()
     this.#uploadComplete = !hasBody
     this.#dispatchProgress(this, 'loadstart', 0, 0)
-    if (hasBody) this.#dispatchProgress(this.#upload, 'loadstart', 0, total)
+    // An abort() from a loadstart listener has already ended the upload with abort and loadend events.
+    if (!this.#uploadComplete) this.#dispatchProgress(this.#upload, 'loadstart', 0, total)
     // A listener can call open() or abort(), which ends this request before it starts.
     if (this.#transfer !== transfer) return
     this.#scheduleTimeout(transfer)
