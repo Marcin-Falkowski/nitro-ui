@@ -1,0 +1,1 @@
+cd packages/bundler && bun test test/runtimeFirst.test.ts 2>&1 | tee "$EVIDENCE_DIR/runtimeFirst.log" | grep -E 'moduleOrder|exports=|split app|\(pass\)|\(fail\)|error|Expected|Received|pass$|fail$' | head -40; echo '--- full bundler suite'; bun test > "$EVIDENCE_DIR/suite.log" 2>&1; echo exit=$?; grep -E '\(fail\)|^ *[0-9]+ (pass|fail)' "$EVIDENCE_DIR/suite.log" | head -20
