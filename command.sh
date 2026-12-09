@@ -1,0 +1,1 @@
+cd packages/nitro-ui-widgets && bun test ./test/defineWidget.url.test.ts --reporter=junit --reporter-outfile="$EVIDENCE_DIR/junit.xml" > "$EVIDENCE_DIR/test.log" 2>&1; code=$?; grep -E '(✓|✗|\(pass\)|\(fail\)|pass$|fail$|error:|Ran )' "$EVIDENCE_DIR/test.log" | head -60; echo exit=$code; exit $code
