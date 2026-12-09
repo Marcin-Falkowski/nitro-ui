@@ -733,7 +733,7 @@ private func nitroInstallActions() {
       AnyView(Button(intent: NitroWidgetButtonIntent(kind: kind, action: action)) { label }.buttonStyle(.plain))
     },
     toggle: { kind, action, isOn, label in
-      AnyView(Toggle(isOn: isOn, intent: NitroWidgetToggleIntent(kind: kind, action: action)) { label })
+      AnyView(Toggle(isOn: isOn, intent: NitroWidgetToggleIntent(kind: kind, action: action, value: !isOn)) { label })
     }
   )
 }
@@ -765,7 +765,7 @@ struct NitroWidgetButtonIntent: AppIntent {
 
 /// Performs a widget \`Toggle\`'s action in the extension, with its new value.
 @available(iOS 17.0, *)
-struct NitroWidgetToggleIntent: SetValueIntent {
+struct NitroWidgetToggleIntent: AppIntent {
   static let title: LocalizedStringResource = "Widget toggle"
   static let isDiscoverable = false
 
@@ -780,9 +780,10 @@ struct NitroWidgetToggleIntent: SetValueIntent {
 
   init() {}
 
-  init(kind: String, action: String) {
+  init(kind: String, action: String, value: Bool) {
     self.kind = kind
     self.action = action
+    self.value = value
   }
 
   func perform() async throws -> some IntentResult {
