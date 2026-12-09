@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/symbol-image.test.tsx 2>&1 | tee "$EVIDENCE_DIR/symbol-test.log" | tail -40; echo symbol-exit=${PIPESTATUS[0]}; bun test --isolate > "$EVIDENCE_DIR/full-suite.log" 2>&1; echo full-suite-exit=$?; tail -8 "$EVIDENCE_DIR/full-suite.log"
