@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/bundler && set -o pipefail; bun test test/widgetSourcesProbe.test.ts 2>&1 | tee "$EVIDENCE_DIR/bun-test.log"
