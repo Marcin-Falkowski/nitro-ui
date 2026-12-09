@@ -1,0 +1,1 @@
+E="${EVIDENCE_DIR:-/tmp/evidence}"; mkdir -p "$E"; echo start; cd packages/bundler || exit 2; timeout 150 bun test test/runtimeOrder.test.ts > "$E/runtimeOrder.log" 2>&1; s=$?; echo "runtimeOrder exit $s"; grep -E 'order:|\(pass\)|\(fail\)|Expected|Received|^ *[0-9]+ (pass|fail)' "$E/runtimeOrder.log" | head -n 30; echo '--- tail ---'; tail -n 15 "$E/runtimeOrder.log"; exit $s
