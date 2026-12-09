@@ -67,17 +67,23 @@ final class WidgetHost {
   /// When the loaded dev bundle was written, so a newer one replaces the runtime.
   private var devBundleDate: Date?
 
-  /// The bundle `nitro-ui start` sent through the app, when there is one.
-  private func devBundle() -> (url: URL, date: Date)? {
+  /// The bundle `nitro-ui start` sent through the app, when it is newer than the embedded Debug bundle.
+  private func devBundle(embeddedURL: URL) -> (url: URL, date: Date)? {
     guard let url = try? AppGroup.devBundleURL(),
       let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+    if let embeddedDate = try? embeddedURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+      date <= embeddedDate {
+      return nil
+    }
     return (url: url, date: date)
   }
   #endif
 
   func loadIfNeeded() throws {
     #if DEBUG
-    let dev = devBundle()
+    let resource = "widgets.js"
+    let embeddedURL = Bundle.main.bundleURL.appendingPathComponent(resource)
+    let dev = devBundle(embeddedURL: embeddedURL)
     if runtime != nil, let dev, dev.date != devBundleDate, activeCalls == 0 {
       // Hot reload: drop the runtime that ran the previous bundle, and what it rendered.
       dropRuntime()
@@ -87,8 +93,7 @@ final class WidgetHost {
     #endif
     if runtime != nil { return }
     #if DEBUG
-    let resource = "widgets.js"
-    let url = dev?.url ?? Bundle.main.bundleURL.appendingPathComponent(resource)
+    let url = dev?.url ?? embeddedURL
     devBundleDate = dev?.date
     #else
     let resource = "widgets.hbc"
@@ -103,7 +108,7 @@ final class WidgetHost {
     do {
       try runtime.runJavaScript(fromFileURL: url, sourceURL: url)
     } catch {
-      WidgetProviders.removeAll()
+      dropRuntime()
       throw error
     }
     self.runtime = runtime
