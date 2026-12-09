@@ -1,0 +1,1 @@
+bun install --ignore-scripts > /tmp/install.log 2>&1; status=$?; tail -n 3 /tmp/install.log; exit $status
