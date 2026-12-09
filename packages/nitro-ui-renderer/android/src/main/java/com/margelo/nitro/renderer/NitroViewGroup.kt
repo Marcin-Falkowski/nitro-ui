@@ -142,9 +142,12 @@ open class NitroViewGroup(context: Context) : ViewGroup(context), GestureHost {
       val pixelHeight = (state.layoutFrame.height * state.density).roundToInt()
       val width = pixelWidth.coerceAtLeast(0)
       val height = pixelHeight.coerceAtLeast(0)
-      // A child with no area draws nothing, and its frame is often not set yet. A TextView
+      // A view with no area draws nothing, and its frame is often not set yet. A TextView
       // measured at width 0 puts one character on each line, which blocks for seconds on long text.
-      if (width == 0 || height == 0) continue
+      // A container with no area is still measured: its children can draw outside it, and only a
+      // measure lets Android lay them out again after they request it.
+      val hasChildren = child is ViewGroup && child.childCount > 0
+      if ((width == 0 || height == 0) && !hasChildren) continue
       val widthSpec = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
       val heightSpec = MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
       child.measure(widthSpec, heightSpec)
@@ -157,7 +160,7 @@ open class NitroViewGroup(context: Context) : ViewGroup(context), GestureHost {
       val state = child.tag as ViewState
       val x = (state.layoutFrame.x * state.density).roundToInt()
       val y = (state.layoutFrame.y * state.density).roundToInt()
-      // The frame, not the measured size: a child with no area is not measured.
+      // The frame, not the measured size: a view with no area and no children is not measured.
       val width = (state.layoutFrame.width * state.density).roundToInt().coerceAtLeast(0)
       val height = (state.layoutFrame.height * state.density).roundToInt().coerceAtLeast(0)
       child.layout(x, y, x + width, y + height)
