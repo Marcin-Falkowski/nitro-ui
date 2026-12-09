@@ -1,0 +1,1 @@
+set +e; E="${EVIDENCE_DIR:-/tmp/evidence}"; mkdir -p "$E"; echo start; cd packages/bundler || { echo 'no bundler dir'; exit 2; }; timeout 150 bun test test/runtimeOrder.test.ts 2>&1 | tee "$E/runtimeOrder.log" | grep -vE 'MIXED_EXPORTS|^$' | head -n 60; s=${PIPESTATUS[0]}; echo "runtimeOrder exit $s"; exit $s
