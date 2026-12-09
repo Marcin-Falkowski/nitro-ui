@@ -1,0 +1,1 @@
+cd packages/bundler && bun test test/widgetSources.functional.test.ts 2>&1 | tee "$EVIDENCE_DIR/widgetSources.log" | grep -vE '^\s+at ' | tail -70; echo "exit ${PIPESTATUS[0]}"
