@@ -1,0 +1,1 @@
+set -o pipefail; mkdir -p "$EVIDENCE_DIR"; cd packages/bundler && bun test test/macosPlatform.test.ts --reporter=junit --reporter-outfile="$EVIDENCE_DIR/macos-platform.xml" 2>&1 | tee "$EVIDENCE_DIR/macos-platform.log" | tail -n 80
