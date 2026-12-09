@@ -15,4 +15,6 @@ export declare class NativeWidgetPreview extends View {
   redacted: boolean
   /** Rounds the corners like the home screen does. */
   continuousCornerRadius: number
+  /** Insets content inside the preview, matching WidgetKit's margins per family. */
+  contentPadding: number
 }

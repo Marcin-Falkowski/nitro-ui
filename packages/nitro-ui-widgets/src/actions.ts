@@ -35,8 +35,16 @@ export interface WidgetActionEvent {
 }
 
 export function decodeActionEvent(json: string): WidgetActionEvent | undefined {
-  const value: unknown = JSON.parse(json)
-  if (isRecord(value) === false || typeof value.kind !== 'string' || typeof value.action !== 'string') return undefined
-  const action = decodeAction(value.action)
-  return { kind: value.kind, name: action.name, payload: action.payload, value: typeof value.value === 'boolean' ? value.value : undefined, encodedAction: value.action }
+  try {
+    const value: unknown = JSON.parse(json)
+    if (isRecord(value) === false || typeof value.kind !== 'string' || typeof value.action !== 'string') return undefined
+    const action = decodeAction(value.action)
+    let toggleValue: boolean | undefined
+    if (typeof value.value === 'boolean') {
+      toggleValue = value.value
+    }
+    return { kind: value.kind, name: action.name, payload: action.payload, value: toggleValue, encodedAction: value.action }
+  } catch {
+    return undefined
+  }
 }

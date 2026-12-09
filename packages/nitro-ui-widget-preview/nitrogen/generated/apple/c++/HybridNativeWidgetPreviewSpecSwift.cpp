@@ -50,6 +50,14 @@ namespace margelo::nitro::widgetpreview {
     return _swiftPart.setContinuousCornerRadius(continuousCornerRadius);
   }
 
+  double HybridNativeWidgetPreviewSpecSwift::getContentPadding() {
+    return _swiftPart.getContentPadding();
+  }
+
+  void HybridNativeWidgetPreviewSpecSwift::setContentPadding(double contentPadding) {
+    return _swiftPart.setContentPadding(contentPadding);
+  }
+
   // Methods
 
   // Constructor
@@ -68,6 +76,7 @@ namespace margelo::nitro::widgetpreview {
       clazz.registerHybridProperty("widgetBackground", &HybridNativeWidgetPreviewSpecSwift::getWidgetBackground, &HybridNativeWidgetPreviewSpecSwift::setWidgetBackground);
       clazz.registerHybridProperty("redacted", &HybridNativeWidgetPreviewSpecSwift::getRedacted, &HybridNativeWidgetPreviewSpecSwift::setRedacted);
       clazz.registerHybridProperty("continuousCornerRadius", &HybridNativeWidgetPreviewSpecSwift::getContinuousCornerRadius, &HybridNativeWidgetPreviewSpecSwift::setContinuousCornerRadius);
+      clazz.registerHybridProperty("contentPadding", &HybridNativeWidgetPreviewSpecSwift::getContentPadding, &HybridNativeWidgetPreviewSpecSwift::setContentPadding);
       clazz.registerHybridConstructor(&HybridNativeWidgetPreviewSpecSwift::constructor);
     });
     return hybridClass;

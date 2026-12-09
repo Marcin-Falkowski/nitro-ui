@@ -170,10 +170,32 @@ const widgetsOptionsSetting = values['widgets-options']
 let widgetsVersion = 0
 let widgetsCode: Promise<string | undefined> = Promise.resolve(undefined)
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && Array.isArray(value) === false
+}
+
+function isPluginEntry(value: unknown): value is string | [string, unknown] {
+  if (typeof value === 'string') return true
+  return Array.isArray(value) && value.length === 2 && typeof value[0] === 'string'
+}
+
 function widgetsOptions(): BundleOptions {
   if (widgetsOptionsSetting === undefined) return {}
-  const parsed: BundleOptions = JSON.parse(widgetsOptionsSetting)
-  return parsed
+  const parsed: unknown = JSON.parse(widgetsOptionsSetting)
+  if (isRecord(parsed) === false) throw new Error('--widgets-options must be a JSON object.')
+  const options: BundleOptions = {}
+  if (parsed.target === 'app' || parsed.target === 'widget') options.target = parsed.target
+  if (parsed.mode === 'development' || parsed.mode === 'production') options.mode = parsed.mode
+  if (parsed.platform === 'ios' || parsed.platform === 'android') options.platform = parsed.platform
+  if (typeof parsed.reactCompiler === 'boolean') options.reactCompiler = parsed.reactCompiler
+  if (typeof parsed.jsxImportSource === 'string') options.jsxImportSource = parsed.jsxImportSource
+  if (typeof parsed.assetCatalog === 'string') options.assetCatalog = parsed.assetCatalog
+  if (typeof parsed.androidAssetsDirectory === 'string') options.androidAssetsDirectory = parsed.androidAssetsDirectory
+  if (isRecord(parsed.appPlugins) && typeof parsed.appPlugins.root === 'string' && Array.isArray(parsed.appPlugins.entries)) {
+    const entries = parsed.appPlugins.entries.filter(isPluginEntry)
+    options.appPlugins = { root: parsed.appPlugins.root, entries: entries }
+  }
+  return options
 }
 
 async function buildWidgets(): Promise<string | undefined> {
@@ -198,9 +220,10 @@ if (widgetsEntry !== undefined && widgetsDirectory !== undefined) {
     if (pending !== undefined) clearTimeout(pending)
     pending = setTimeout(() => {
       pending = undefined
-      widgetsCode = buildWidgets()
-      void widgetsCode.then((code) => {
-        if (code === undefined) return
+      const build = buildWidgets()
+      widgetsCode = build
+      void build.then((code) => {
+        if (widgetsCode !== build || code === undefined) return
         widgetsVersion += 1
         console.log('Widgets updated.')
         const payload = JSON.stringify(widgetsUpdated())

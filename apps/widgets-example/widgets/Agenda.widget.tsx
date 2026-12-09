@@ -74,7 +74,10 @@ export default defineWidget<Agenda>({
       const remaining = events.filter((event) => event.start > date)
       const next = remaining[0] ?? null
       // Tapping the widget opens the next event. With `scheme` in app.json, a path is enough.
-      const url = next === null ? undefined : `/events/${encodeURIComponent(next.title)}`
+      let url: string | undefined
+      if (next !== null) {
+        url = `/events/${encodeURIComponent(next.title)}`
+      }
       return { date: date, data: { focus: focus, next: next, later: remaining.slice(1) }, url: url }
     })
     return { entries: entries, refresh: 'atEnd' }

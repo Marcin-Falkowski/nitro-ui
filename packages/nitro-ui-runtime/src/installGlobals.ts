@@ -1,5 +1,6 @@
 import { AnimationFrameScheduler } from 'nitro-ui-core'
 import { installNetworkingGlobals } from 'nitro-networking/installNetworkingGlobals'
+import type {} from './globals'
 import './installHeadlessGlobals'
 
 export { addConsoleWarningAndErrorListener } from './installHeadlessGlobals'
