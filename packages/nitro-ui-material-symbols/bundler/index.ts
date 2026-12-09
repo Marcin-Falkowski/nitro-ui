@@ -8,6 +8,7 @@ import type { BundlerPluginFactory } from 'nitro-ui-bundler'
 type Lang = 'js' | 'jsx' | 'ts' | 'tsx'
 const weights = new Set([100, 200, 300, 400, 500, 600, 700])
 const styles = new Set(['outlined', 'rounded', 'sharp'])
+const symbolNamePattern = /^[a-z0-9_]+$/
 
 interface SymbolRequest {
   name: string
@@ -64,6 +65,9 @@ const materialSymbols: BundlerPluginFactory = (context) => {
           enter(node) {
             if (node.type !== 'ObjectExpression' || !hasMaterialSymbolKey(node)) return
             const request = readRequest(node, (message) => fail(message, node.start))
+            if (!symbolNamePattern.test(request.name)) {
+              fail(`There is no Material Symbol named "${request.name}". Find names at https://fonts.google.com/icons.`, node.start)
+            }
             const directory = packageDirectory(request.weight)
             if (directory === undefined) {
               fail(`Material Symbols with weight ${request.weight} need the @material-symbols/svg-${request.weight} package. Add it to the app's dependencies.`, node.start)
