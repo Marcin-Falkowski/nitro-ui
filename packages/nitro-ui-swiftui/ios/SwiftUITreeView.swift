@@ -140,7 +140,10 @@ extension Font {
       if let size = font.size {
         base = .custom(family, fixedSize: CGFloat(size))
       } else {
-        base = .custom(family, size: UIFont.preferredFont(forTextStyle: UIFont.TextStyle(style)).pointSize, relativeTo: style)
+        // The size at the default text size: `relativeTo:` applies the user's Dynamic Type setting once.
+        let defaultSize = UITraitCollection(preferredContentSizeCategory: .large)
+        let size = UIFont.preferredFont(forTextStyle: UIFont.TextStyle(style), compatibleWith: defaultSize).pointSize
+        base = .custom(family, size: size, relativeTo: style)
       }
       self = weight.map { base.weight($0) } ?? base
     } else if let size = font.size {
