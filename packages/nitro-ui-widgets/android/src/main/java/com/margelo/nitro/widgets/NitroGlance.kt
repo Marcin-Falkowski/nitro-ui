@@ -58,15 +58,17 @@ class NitroGlanceWidget(private val kind: String) : GlanceAppWidget() {
       // composition, keyed on the store's revision, lets a new timeline reach a running session.
       val revision by NitroWidgetStore.revision.collectAsState()
       val timelines = remember(revision) { NitroWidgetStore.timelines(context, kind) }
-      Content(timelines)
+      // A bump without a new timeline (the next-entry alarm) returns the same cached object, so the
+      // time is read here and passed in. Otherwise strong skipping would skip Content and keep the old entry.
+      val now = remember(revision) { System.currentTimeMillis() }
+      Content(timelines, now)
     }
   }
 
   @Composable
-  private fun Content(timelines: NitroTimelines?) {
+  private fun Content(timelines: NitroTimelines?, now: Long) {
     val size = LocalSize.current
     val family = timelines?.family(size.width.value, size.height.value)
-    val now = System.currentTimeMillis()
     val entry = family?.entry(now)
     NitroWidgetContent(kind, entry, timelines?.background)
   }
