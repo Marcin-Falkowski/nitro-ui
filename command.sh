@@ -1,0 +1,1 @@
+set -o pipefail; LOGDIR="${EVIDENCE_DIR:-/tmp/evidence}"; mkdir -p "$LOGDIR"; cd packages/nitro-ui-renderer || exit 2; bun --version; bun test ./test/on-layout-discarded.test.tsx 2>&1 | tee "$LOGDIR/test.log" | grep -v '^\s*at ' | tail -n 80
