@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cp /tmp/install.log "$EVIDENCE_DIR/" 2>/dev/null; bun test packages/nitro-networking/__probe__ 2>&1 | tee "$EVIDENCE_DIR/probe.log" | tail -40; echo "probe exit ${PIPESTATUS[0]}"; (cd packages/nitro-networking && timeout 600 bun run typecheck > "$EVIDENCE_DIR/typecheck.log" 2>&1; echo "typecheck exit $?"); tail -15 "$EVIDENCE_DIR/typecheck.log"
