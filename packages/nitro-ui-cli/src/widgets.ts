@@ -242,9 +242,8 @@ export async function readControlDeclarations(files: string[], widgets: WidgetDe
 }
 
 /** Writes the widget bundle's entry, which registers every widget, Live Activity and control with the native host. */
-async function writeWidgetsEntry(root: string, files: string[], activityFiles: string[]): Promise<string> {
+async function writeWidgetsEntry(root: string, files: string[], activityFiles: string[], controlFiles: string[]): Promise<string> {
   const config = await readAppConfig(root)
-  const controlFiles = await findControlFiles(root, config.widgets)
   const options: string[] = []
   if (config.scheme !== undefined) options.push(`scheme: ${JSON.stringify(config.scheme)}`)
   if (activityFiles.length > 0) options.push(`activities: [${activityFiles.map((_, index) => `activity${index}`).join(', ')}]`)
@@ -273,7 +272,7 @@ export async function widgetsDevServerArguments(root: string): Promise<string[]>
   const activityFiles = await findActivityFiles(root, config.widgets)
   const controlFiles = await findControlFiles(root, config.widgets)
   if (files.length === 0 && activityFiles.length === 0 && controlFiles.length === 0) return []
-  const entry = await writeWidgetsEntry(root, files, activityFiles)
+  const entry = await writeWidgetsEntry(root, files, activityFiles, controlFiles)
   return [
     '--widgets-entry', entry,
     '--widgets-directory', resolve(root, config.widgets),
@@ -334,9 +333,10 @@ export async function findWidgetNativeDependencies(options: {
   frameworkDirectory: string
   files: string[]
   activityFiles: string[]
+  controlFiles: string[]
   modules: NativeModule[]
 }): Promise<WidgetNativeDependencies> {
-  const entry = await writeWidgetsEntry(options.root, options.files, options.activityFiles)
+  const entry = await writeWidgetsEntry(options.root, options.files, options.activityFiles, options.controlFiles)
   const output = await bundle(entry, undefined, await widgetBundleOptions(options.root))
   const moduleIds = output.output.flatMap((item) => (item.type === 'chunk' ? item.moduleIds : []))
   const paths: string[] = []
@@ -385,7 +385,7 @@ export async function writeLinkedWidgetModules(root: string, dependencies: Widge
 }
 
 // prepare decides what the extension links, but widget imports can change before the next build.
-async function checkLinkedWidgetModules(root: string, files: string[], activityFiles: string[]): Promise<void> {
+async function checkLinkedWidgetModules(root: string, files: string[], activityFiles: string[], controlFiles: string[]): Promise<void> {
   let linked: string[]
   try {
     const contents: unknown = await Bun.file(join(root, linkedModulesPath)).json()
@@ -400,7 +400,7 @@ async function checkLinkedWidgetModules(root: string, files: string[], activityF
     const header = join(module.directory, 'nitrogen/generated/apple/c++/include', module.name, `${module.name}Autolinking.hpp`)
     if (await Bun.file(header).exists()) modules.push(module)
   }
-  const dependencies = await findWidgetNativeDependencies({ root: root, frameworkDirectory: frameworkDirectory, files: files, activityFiles: activityFiles, modules: modules })
+  const dependencies = await findWidgetNativeDependencies({ root: root, frameworkDirectory: frameworkDirectory, files: files, activityFiles: activityFiles, controlFiles: controlFiles, modules: modules })
   const missing = linkedModuleNames(dependencies).filter((name) => linked.includes(name) === false)
   if (missing.length > 0) {
     throw new Error(`Widgets now import ${missing.join(', ')}, which the widget extension doesn't link yet. Run nitro-ui prepare, then build again.`)
@@ -417,8 +417,8 @@ export async function bundleWidgets(options: { root: string; xcode: boolean; rel
   if (files.length === 0 && activityFiles.length === 0 && controlFiles.length === 0) {
     throw new Error(`No *.widget.tsx, *.activity.tsx or *.control.ts files in ${join(root, config.widgets)}.`)
   }
-  await checkLinkedWidgetModules(root, files, activityFiles)
-  const entry = await writeWidgetsEntry(root, files, activityFiles)
+  await checkLinkedWidgetModules(root, files, activityFiles, controlFiles)
+  const entry = await writeWidgetsEntry(root, files, activityFiles, controlFiles)
   let release: boolean
   let destination: string
   if (options.xcode) {

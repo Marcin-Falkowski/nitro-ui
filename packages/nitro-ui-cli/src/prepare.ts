@@ -38,12 +38,13 @@ export async function prepare(root: string, clean: boolean): Promise<void> {
     const widgetFiles = await findWidgetFiles(root, config.widgets)
     const activityFiles = await findActivityFiles(root, config.widgets)
     const declarations = await readWidgetDeclarations(widgetFiles)
-    const controls = await readControlDeclarations(await findControlFiles(root, config.widgets), declarations)
+    const controlFiles = await findControlFiles(root, config.widgets)
+    const controls = await readControlDeclarations(controlFiles, declarations)
     let widgets: AppWidgets | undefined
     if (declarations.length === 0 && activityFiles.length === 0 && controls.length === 0) {
       widgets = undefined
     } else {
-      const dependencies = await findWidgetNativeDependencies({ root: root, frameworkDirectory: frameworkDirectory, files: widgetFiles, activityFiles: activityFiles, modules: iosModules })
+      const dependencies = await findWidgetNativeDependencies({ root: root, frameworkDirectory: frameworkDirectory, files: widgetFiles, activityFiles: activityFiles, controlFiles: controlFiles, modules: iosModules })
       widgets = { declarations: declarations, dependencies: dependencies }
       await writeLinkedWidgetModules(root, dependencies)
     }
