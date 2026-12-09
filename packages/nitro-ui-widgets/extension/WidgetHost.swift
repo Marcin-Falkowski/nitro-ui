@@ -22,15 +22,17 @@ final class WidgetHost {
     let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
     source.setEventHandler { [weak self] in
       MainActor.assumeIsolated {
-        self?.handleMemoryPressure(critical: source.data.contains(.critical))
+        guard let self, let source = self.memoryPressure else { return }
+        self.handleMemoryPressure(critical: source.data.contains(.critical))
       }
     }
     source.resume()
     memoryPressure = source
   }
 
-  /// Tracks a call into JavaScript, so the runtime isn't unloaded while it runs.
-  func track<T>(_ call: () async throws -> T) async rethrows -> T {
+  /// Loads the runtime if needed and tracks a call into JavaScript, so the runtime isn't unloaded while it runs.
+  func track<T>(_ call: () async throws -> T) async throws -> T {
+    try loadIfNeeded()
     activeCalls += 1
     defer { activeCalls -= 1 }
     return try await call()
@@ -71,7 +73,12 @@ final class WidgetHost {
     #endif
     registerModules()
     let runtime = HeadlessJSRuntime()
-    try runtime.runJavaScript(fromFileURL: url, sourceURL: url)
+    do {
+      try runtime.runJavaScript(fromFileURL: url, sourceURL: url)
+    } catch {
+      WidgetProviders.removeAll()
+      throw error
+    }
     self.runtime = runtime
     #if NITRO_DEBUG
     let elapsed = ContinuousClock.now - start

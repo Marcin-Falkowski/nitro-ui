@@ -232,9 +232,9 @@ public final class HybridWidgetsSpec_cxx {
     }
   }
 
-  public class func setOnAction(listener: UnsafeRawPointer) -> bridge.Result_void {
+  public class func setOnAction(listener: (margelo.nitro.widgets.swift_bridge.Callback_void_swift__String)?) -> bridge.Result_void {
     do {
-      try HybridWidgets.setOnAction(listener: listener.load(as: margelo.nitro.widgets.swift_bridge.Callback_void_swift__String.self))
+      try HybridWidgets.setOnAction(listener: listener.map { $0 })
       return bridge.Result_void.withValue()
     } catch {
       return bridge.Result_void.withError(error.toCpp())

@@ -11,7 +11,11 @@ struct SwiftUIShapeView: View {
   var body: some View {
     switch node.shape {
     case .divider:
-      Divider().nitroModifiers(node.modifiers)
+      if let color = node.fill ?? node.modifiers.foregroundStyle {
+        Divider().overlay(Color(nitroColor: color)).nitroModifiers(node.modifiers)
+      } else {
+        Divider().nitroModifiers(node.modifiers)
+      }
     case .rectangle:
       styled(Rectangle())
     case .roundedrectangle:
@@ -43,8 +47,14 @@ struct SwiftUIShapeView: View {
 struct SwiftUIProgressView: View {
   let node: SwiftUIProgressNode
 
-  private var total: Double { node.total ?? 1 }
-  private var value: Double { min(max(node.value ?? 0, 0), total) }
+  private var total: Double {
+    guard let raw = node.total, raw.isFinite, raw > 0 else { return 1 }
+    return raw
+  }
+  private var value: Double {
+    guard let raw = node.value, raw.isFinite else { return 0 }
+    return min(max(raw, 0), total)
+  }
   private var tint: Color? { node.tint.map { Color(nitroColor: $0) } }
 
   var body: some View {
@@ -88,7 +98,7 @@ struct SwiftUIProgressView: View {
   }
 
   private var timerInterval: ClosedRange<Date>? {
-    guard let start = node.startDate, let end = node.endDate, end > start else { return nil }
+    guard let start = node.startDate, let end = node.endDate, start.isFinite, end.isFinite, end > start else { return nil }
     return Date(milliseconds: start)...Date(milliseconds: end)
   }
 }
@@ -99,7 +109,7 @@ struct SwiftUIBitmapView: View {
   var body: some View {
     if let image = loadImage() {
       sized(Image(uiImage: image).renderingMode(node.template == true ? .template : .original))
-        .nitroModifiers(node.modifiers)
+        .nitroModifiers(node.modifiers, clipped: node.contentMode == .fill)
     } else {
       // A missing file keeps the frame, so the layout doesn't jump when it appears later.
       Color.clear.nitroModifiers(node.modifiers)
@@ -121,7 +131,10 @@ struct SwiftUIBitmapView: View {
   private func loadImage() -> UIImage? {
     switch node.bitmap {
     case .bundle:
-      return UIImage(contentsOfFile: Bundle.main.bundleURL.appendingPathComponent(node.path).path)
+      let base = Bundle.main.bundleURL.standardizedFileURL
+      let target = base.appendingPathComponent(node.path).standardizedFileURL
+      guard target.path.hasPrefix(base.path + "/") else { return nil }
+      return UIImage(contentsOfFile: target.path)
     case .file:
       return UIImage(contentsOfFile: node.path)
     }
@@ -132,8 +145,9 @@ struct SwiftUIChartView: View {
   let node: SwiftUIChartNode
 
   var body: some View {
-    let points = Array(node.points.enumerated())
-    let hasSeries = node.points.contains { $0.series != nil }
+    let finitePoints = node.points.filter { $0.value.isFinite }
+    let points = Array(finitePoints.enumerated())
+    let hasSeries = finitePoints.contains { $0.series != nil }
     Chart(points, id: \.offset) { item in
       styledMark(item.element, hasSeries: hasSeries)
     }
@@ -205,12 +219,11 @@ extension AnyShapeStyle {
   }
 }
 
-extension View {
-  /// Modifiers that aren't layout or color, applied after them.
-  func nitroEffects(_ modifiers: SwiftUIModifiers) -> some View {
-    self
-      .nitroBorder(modifiers.border, cornerRadius: modifiers.cornerRadius)
-      .nitroShadow(modifiers.shadow)
+struct NitroEffects: ViewModifier {
+  let modifiers: SwiftUIModifiers
+
+  func body(content: Content) -> some View {
+    content
       .nitroRotation(modifiers.rotation)
       .nitroOffset(modifiers.offset)
       .nitroContentTransition(modifiers.contentTransition)
@@ -219,7 +232,23 @@ extension View {
       .nitroRedacted(modifiers.redacted)
       .nitroUnredacted(modifiers.unredacted)
       .nitroInvalidatableContent(modifiers.invalidatableContent)
-      .modifier(RenderingModeFilter(modes: modifiers.renderingModes))
+      .nitroRenderingModes(modifiers.renderingModes)
+  }
+}
+
+extension View {
+  /// Modifiers that aren't layout or color, applied after them.
+  func nitroEffects(_ modifiers: SwiftUIModifiers) -> ModifiedContent<Self, NitroEffects> {
+    modifier(NitroEffects(modifiers: modifiers))
+  }
+
+  @ViewBuilder
+  func nitroRenderingModes(_ modes: [SwiftUIRenderingMode]?) -> some View {
+    if let modes {
+      self.modifier(RenderingModeFilter(modes: modes))
+    } else {
+      self
+    }
   }
 
   @ViewBuilder
@@ -363,11 +392,11 @@ extension View {
 
 /// Hides a view in widget rendering modes it isn't meant for, such as a photo in the tinted mode.
 struct RenderingModeFilter: ViewModifier {
-  let modes: [SwiftUIRenderingMode]?
+  let modes: [SwiftUIRenderingMode]
   @Environment(\.widgetRenderingMode) private var renderingMode
 
   func body(content: Content) -> some View {
-    if let modes, modes.contains(where: { $0.matches(renderingMode) }) == false {
+    if modes.contains(where: { $0.matches(renderingMode) }) == false {
       EmptyView()
     } else {
       content

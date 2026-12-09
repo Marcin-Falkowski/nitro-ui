@@ -135,6 +135,10 @@ export const Widgets = {
     }
     return () => {
       actionListeners.delete(listener)
+      if (actionListeners.size === 0 && listeningForActions) {
+        listeningForActions = false
+        NativeWidgets.setOnAction(undefined)
+      }
     }
   },
   /** The widgets the user placed, with their families. */

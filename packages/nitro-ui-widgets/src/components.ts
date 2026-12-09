@@ -178,7 +178,7 @@ export interface ImageProps extends LayoutProps {
   source: ImageSource
   /** Scales the image to its frame: `fit` shows all of it, `fill` covers the frame. Without it, the image keeps its pixel size. */
   contentMode?: 'fit' | 'fill'
-  /** Draws the image's shape in `color`, like a symbol. */
+  /** Draws the image's shape in `tint`, like a symbol. */
   tint?: WidgetColor
 }
 
@@ -301,17 +301,31 @@ const linearPoints: Record<NonNullable<WidgetGradient['direction']>, [SwiftUIUni
 
 function gradient(value: WidgetGradient | undefined): SwiftUIGradient | undefined {
   if (value === undefined) return undefined
-  const [startPoint, endPoint] = linearPoints[value.direction ?? 'vertical']
+  const [defaultStart, defaultEnd] = linearPoints[value.direction ?? 'vertical']
+  let stops: number[] | undefined
+  if (value.stops !== undefined) {
+    stops = [...value.stops]
+  }
+  let startPoint: SwiftUIUnitPoint | undefined
+  let endPoint: SwiftUIUnitPoint | undefined
+  if (value.kind === undefined || value.kind === 'linear') {
+    startPoint = defaultStart
+    endPoint = defaultEnd
+  }
   return {
     kind: value.kind ?? 'linear',
     colors: [...value.colors],
-    stops: value.stops === undefined ? undefined : [...value.stops],
-    startPoint: value.kind === undefined || value.kind === 'linear' ? startPoint : undefined,
-    endPoint: value.kind === undefined || value.kind === 'linear' ? endPoint : undefined,
+    stops: stops,
+    startPoint: startPoint,
+    endPoint: endPoint,
   }
 }
 
 function layout(props: LayoutProps, contentAlignment: SwiftUIAlignment = 'center') {
+  let renderingModes: SwiftUIRenderingMode[] | undefined
+  if (props.renderingModes !== undefined) {
+    renderingModes = [...props.renderingModes]
+  }
   return {
     padding: props.padding,
     frame: frame(props, contentAlignment),
@@ -325,14 +339,18 @@ function layout(props: LayoutProps, contentAlignment: SwiftUIAlignment = 'center
     offset: props.offset,
     widgetAccentable: props.accentable,
     privacySensitive: props.privacySensitive,
-    renderingModes: props.renderingModes === undefined ? undefined : [...props.renderingModes],
+    renderingModes: renderingModes,
   }
 }
 
 function font(props: TextStyleProps): SwiftUIFont {
+  let style: SwiftUIFont['style']
+  if (props.variant !== undefined) {
+    style = textStyles[props.variant]
+  }
   return {
     family: props.fontFamily,
-    style: props.variant === undefined ? undefined : textStyles[props.variant],
+    style: style,
     size: props.size,
     weight: props.weight,
     design: props.monospaced === true ? 'monospaced' : undefined,
@@ -376,7 +394,15 @@ export function Text(props: TextProps): WidgetElement {
 }
 
 export function DateText(props: DateTextProps): WidgetElement {
-  return onIOS(() => SwiftUIText({ ...layout(props), font: font(props), foregroundStyle: props.color, foregroundGradient: gradient(props.gradient), date: props.date, dateStyle: props.format }))
+  return onIOS(() => SwiftUIText({
+    ...layout(props),
+    font: font(props),
+    foregroundStyle: props.color,
+    foregroundGradient: gradient(props.gradient),
+    contentTransition: props.numericTransition === true ? 'numericText' : undefined,
+    date: props.date,
+    dateStyle: props.format,
+  }))
 }
 
 export function Icon(props: IconProps): WidgetElement {
@@ -416,6 +442,9 @@ let imagesDirectory: string | undefined
 
 // Preloaded images live in the App Group, whose path only native code knows.
 function preloadedImagePath(key: string): string {
+  if (key.length === 0 || key === '.' || key === '..') {
+    throw new Error(`The image key "${key}" is not valid.`)
+  }
   if (imagesDirectory === undefined) {
     const container = NativeWidgets.getAppGroupPath()
     if (container === undefined) throw new Error(`The image "${key}" needs an App Group. Set ios.appGroup in app.json.`)
@@ -424,11 +453,19 @@ function preloadedImagePath(key: string): string {
   return `${imagesDirectory}/${encodeURIComponent(key)}`
 }
 
+function bundleAssetPath(asset: string): string {
+  const segments = asset.split('/')
+  if (asset.length === 0 || asset.startsWith('/') || segments.includes('..') || segments.includes('.')) {
+    throw new Error(`The widget image asset "${asset}" must be a relative path inside widgets/assets.`)
+  }
+  return `NitroWidgetAssets/${asset}`
+}
+
 export function Image(props: ImageProps): WidgetElement {
   return onIOS(() => {
     const source = props.source
     const common = { ...layout(props), contentMode: props.contentMode, template: props.tint !== undefined, foregroundStyle: props.tint }
-    if ('asset' in source) return BitmapImage({ ...common, source: 'bundle', path: `NitroWidgetAssets/${source.asset}` })
+    if ('asset' in source) return BitmapImage({ ...common, source: 'bundle', path: bundleAssetPath(source.asset) })
     return BitmapImage({ ...common, source: 'file', path: preloadedImagePath(source.key) })
   })
 }

@@ -79,6 +79,9 @@ export async function prepareAppGroup(root: string, config: AppConfig): Promise<
   if (appGroup === undefined) return []
   const path = projectFile(root, config)
   const project = await readFile(path, 'utf8')
+  if (/CODE_SIGN_ENTITLEMENTS\s*=/.test(project)) {
+    throw new Error(`The Xcode project already sets CODE_SIGN_ENTITLEMENTS, which would override nitro-ui's generated App Group entitlements. Add "${appGroup}" to com.apple.security.application-groups in your existing entitlements files, or remove CODE_SIGN_ENTITLEMENTS from ${config.ios.project}.`)
+  }
   const directory = join(root, '.nitro/ios')
   for (const target of nativeTargetNames(project)) {
     await writeChanged(join(directory, `${target}.entitlements`), entitlements(appGroup))
@@ -91,19 +94,7 @@ export async function prepareAppGroup(root: string, config: AppConfig): Promise<
   ]
 }
 
-async function addURLScheme(path: string): Promise<void> {
-  let plist: string
-  try {
-    plist = await readFile(path, 'utf8')
-  } catch (error) {
-    if (isMissingFile(error)) return
-    throw error
-  }
-  // Extensions don't receive URLs, and a project that registers its own URL types keeps them.
-  if (plist.includes('<key>NSExtension</key>') || plist.includes('<key>CFBundleURLTypes</key>')) return
-  const end = plist.lastIndexOf('</dict>')
-  if (end === -1) throw new Error(`${path} has no top-level <dict>.`)
-  const entry = `\t<key>CFBundleURLTypes</key>
+const managedURLTypesBlock = `\t<key>CFBundleURLTypes</key>
 \t<array>
 \t\t<dict>
 \t\t\t<key>CFBundleURLSchemes</key>
@@ -113,19 +104,53 @@ async function addURLScheme(path: string): Promise<void> {
 \t\t</dict>
 \t</array>
 `
-  await writeFile(path, `${plist.slice(0, end)}${entry}${plist.slice(end)}`)
+
+async function syncURLScheme(path: string, scheme: string | undefined): Promise<void> {
+  let plist: string
+  try {
+    plist = await readFile(path, 'utf8')
+  } catch (error) {
+    if (isMissingFile(error)) return
+    throw error
+  }
+  // Extensions don't receive URLs.
+  if (plist.includes('<key>NSExtension</key>')) return
+  if (scheme === undefined) {
+    if (plist.includes(managedURLTypesBlock)) {
+      await writeFile(path, plist.replace(managedURLTypesBlock, ''))
+    }
+    return
+  }
+  if (plist.includes('<key>CFBundleURLTypes</key>')) {
+    if (plist.includes('<string>$(NITRO_URL_SCHEME)</string>') === false && plist.includes(`<string>${scheme}</string>`) === false) {
+      console.warn(`Warning: ${path} already defines CFBundleURLTypes without "${scheme}". Add "${scheme}" to CFBundleURLSchemes so iOS routes deep links to the app.`)
+    }
+    return
+  }
+  const end = plist.lastIndexOf('</dict>')
+  if (end === -1) throw new Error(`${path} has no top-level <dict>.`)
+  await writeFile(path, `${plist.slice(0, end)}${managedURLTypesBlock}${plist.slice(end)}`)
 }
 
 /** Registers `scheme` from app.json as the iOS app's URL scheme. */
 export async function prepareURLScheme(root: string, config: AppConfig): Promise<string[]> {
-  if (config.scheme === undefined) return []
   const project = await readFile(projectFile(root, config), 'utf8')
   const projectDirectory = dirname(resolve(root, config.ios.project))
-  for (const file of infoPlistFiles(project)) await addURLScheme(resolve(projectDirectory, file))
+  for (const file of infoPlistFiles(project)) await syncURLScheme(resolve(projectDirectory, file), config.scheme)
+  if (config.scheme === undefined) return []
   return [`NITRO_URL_SCHEME = ${config.scheme}`]
 }
 
-async function addFonts(path: string, fonts: string[]): Promise<void> {
+function escapeXML(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;')
+}
+
+async function syncFonts(path: string, fonts: string[]): Promise<void> {
   let plist: string
   try {
     plist = await readFile(path, 'utf8')
@@ -135,12 +160,27 @@ async function addFonts(path: string, fonts: string[]): Promise<void> {
   }
   // Only the widget extension bundles the fonts.
   if (plist.includes('<key>NSExtension</key>') === false) return
-  const names = fonts.map((font) => `\t\t<string>${basename(font)}</string>\n`).join('')
-  const block = `\t<key>UIAppFonts</key>\n\t<array>\n${names}\t</array>\n`
-  const existing = /\t<key>UIAppFonts<\/key>\n\t<array>\n(?:\t\t<string>[^<]*<\/string>\n)*\t<\/array>\n/
+  const existing = /[ \t]*<key>UIAppFonts<\/key>\r?\n[ \t]*(?:<array\s*\/>|<array>[\s\S]*?<\/array>)\r?\n?/
+  if (fonts.length === 0) {
+    if (existing.test(plist)) {
+      await writeFile(path, plist.replace(existing, ''))
+    }
+    return
+  }
+  const seen = new Set<string>()
+  const names: string[] = []
+  for (const font of fonts) {
+    const file = basename(font)
+    if (seen.has(file)) {
+      throw new Error(`Duplicate widget font filename "${file}" in app.json fonts. Each font file must have a unique filename.`)
+    }
+    seen.add(file)
+    names.push(`\t\t<string>NitroWidgetFonts/${escapeXML(file)}</string>\n`)
+  }
+  const block = `\t<key>UIAppFonts</key>\n\t<array>\n${names.join('')}\t</array>\n`
   let updated: string
   if (existing.test(plist)) {
-    updated = plist.replace(existing, block)
+    updated = plist.replace(existing, () => block)
   } else {
     const end = plist.lastIndexOf('</dict>')
     if (end === -1) throw new Error(`${path} has no top-level <dict>.`)
@@ -174,10 +214,9 @@ async function addLiveActivitySupport(path: string): Promise<void> {
 
 /** Lists the fonts from app.json in the widget extension's Info.plist, so `fontFamily` finds them. */
 export async function prepareWidgetFonts(root: string, config: AppConfig): Promise<void> {
-  if (config.fonts.length === 0) return
   const project = await readFile(projectFile(root, config), 'utf8')
   const projectDirectory = dirname(resolve(root, config.ios.project))
-  for (const file of infoPlistFiles(project)) await addFonts(resolve(projectDirectory, file), config.fonts)
+  for (const file of infoPlistFiles(project)) await syncFonts(resolve(projectDirectory, file), config.fonts)
 }
 
 /**
@@ -194,10 +233,11 @@ export async function addWidgetExtension(root: string): Promise<void> {
   }
   const templates = resolve(import.meta.dir, '../ios-widgets')
   const patchTemplate = await readFile(join(templates, 'project.pbxproj.patch'), 'utf8')
-  const patch = patchTemplate.replaceAll('__BUNDLE_IDENTIFIER__', appBundleIdentifier(project))
+  const bundleId = appBundleIdentifier(project)
+  const patch = patchTemplate.replaceAll('__BUNDLE_IDENTIFIER__', () => bundleId)
   const projectDirectory = dirname(resolve(root, config.ios.project))
   const projectName = resolve(root, config.ios.project).slice(projectDirectory.length + 1)
-  const relocated = patch.replaceAll('NitroUI.xcodeproj/', `${projectName}/`)
+  const relocated = patch.replaceAll('NitroUI.xcodeproj/', () => `${projectName}/`)
   const child = Bun.spawn(['git', 'apply', '--recount', '-'], { cwd: projectDirectory, stdin: new Blob([relocated]), stderr: 'pipe' })
   const status = await child.exited
   if (status !== 0) {

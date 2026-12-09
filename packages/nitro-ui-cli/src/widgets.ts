@@ -1,4 +1,4 @@
-import { cp, realpath, rm } from 'node:fs/promises'
+import { cp, mkdir, realpath, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { bundle } from 'nitro-ui-bundler'
 import { bundleReleaseWithOptions } from 'nitro-ui-bundler/release'
@@ -26,8 +26,24 @@ const familySchema = z.enum(['small', 'medium', 'large', 'extraLarge', 'accessor
 const localizedSchema = z.union([z.string(), z.record(z.string().regex(/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*$/), z.string()).refine((value) => Object.keys(value).length > 0, 'Add at least one translation.')])
 export type LocalizedString = z.infer<typeof localizedSchema>
 
+const reservedParameterNames = new Set(['nitroConfiguration', 'title', 'description'])
+const swiftKeywords = new Set([
+  'as', 'associatedtype', 'break', 'case', 'catch', 'class', 'continue', 'default', 'defer', 'deinit',
+  'do', 'else', 'enum', 'extension', 'fallthrough', 'false', 'fileprivate', 'for', 'func', 'guard',
+  'if', 'import', 'in', 'init', 'inout', 'internal', 'is', 'let', 'nil', 'open', 'operator', 'private',
+  'protocol', 'public', 'repeat', 'rethrows', 'return', 'self', 'Self', 'static', 'struct', 'subscript',
+  'super', 'switch', 'throw', 'throws', 'true', 'try', 'typealias', 'var', 'where', 'while',
+])
+
+function swiftIdentifier(name: string): string {
+  if (swiftKeywords.has(name)) return `\`${name}\``
+  return name
+}
+
 const parameterSchema = z.object({
-  name: z.string().regex(/^[a-z][A-Za-z0-9]*$/, 'Parameter names must be lowerCamelCase identifiers.'),
+  name: z.string()
+    .regex(/^[a-z][A-Za-z0-9]*$/, 'Parameter names must be lowerCamelCase identifiers.')
+    .refine((name) => reservedParameterNames.has(name) === false, 'Parameter name is reserved by the generated widget intent.'),
   title: localizedSchema,
   type: z.enum(['string', 'number', 'boolean', 'enum', 'dynamic']),
   default: z.union([z.string(), z.number(), z.boolean()]).optional(),
@@ -81,6 +97,11 @@ export async function findWidgetFiles(root: string, directory: string): Promise<
 // Widget metadata is read from the syntax tree, so prepare never runs widget code, which may
 // import Nitro modules that only load inside a runtime.
 const literalSchema = z.object({ type: z.literal('Literal'), value: z.unknown() })
+const unarySchema = z.object({
+  type: z.literal('UnaryExpression'),
+  operator: z.enum(['-', '+']),
+  argument: z.unknown(),
+})
 const arraySchema = z.object({ type: z.literal('ArrayExpression'), elements: z.array(z.unknown()) })
 const wrapperSchema = z.object({ type: z.enum(['TSAsExpression', 'TSSatisfiesExpression', 'ParenthesizedExpression']), expression: z.unknown() })
 const keySchema = z.union([
@@ -88,27 +109,44 @@ const keySchema = z.union([
   z.object({ type: z.literal('Literal'), value: z.string() }),
 ])
 const propertySchema = z.object({ type: z.literal('Property'), computed: z.literal(false), key: keySchema, value: z.unknown() })
-const defaultExportSchema = z.object({
+const exportDefaultSchema = z.object({
   type: z.literal('ExportDefaultDeclaration'),
-  declaration: z.object({
-    type: z.literal('CallExpression'),
-    callee: z.object({ type: z.literal('Identifier'), name: z.literal('defineWidget') }),
-    arguments: z.tuple([z.object({ type: z.literal('ObjectExpression'), properties: z.array(z.unknown()) })]),
-  }),
+  declaration: z.unknown(),
 })
+const defineWidgetCallSchema = z.object({
+  type: z.literal('CallExpression'),
+  callee: z.object({ type: z.literal('Identifier'), name: z.literal('defineWidget') }),
+  arguments: z.tuple([z.unknown()]),
+})
+const objectExpressionSchema = z.object({
+  type: z.literal('ObjectExpression'),
+  properties: z.array(z.unknown()),
+})
+const spreadElementSchema = z.object({ type: z.literal('SpreadElement') })
+const computedPropertySchema = z.object({ type: z.literal('Property'), computed: z.literal(true) })
 const programSchema = z.object({ body: z.array(z.unknown()) })
 const metadataKeys = new Set(['kind', 'displayName', 'description', 'families', 'background', 'parameters'])
 const objectSchema = z.object({ type: z.literal('ObjectExpression'), properties: z.array(z.unknown()) })
 
 function unwrap(node: unknown): unknown {
   const wrapper = wrapperSchema.safeParse(node)
-  return wrapper.success ? unwrap(wrapper.data.expression) : node
+  if (wrapper.success) return unwrap(wrapper.data.expression)
+  return node
 }
 
 function literalValue(node: unknown): unknown {
   const value = unwrap(node)
   const literal = literalSchema.safeParse(value)
   if (literal.success) return literal.data.value
+  const unary = unarySchema.safeParse(value)
+  if (unary.success) {
+    const operand = literalValue(unary.data.argument)
+    if (typeof operand === 'number') {
+      if (unary.data.operator === '-') return -operand
+      return operand
+    }
+    return undefined
+  }
   const array = arraySchema.safeParse(value)
   if (array.success) {
     const items: unknown[] = []
@@ -138,16 +176,37 @@ function literalValue(node: unknown): unknown {
 async function readDeclaration(file: string): Promise<WidgetDeclaration> {
   const source = await Bun.file(file).text()
   const program = programSchema.parse(parseAst(source, { lang: 'tsx' }, file))
-  const call = program.body.map((statement) => defaultExportSchema.safeParse(statement)).find((result) => result.success)
-  if (call === undefined || call.data === undefined) {
+  let options: z.infer<typeof objectExpressionSchema> | undefined
+  for (const statement of program.body) {
+    const exported = exportDefaultSchema.safeParse(statement)
+    if (exported.success === false) continue
+    const call = defineWidgetCallSchema.safeParse(unwrap(exported.data.declaration))
+    if (call.success === false) continue
+    const parsedOptions = objectExpressionSchema.safeParse(unwrap(call.data.arguments[0]))
+    if (parsedOptions.success) {
+      options = parsedOptions.data
+      break
+    }
+  }
+  if (options === undefined) {
     throw new Error(`${file} must use \`export default defineWidget({ ... })\`.`)
   }
-  const [options] = call.data.declaration.arguments
   const metadata: Record<string, unknown> = {}
   for (const node of options.properties) {
+    if (spreadElementSchema.safeParse(node).success) {
+      throw new Error(`${file}: write widget metadata properties directly instead of using object spread, so nitro-ui prepare can read them without running the widget.`)
+    }
+    if (computedPropertySchema.safeParse(node).success) {
+      throw new Error(`${file}: write widget metadata property names as static keys, so nitro-ui prepare can read them without running the widget.`)
+    }
     const property = propertySchema.safeParse(node)
     if (property.success === false) continue
-    const key = property.data.key.type === 'Identifier' ? property.data.key.name : property.data.key.value
+    let key: string
+    if (property.data.key.type === 'Identifier') {
+      key = property.data.key.name
+    } else {
+      key = property.data.key.value
+    }
     if (metadataKeys.has(key) === false) continue
     const value = literalValue(property.data.value)
     if (value === undefined) throw new Error(`${file}: write \`${key}\` as a literal, so nitro-ui prepare can read it without running the widget.`)
@@ -201,11 +260,17 @@ async function writeWidgetsEntry(root: string, files: string[], activityFiles: s
     ...activityFiles.map((file, index) => `import activity${index} from ${JSON.stringify(file)}`),
   ]
   const list = files.map((_, index) => `widget${index}`).join(', ')
+  let optionsArg: string
+  if (options.length === 0) {
+    optionsArg = ''
+  } else {
+    optionsArg = `, { ${options.join(', ')} }`
+  }
   const source = `// Generated by nitro-ui. Do not edit.
 import { registerWidgets } from 'nitro-ui-widgets/register'
 ${imports.join('\n')}
 
-registerWidgets([${list}]${options.length === 0 ? '' : `, { ${options.join(', ')} }`})
+registerWidgets([${list}]${optionsArg})
 `
   const entry = join(root, '.nitro/widgets/index.ts')
   await writeChanged(entry, source)
@@ -218,12 +283,13 @@ registerWidgets([${list}]${options.length === 0 ? '' : `, { ${options.join(', ')
  * Swift product and C++ namespace the extension registers when it can.
  */
 const appExtensionSchema = z.object({
+  name: z.string().min(1).optional(),
   nitroUIAppExtension: z.union([z.literal(false), z.object({ product: z.string().min(1), namespace: z.string().min(1) })]).optional(),
 })
 
-async function appExtensionSupport(directory: string) {
+async function appExtensionManifest(directory: string) {
   const manifest: unknown = await Bun.file(join(directory, 'package.json')).json()
-  return appExtensionSchema.parse(manifest).nitroUIAppExtension
+  return appExtensionSchema.parse(manifest)
 }
 
 /** A framework package the widget extension links only when the widget bundle reaches it. */
@@ -269,7 +335,10 @@ export async function findWidgetNativeDependencies(options: {
 }): Promise<WidgetNativeDependencies> {
   const entry = await writeWidgetsEntry(options.root, options.files, options.activityFiles)
   const output = await bundle(entry, undefined, await widgetBundleOptions(options.root))
-  const moduleIds = output.output.flatMap((item) => (item.type === 'chunk' ? item.moduleIds : []))
+  const moduleIds = output.output.flatMap((item) => {
+    if (item.type === 'chunk') return item.moduleIds
+    return []
+  })
   const paths: string[] = []
   for (const id of moduleIds) {
     if (id.startsWith('\0')) continue
@@ -277,7 +346,12 @@ export async function findWidgetNativeDependencies(options: {
     if (path !== undefined) paths.push(path)
   }
   function reaches(directory: string): boolean {
-    const prefix = directory.endsWith(sep) ? directory : `${directory}${sep}`
+    let prefix: string
+    if (directory.endsWith(sep)) {
+      prefix = directory
+    } else {
+      prefix = `${directory}${sep}`
+    }
     return paths.some((path) => path.startsWith(prefix))
   }
   const frameworkModules: OptionalWidgetFrameworkModule[] = []
@@ -285,19 +359,23 @@ export async function findWidgetNativeDependencies(options: {
   for (const packageName of await frameworkPackageNames(options.frameworkDirectory)) {
     const directory = await canonicalPath(packageDirectory(packageName, options.frameworkDirectory))
     if (directory === undefined || reaches(directory) === false) continue
-    const support = await appExtensionSupport(directory)
+    const support = (await appExtensionManifest(directory)).nitroUIAppExtension
     if (support === false) unavailable.push(packageName)
     else if (support !== undefined) frameworkModules.push({ packageName: packageName, name: support.product, namespace: support.namespace })
   }
-  const modules = options.modules.filter((module) => reaches(module.directory))
-  for (const module of modules) {
-    if (await appExtensionSupport(module.directory) === false) unavailable.push(module.wrapper)
+  const reachedModules: NativeModule[] = []
+  for (const module of options.modules) {
+    const directory = await canonicalPath(module.directory)
+    if (directory === undefined || reaches(directory) === false) continue
+    reachedModules.push(module)
+    const manifest = await appExtensionManifest(directory)
+    if (manifest.nitroUIAppExtension === false) unavailable.push(manifest.name ?? module.wrapper)
   }
   if (unavailable.length > 0) {
     throw new Error(`Widgets import ${unavailable.join(', ')}, which can't run in an app extension. Move that code out of the widget files and the modules they import.`)
   }
   return {
-    modules: modules,
+    modules: reachedModules,
     frameworkModules: frameworkModules,
   }
 }
@@ -334,7 +412,17 @@ async function checkLinkedWidgetModules(root: string, files: string[], activityF
   const dependencies = await findWidgetNativeDependencies({ root: root, frameworkDirectory: frameworkDirectory, files: files, activityFiles: activityFiles, modules: modules })
   const missing = linkedModuleNames(dependencies).filter((name) => linked.includes(name) === false)
   if (missing.length > 0) {
-    throw new Error(`Widgets now import ${missing.join(', ')}, which the widget extension doesn't link yet. Run nitro-ui prepare, then build again.`)
+    const labels: string[] = []
+    for (const name of missing) {
+      const module = dependencies.modules.find((entry) => entry.wrapper === name)
+      if (module === undefined) {
+        labels.push(name)
+      } else {
+        const manifest = await appExtensionManifest(module.directory)
+        labels.push(manifest.name ?? name)
+      }
+    }
+    throw new Error(`Widgets now import ${labels.join(', ')}, which the widget extension doesn't link yet. Run nitro-ui prepare, then build again.`)
   }
 }
 
@@ -375,7 +463,12 @@ async function copyWidgetResources(root: string, resources: string): Promise<voi
   const destination = join(resources, 'NitroWidgetAssets')
   await rm(destination, { recursive: true, force: true })
   if (await directoryExists(assets)) await cp(assets, destination, { recursive: true })
-  for (const font of config.fonts) await cp(resolve(root, font), join(resources, basename(font)))
+  const fontsDestination = join(resources, 'NitroWidgetFonts')
+  await rm(fontsDestination, { recursive: true, force: true })
+  if (config.fonts.length > 0) {
+    await mkdir(fontsDestination, { recursive: true })
+    for (const font of config.fonts) await cp(resolve(root, font), join(fontsDestination, basename(font)))
+  }
 }
 
 const swiftFamilies: Record<WidgetFamilyName, string> = {
@@ -388,14 +481,31 @@ const swiftFamilies: Record<WidgetFamilyName, string> = {
   accessoryInline: '.accessoryInline',
 }
 
+function swiftStringLiteral(value: string): string {
+  let result = '"'
+  for (const char of value) {
+    const code = char.codePointAt(0)
+    if (char === '\\') result += '\\\\'
+    else if (char === '"') result += '\\"'
+    else if (char === '\n') result += '\\n'
+    else if (char === '\r') result += '\\r'
+    else if (char === '\t') result += '\\t'
+    else if (char === '\0') result += '\\0'
+    else if (code !== undefined && code < 0x20) result += `\\u{${code.toString(16)}}`
+    else result += char
+  }
+  return `${result}"`
+}
+
 function swiftTypeName(kind: string): string {
   const words = kind.split(/[^A-Za-z0-9]+/).filter((word) => word.length > 0)
   const name = words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('')
-  return /^[A-Za-z]/.test(name) ? `${name}Widget` : `Widget${name}`
+  if (/^[A-Za-z]/.test(name)) return `${name}Widget`
+  return `Widget${name}`
 }
 
 function swiftString(value: string): string {
-  return JSON.stringify(value)
+  return swiftStringLiteral(value)
 }
 
 /** The text Swift compiles in where it needs a literal, such as App Intent titles: English, or the first translation. */
@@ -409,7 +519,7 @@ function baseText(value: LocalizedString): string {
 /** A Swift expression that picks the translation for the user's preferred languages at runtime. */
 function localizedExpression(value: LocalizedString): string {
   if (typeof value === 'string') return swiftString(value)
-  const pairs = Object.entries(value).map(([locale, text]) => `${swiftString(locale)}: ${swiftString(text)}`)
+  const pairs = Object.entries(value).map(([locale, text]) => `(${swiftString(locale)}, ${swiftString(text)})`)
   return `nitroLocalized([${pairs.join(', ')}], fallback: ${swiftString(baseText(value))})`
 }
 
@@ -422,15 +532,15 @@ interface GeneratedIntent {
   source: string
 }
 
-function parameterSwift(typeName: string, kind: string, parameter: WidgetParameter): { property: string; value: string; types: string } {
+function parameterSwift(typeName: string, kind: string, parameter: WidgetParameter): { name: string; property: string; value: string; types: string } {
   const title = swiftString(baseText(parameter.title))
   const name = parameter.name
+  const ident = swiftIdentifier(name)
   if (parameter.type === 'enum') {
     const enumName = `${typeName}${upperFirst(name)}Option`
     const options = parameter.options ?? []
     const cases = options.map((option, index) => `  case option${index} = ${swiftString(option.value)}`)
     const representations = options.map((option, index) => `    .option${index}: ${swiftString(baseText(option.title))}`)
-    const defaultIndex = parameter.default === undefined ? 0 : options.findIndex((option) => option.value === String(parameter.default))
     const types = `@available(iOS 17.0, *)
 public enum ${enumName}: String, AppEnum {
 ${cases.join('\n')}
@@ -440,9 +550,19 @@ ${cases.join('\n')}
 ${representations.join(',\n')}
   ]
 }`
+    if (parameter.default === undefined) {
+      return {
+        name: name,
+        property: `  @Parameter(title: ${title})\n  public var ${ident}: ${enumName}?`,
+        value: `${ident}?.rawValue`,
+        types: types,
+      }
+    }
+    const defaultIndex = Math.max(options.findIndex((option) => option.value === String(parameter.default)), 0)
     return {
-      property: `  @Parameter(title: ${title}, default: .option${Math.max(defaultIndex, 0)})\n  public var ${name}: ${enumName}`,
-      value: `${name}.rawValue`,
+      name: name,
+      property: `  @Parameter(title: ${title}, default: .option${defaultIndex})\n  public var ${ident}: ${enumName}`,
+      value: `${ident}.rawValue`,
       types: types,
     }
   }
@@ -483,15 +603,20 @@ public struct ${entityName}Query: EntityQuery {
     return try? await suggestedEntities().first
   }
 }`
-    return { property: `  @Parameter(title: ${title})\n  public var ${name}: ${entityName}?`, value: `${name}?.id`, types: types }
+    return { name: name, property: `  @Parameter(title: ${title})\n  public var ${ident}: ${entityName}?`, value: `${ident}?.id`, types: types }
   }
   const swiftTypes = { string: 'String', number: 'Double', boolean: 'Bool' } as const
   const swiftType = swiftTypes[parameter.type]
   if (parameter.default === undefined) {
-    return { property: `  @Parameter(title: ${title})\n  public var ${name}: ${swiftType}?`, value: `${name}.map { String(describing: $0) }`, types: '' }
+    return { name: name, property: `  @Parameter(title: ${title})\n  public var ${ident}: ${swiftType}?`, value: `${ident}.map { String(describing: $0) }`, types: '' }
   }
-  const defaultValue = typeof parameter.default === 'string' ? swiftString(parameter.default) : String(parameter.default)
-  return { property: `  @Parameter(title: ${title}, default: ${defaultValue})\n  public var ${name}: ${swiftType}`, value: `String(describing: ${name})`, types: '' }
+  let defaultValue: string
+  if (typeof parameter.default === 'string') {
+    defaultValue = swiftString(parameter.default)
+  } else {
+    defaultValue = String(parameter.default)
+  }
+  return { name: name, property: `  @Parameter(title: ${title}, default: ${defaultValue})\n  public var ${ident}: ${swiftType}`, value: `String(describing: ${ident})`, types: '' }
 }
 
 function intentSwift(declaration: WidgetDeclaration, typeName: string): GeneratedIntent | undefined {
@@ -499,7 +624,7 @@ function intentSwift(declaration: WidgetDeclaration, typeName: string): Generate
   if (parameters.length === 0) return undefined
   const name = `${typeName}Intent`
   const generated = parameters.map((parameter) => parameterSwift(typeName, declaration.kind, parameter))
-  const values = parameters.map((parameter, index) => `      ${swiftString(parameter.name)}: ${generated[index]?.value ?? 'nil'},`)
+  const values = generated.map((item) => `      ${swiftString(item.name)}: ${item.value},`)
   const source = `@available(iOS 17.0, *)
 public struct ${name}: NitroWidgetIntent {
   public static let title: LocalizedStringResource = ${swiftString(baseText(declaration.displayName))}
@@ -543,7 +668,12 @@ export function widgetsSwiftSource(declarations: WidgetDeclaration[], hasActivit
   for (const declaration of declarations) {
     const typeName = swiftTypeName(declaration.kind)
     const families = declaration.families.map((family) => swiftFamilies[family]).join(', ')
-    const background = declaration.background === undefined ? '' : `,\n      background: ${swiftString(declaration.background)}`
+    let background: string
+    if (declaration.background === undefined) {
+      background = ''
+    } else {
+      background = `,\n      background: ${swiftString(declaration.background)}`
+    }
     const widgetStruct = (name: string, header: string, intentArgument: string) => `${header}struct ${name}: Widget {
   var body: some WidgetConfiguration {
     NitroWidgetConfiguration.make(
@@ -588,9 +718,11 @@ ${withActivities(widgets, guarded).join('\n')}
 }`
   // Edit Widget needs App Intent configurations, which arrived in iOS 17. A widget bundle can't pick
   // between two configurations of the same kind, so the entry point picks between two bundles.
-  const entry = intents.length === 0
-    ? bundle('NitroUIWidgetBundle', modern, '@main\n')
-    : `@main
+  let entry: string
+  if (intents.length === 0) {
+    entry = bundle('NitroUIWidgetBundle', modern, '@main\n')
+  } else {
+    entry = `@main
 enum NitroUIWidgetBundle {
   static func main() {
     if #available(iOS 17.0, *) {
@@ -604,6 +736,13 @@ enum NitroUIWidgetBundle {
 ${bundle('NitroUIConfigurableWidgetBundle', modern, '@available(iOS 17.0, *)\n', false)}
 
 ${bundle('NitroUIStaticWidgetBundle', legacy, '')}`
+  }
+  let intentSection: string
+  if (intents.length === 0) {
+    intentSection = ''
+  } else {
+    intentSection = `\n${intents.join('\n\n')}\n`
+  }
   return `// Generated by nitro-ui prepare from the app's *.widget.tsx files. Do not edit.
 import AppIntents
 import NitroUIAppWidgets
@@ -622,7 +761,7 @@ private func nitroInstallActions() {
       AnyView(Button(intent: NitroWidgetButtonIntent(kind: kind, action: action)) { label }.buttonStyle(.plain))
     },
     toggle: { kind, action, isOn, label in
-      AnyView(Toggle(isOn: isOn, intent: NitroWidgetToggleIntent(kind: kind, action: action)) { label })
+      AnyView(Toggle(isOn: isOn, intent: NitroWidgetToggleIntent(kind: kind, action: action, value: !isOn)) { label })
     }
   )
 }
@@ -654,7 +793,7 @@ struct NitroWidgetButtonIntent: AppIntent {
 
 /// Performs a widget \`Toggle\`'s action in the extension, with its new value.
 @available(iOS 17.0, *)
-struct NitroWidgetToggleIntent: SetValueIntent {
+struct NitroWidgetToggleIntent: AppIntent {
   static let title: LocalizedStringResource = "Widget toggle"
   static let isDiscoverable = false
 
@@ -669,9 +808,10 @@ struct NitroWidgetToggleIntent: SetValueIntent {
 
   init() {}
 
-  init(kind: String, action: String) {
+  init(kind: String, action: String, value: Bool) {
     self.kind = kind
     self.action = action
+    self.value = value
   }
 
   func perform() async throws -> some IntentResult {
@@ -681,14 +821,17 @@ struct NitroWidgetToggleIntent: SetValueIntent {
 }
 
 /// Picks the translation for the user's preferred languages, by language and then by language code.
-private func nitroLocalized(_ translations: [String: String], fallback: String) -> String {
+private func nitroLocalized(_ translations: [(locale: String, text: String)], fallback: String) -> String {
   for preferred in Locale.preferredLanguages {
     let normalized = preferred.replacingOccurrences(of: "_", with: "-")
-    if let text = translations.first(where: { $0.key.replacingOccurrences(of: "_", with: "-").caseInsensitiveCompare(normalized) == .orderedSame })?.value {
+    if let text = translations.first(where: { $0.locale.replacingOccurrences(of: "_", with: "-").caseInsensitiveCompare(normalized) == .orderedSame })?.text {
       return text
     }
     let language = normalized.split(separator: "-").first.map(String.init) ?? normalized
-    if let text = translations.first(where: { $0.key.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) == language })?.value {
+    if let text = translations.first(where: {
+      guard let candidate = $0.locale.split(whereSeparator: { $0 == "-" || $0 == "_" }).first.map(String.init) else { return false }
+      return candidate.caseInsensitiveCompare(language) == .orderedSame
+    })?.text {
       return text
     }
   }
@@ -696,5 +839,5 @@ private func nitroLocalized(_ translations: [String: String], fallback: String) 
 }
 
 ${structs.join('\n\n')}
-${intents.length === 0 ? '' : `\n${intents.join('\n\n')}\n`}`
+${intentSection}`
 }
