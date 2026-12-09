@@ -1,0 +1,1 @@
+set +e; bun --version; bun install --frozen-lockfile --ignore-scripts > $EVIDENCE_DIR/install.log 2>&1 || bun install --ignore-scripts >> $EVIDENCE_DIR/install.log 2>&1; echo install exit $?; tail -n 5 $EVIDENCE_DIR/install.log; cd packages/bundler && bun -e "console.log('rolldown at', require.resolve('rolldown/package.json'))" 2>&1 | tail -2; exit 0

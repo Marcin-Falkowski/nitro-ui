@@ -1,0 +1,1 @@
+set +e; cd packages/bundler; ls test/resolveOptions.test.ts src/resolveOptions.ts 2>&1; bun test test/resolveEdge.test.ts test/resolveOptions.test.ts > $EVIDENCE_DIR/resolve-test.log 2>&1; code=$?; grep -E '(pass|fail)|error|Expected|Received|toBe' $EVIDENCE_DIR/resolve-test.log | head -n 60; tail -n 8 $EVIDENCE_DIR/resolve-test.log; echo bun test exit $code; exit 0
