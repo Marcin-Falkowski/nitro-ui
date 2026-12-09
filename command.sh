@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/nitro-ui-renderer && bun test test/text-interaction.test.tsx > "$EVIDENCE_DIR/log.txt" 2>&1; rc=$?; grep -vE '^\s*at |^\s*$' "$EVIDENCE_DIR/log.txt" | tail -70; echo exit=$rc
