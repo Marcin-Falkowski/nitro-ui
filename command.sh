@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test test/gesture-activity.test.tsx 2>&1 | tee "$EVIDENCE_DIR/gesture-activity.log" | tail -40
