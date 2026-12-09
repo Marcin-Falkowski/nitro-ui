@@ -1,0 +1,1 @@
+cd packages/nitro-networking && bun test probe2.test.ts 2>&1 | tail -80
