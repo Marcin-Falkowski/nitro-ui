@@ -49,6 +49,7 @@ final class WidgetHost {
   /// Providers hold JavaScript callbacks, so they go with the runtime.
   private func dropRuntime() {
     WidgetProviders.removeAll()
+    ControlProviders.removeAll()
     LiveActivityProviders.removeAll()
     if #available(iOS 16.2, *) {
       LiveActivityRenderer.cache.removeAll()

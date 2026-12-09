@@ -10,7 +10,7 @@ import { packageDirectory } from './packageDirectory'
 import { prepareAndroid } from './prepareAndroid'
 import { prepareAndroidWidgets } from './androidWidgets'
 import { upgradeStatus } from './upgrade'
-import { findActivityFiles, findWidgetFiles, findWidgetNativeDependencies, readWidgetDeclarations, writeLinkedWidgetModules, writeWidgetBundle } from './widgets'
+import { findActivityFiles, findControlFiles, findWidgetFiles, findWidgetNativeDependencies, readControlDeclarations, readWidgetDeclarations, writeLinkedWidgetModules, writeWidgetBundle } from './widgets'
 
 export async function prepare(root: string, clean: boolean): Promise<void> {
   const config = await readAppConfig(root)
@@ -38,8 +38,9 @@ export async function prepare(root: string, clean: boolean): Promise<void> {
     const widgetFiles = await findWidgetFiles(root, config.widgets)
     const activityFiles = await findActivityFiles(root, config.widgets)
     const declarations = await readWidgetDeclarations(widgetFiles)
+    const controls = await readControlDeclarations(await findControlFiles(root, config.widgets), declarations)
     let widgets: AppWidgets | undefined
-    if (declarations.length === 0 && activityFiles.length === 0) {
+    if (declarations.length === 0 && activityFiles.length === 0 && controls.length === 0) {
       widgets = undefined
     } else {
       const dependencies = await findWidgetNativeDependencies({ root: root, frameworkDirectory: frameworkDirectory, files: widgetFiles, activityFiles: activityFiles, modules: iosModules })
@@ -47,7 +48,7 @@ export async function prepare(root: string, clean: boolean): Promise<void> {
       await writeLinkedWidgetModules(root, dependencies)
     }
     await writeAppPackage(root, iosModules, widgets)
-    if (widgets !== undefined) await writeWidgetBundle(root, config, widgets.declarations, activityFiles.length > 0)
+    if (widgets !== undefined) await writeWidgetBundle(root, config, widgets.declarations, activityFiles.length > 0, controls)
     await prepareLiveActivities(root, config, activityFiles.length > 0)
     await prepareWidgetFonts(root, config)
     const cli = join(frameworkDirectory, 'src/cli.ts')
