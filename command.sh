@@ -1,0 +1,1 @@
+cd packages/nitro-ui-cli && bun test src/widgetsProbe.test.ts --reporter=junit --reporter-outfile="${EVIDENCE_DIR:-/tmp}/junit.xml" 2>&1 | tee "${EVIDENCE_DIR:-/tmp}/test.log" | grep -E '^(agenda|baseline|fetch|renderer|links|missing|stale|fresh)|\(pass\)|\(fail\)|error|Error|expect|Received|Expected| pass| fail' | head -80; exit ${PIPESTATUS[0]}
