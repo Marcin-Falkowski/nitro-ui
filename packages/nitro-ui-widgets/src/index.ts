@@ -37,6 +37,7 @@ export type {
 export { defineLiveActivity } from './defineLiveActivity'
 export type { LiveActivity, LiveActivityDefinition, LiveActivityViews } from './defineLiveActivity'
 export { defineWidget } from './defineWidget'
+export { configureURLScheme, configuredURLScheme } from './urls'
 export type { WidgetActionEvent } from './actions'
 export type { LocalizedString, Timeline, TimelineEntry, Widget, WidgetActionHandler, WidgetConfiguration, WidgetDefinition, WidgetParameter, WidgetRenderContext } from './defineWidget'
 export type { LiveActivityStatus } from './specs/LiveActivities.nitro'

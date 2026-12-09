@@ -19,6 +19,7 @@ public protocol HybridNativeWidgetPreviewSpec_protocol: HybridNativeWidgetPrevie
   var widgetBackground: String? { get set }
   var redacted: Bool { get set }
   var continuousCornerRadius: Double { get set }
+  var contentPadding: Double { get set }
 
   // Methods
 

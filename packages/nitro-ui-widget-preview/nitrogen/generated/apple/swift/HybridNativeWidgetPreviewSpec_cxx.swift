@@ -171,6 +171,15 @@ public final class HybridNativeWidgetPreviewSpec_cxx: HybridViewSpec_cxx {
     __implementation.continuousCornerRadius = continuousCornerRadius
   }
 
+  public final func getContentPadding() -> Double {
+    let value = __implementation.contentPadding
+    return value
+  }
+
+  public final func setContentPadding(contentPadding: Double) -> Void {
+    __implementation.contentPadding = contentPadding
+  }
+
   // Methods
 
   // Constructor

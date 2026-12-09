@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Platform } from 'nitro-ui-core'
 import { registerView, viewPropsSetters, type SharedViewProps } from 'nitro-ui-renderer'
 import type { SwiftUITree } from 'nitro-ui-swiftui'
-import type { Widget, WidgetFamily, WidgetSize } from 'nitro-ui-widgets'
+import { configureURLScheme, configuredURLScheme, type Widget, type WidgetFamily, type WidgetSize } from 'nitro-ui-widgets'
 import { NativeWidgetPreview } from './specs/NativeWidgetPreview.nitro'
 
 interface NativeWidgetPreviewProps extends SharedViewProps {
@@ -10,6 +10,7 @@ interface NativeWidgetPreviewProps extends SharedViewProps {
   widgetBackground?: string
   redacted?: boolean
   continuousCornerRadius?: number
+  contentPadding?: number
 }
 
 declare module 'nitro-ui-renderer' {
@@ -24,6 +25,7 @@ const NativeWidgetPreviewHost = registerView('NativeWidgetPreview', () => new Na
   widgetBackground: (view, color) => { view.widgetBackground = color },
   redacted: (view, redacted) => { view.redacted = redacted ?? false },
   continuousCornerRadius: (view, radius) => { view.continuousCornerRadius = radius ?? 0 },
+  contentPadding: (view, padding) => { view.contentPadding = padding ?? 16 },
 })
 
 /** Widget sizes on a 6.1 inch iPhone, in points. WidgetKit picks the sizes per device. */
@@ -47,6 +49,16 @@ const cornerRadii: Record<WidgetFamily, number> = {
   accessoryInline: 0,
 }
 
+const contentPaddings: Record<WidgetFamily, number> = {
+  small: 16,
+  medium: 16,
+  large: 16,
+  extraLarge: 16,
+  accessoryCircular: 4,
+  accessoryRectangular: 4,
+  accessoryInline: 0,
+}
+
 export interface WidgetPreviewProps extends Omit<SharedViewProps, 'children'> {
   /** A widget's default export, imported from its `*.widget.tsx` file. */
   widget: Widget
@@ -59,6 +71,8 @@ export interface WidgetPreviewProps extends Omit<SharedViewProps, 'children'> {
    * draws the placeholder redacted, as the home screen does while the widget loads.
    */
   mode?: 'timeline' | 'placeholder'
+  /** URL scheme used to resolve relative widget links during preview. Defaults to `'widget-preview'` if unset. */
+  scheme?: string
   /** Called when the timeline throws. The preview then shows the placeholder. */
   onError?: (error: unknown) => void
 }
@@ -69,14 +83,21 @@ export interface WidgetPreviewProps extends Omit<SharedViewProps, 'children'> {
  * Buttons and toggles draw their labels, since their actions run in the widget extension.
  */
 export function WidgetPreview(props: WidgetPreviewProps) {
-  const { widget, family: familyProp, configuration, mode = 'timeline', onError, layout, ...rest } = props
+  const { widget, family: familyProp, configuration, mode = 'timeline', scheme, onError, layout, ...rest } = props
   const family = familyProp ?? widget.families[0] ?? 'small'
   const size = widgetSizes[family]
   const [tree, setTree] = useState<{ view: SwiftUITree; redacted: boolean } | undefined>(undefined)
   const configurationKey = JSON.stringify(configuration ?? {})
+  const onErrorRef = useRef(onError)
+  onErrorRef.current = onError
 
   useEffect(() => {
     if (Platform.OS !== 'ios') return
+    if (scheme !== undefined) {
+      configureURLScheme(scheme)
+    } else if (configuredURLScheme() === undefined) {
+      configureURLScheme('widget-preview')
+    }
     let current = true
     const context = { family: family, size: size, isPreview: true, configuration: { ...configuration } }
     const placeholder = () => ({ view: widget.placeholder(context), redacted: true })
@@ -91,14 +112,14 @@ export function WidgetPreview(props: WidgetPreviewProps) {
         if (current) setTree(first === undefined ? placeholder() : { view: first.view, redacted: false })
       })
       .catch((error: unknown) => {
-        onError?.(error)
+        onErrorRef.current?.(error)
         if (current) setTree(placeholder())
       })
     return () => {
       current = false
     }
     // configurationKey stands in for configuration, which callers often create inline.
-  }, [widget, family, mode, configurationKey])
+  }, [widget, family, mode, scheme, configurationKey])
 
   if (Platform.OS !== 'ios') return null
   return (
@@ -108,6 +129,7 @@ export function WidgetPreview(props: WidgetPreviewProps) {
       redacted={tree?.redacted ?? true}
       widgetBackground={widget.background}
       continuousCornerRadius={cornerRadii[family]}
+      contentPadding={contentPaddings[family]}
       layout={{ width: size.width, height: size.height, ...layout }}
     />
   )
