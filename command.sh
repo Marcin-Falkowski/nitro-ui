@@ -1,0 +1,1 @@
+set +e; cd packages/nitro-links; mkdir -p "$EVIDENCE_DIR"; for f in a_basic b_remount c_strictmode; do echo "=== $f"; bun test "test/$f.test.ts" > "$EVIDENCE_DIR/$f.log" 2>&1; rc=$?; echo "exit=$rc"; grep -E '^(A|B|C) |\(pass\)|\(fail\)|Expected|Received|error:' "$EVIDENCE_DIR/$f.log" | head -20 || true; done; exit 0
