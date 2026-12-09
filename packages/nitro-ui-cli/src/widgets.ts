@@ -182,12 +182,13 @@ registerWidgets([${list}])
  * Swift product and C++ namespace the extension registers when it can.
  */
 const appExtensionSchema = z.object({
+  name: z.string().min(1).optional(),
   nitroUIAppExtension: z.union([z.literal(false), z.object({ product: z.string().min(1), namespace: z.string().min(1) })]).optional(),
 })
 
-async function appExtensionSupport(directory: string) {
+async function appExtensionManifest(directory: string) {
   const manifest: unknown = await Bun.file(join(directory, 'package.json')).json()
-  return appExtensionSchema.parse(manifest).nitroUIAppExtension
+  return appExtensionSchema.parse(manifest)
 }
 
 /** A framework package the widget extension links only when the widget bundle reaches it. */
@@ -256,7 +257,7 @@ export async function findWidgetNativeDependencies(options: {
   for (const packageName of await frameworkPackageNames(options.frameworkDirectory)) {
     const directory = await canonicalPath(packageDirectory(packageName, options.frameworkDirectory))
     if (directory === undefined || reaches(directory) === false) continue
-    const support = await appExtensionSupport(directory)
+    const support = (await appExtensionManifest(directory)).nitroUIAppExtension
     if (support === false) unavailable.push(packageName)
     else if (support !== undefined) frameworkModules.push({ packageName: packageName, name: support.product, namespace: support.namespace })
   }
@@ -265,7 +266,8 @@ export async function findWidgetNativeDependencies(options: {
     const directory = await canonicalPath(module.directory)
     if (directory === undefined || reaches(directory) === false) continue
     reachedModules.push(module)
-    if (await appExtensionSupport(directory) === false) unavailable.push(module.wrapper)
+    const manifest = await appExtensionManifest(directory)
+    if (manifest.nitroUIAppExtension === false) unavailable.push(manifest.name ?? module.wrapper)
   }
   if (unavailable.length > 0) {
     throw new Error(`Widgets import ${unavailable.join(', ')}, which can't run in an app extension. Move that code out of the widget files and the modules they import.`)
@@ -308,7 +310,17 @@ async function checkLinkedWidgetModules(root: string, files: string[]): Promise<
   const dependencies = await findWidgetNativeDependencies({ root: root, frameworkDirectory: frameworkDirectory, files: files, modules: modules })
   const missing = linkedModuleNames(dependencies).filter((name) => linked.includes(name) === false)
   if (missing.length > 0) {
-    throw new Error(`Widgets now import ${missing.join(', ')}, which the widget extension doesn't link yet. Run nitro-ui prepare, then build again.`)
+    const labels: string[] = []
+    for (const name of missing) {
+      const module = dependencies.modules.find((entry) => entry.wrapper === name)
+      if (module === undefined) {
+        labels.push(name)
+      } else {
+        const manifest = await appExtensionManifest(module.directory)
+        labels.push(manifest.name ?? name)
+      }
+    }
+    throw new Error(`Widgets now import ${labels.join(', ')}, which the widget extension doesn't link yet. Run nitro-ui prepare, then build again.`)
   }
 }
 
