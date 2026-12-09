@@ -79,6 +79,9 @@ export async function prepareAppGroup(root: string, config: AppConfig): Promise<
   if (appGroup === undefined) return []
   const path = projectFile(root, config)
   const project = await readFile(path, 'utf8')
+  if (/CODE_SIGN_ENTITLEMENTS\s*=/.test(project)) {
+    throw new Error(`The Xcode project already sets CODE_SIGN_ENTITLEMENTS, which would override nitro-ui's generated App Group entitlements. Add "${appGroup}" to com.apple.security.application-groups in your existing entitlements files, or remove CODE_SIGN_ENTITLEMENTS from ${config.ios.project}.`)
+  }
   const directory = join(root, '.nitro/ios')
   for (const target of nativeTargetNames(project)) {
     await writeChanged(join(directory, `${target}.entitlements`), entitlements(appGroup))
@@ -139,10 +142,11 @@ export async function addWidgetExtension(root: string): Promise<void> {
   }
   const templates = resolve(import.meta.dir, '../ios-widgets')
   const patchTemplate = await readFile(join(templates, 'project.pbxproj.patch'), 'utf8')
-  const patch = patchTemplate.replaceAll('__BUNDLE_IDENTIFIER__', appBundleIdentifier(project))
+  const bundleId = appBundleIdentifier(project)
+  const patch = patchTemplate.replaceAll('__BUNDLE_IDENTIFIER__', () => bundleId)
   const projectDirectory = dirname(resolve(root, config.ios.project))
   const projectName = resolve(root, config.ios.project).slice(projectDirectory.length + 1)
-  const relocated = patch.replaceAll('NitroUI.xcodeproj/', `${projectName}/`)
+  const relocated = patch.replaceAll('NitroUI.xcodeproj/', () => `${projectName}/`)
   const child = Bun.spawn(['git', 'apply', '--recount', '-'], { cwd: projectDirectory, stdin: new Blob([relocated]), stderr: 'pipe' })
   const status = await child.exited
   if (status !== 0) {

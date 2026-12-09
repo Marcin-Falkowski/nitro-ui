@@ -183,8 +183,12 @@ function layout(props: LayoutProps, contentAlignment: SwiftUIAlignment = 'center
 }
 
 function font(props: TextStyleProps): SwiftUIFont {
+  let style: SwiftUIFont['style']
+  if (props.variant !== undefined) {
+    style = textStyles[props.variant]
+  }
   return {
-    style: props.variant === undefined ? undefined : textStyles[props.variant],
+    style: style,
     size: props.size,
     weight: props.weight,
     design: props.monospaced === true ? 'monospaced' : undefined,
