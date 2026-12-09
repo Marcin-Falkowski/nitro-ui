@@ -1,0 +1,1 @@
+bun install --frozen-lockfile --ignore-scripts > /tmp/install.log 2>&1; s=$?; tail -15 /tmp/install.log; exit $s
