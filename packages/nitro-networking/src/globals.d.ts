@@ -48,11 +48,13 @@ declare global {
   type AbortSignal = RuntimeAbortSignal
   var AbortSignal: typeof RuntimeAbortSignal
 
-  type Blob = RuntimeBlob
+  // @types/react declares empty Blob and FormData interfaces for apps without DOM types. A type alias of the same name
+  // clashes with them, and with skipLibCheck TypeScript then drops the global silently, so these merge with them instead.
+  interface Blob extends RuntimeBlob {}
   var Blob: typeof RuntimeBlob
   type File = RuntimeFile
   var File: typeof RuntimeFile
-  type FormData = RuntimeFormData
+  interface FormData extends RuntimeFormData {}
   var FormData: typeof RuntimeFormData
 
   type Headers = RuntimeHeaders
