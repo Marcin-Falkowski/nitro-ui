@@ -2,7 +2,7 @@
 // widget extensions can install them without UIKit or networking.
 import { URL, URLSearchParams } from './webURL'
 import { Logger, Performance, Timers } from 'nitro-ui-core'
-import type {} from './globals'
+import type {} from './headlessGlobals'
 import { formatConsoleArguments } from './formatConsoleArguments'
 
 type ConsoleLevel = 'warn' | 'error'
