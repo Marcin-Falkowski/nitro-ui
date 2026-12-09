@@ -279,19 +279,40 @@ extension Color {
   }
 }
 
-extension View {
-  /// Applies modifiers in the order `SwiftUIModifiers` declares them.
-  func nitroModifiers(_ modifiers: SwiftUIModifiers) -> some View {
-    self
+struct NitroModifiers: ViewModifier {
+  let modifiers: SwiftUIModifiers
+  let clipped: Bool
+
+  func body(content: Content) -> some View {
+    content
       .nitroPadding(modifiers.padding)
       .nitroFrame(modifiers.frame)
+      .nitroClipped(clipped)
       .nitroForeground(modifiers.foregroundStyle)
       .nitroForegroundGradient(modifiers.foregroundGradient)
       .nitroBackground(modifiers.background)
       .nitroBackgroundGradient(modifiers.backgroundGradient)
       .nitroCornerRadius(modifiers.cornerRadius)
+      .nitroBorder(modifiers.border, cornerRadius: modifiers.cornerRadius)
+      .nitroShadow(modifiers.shadow)
       .nitroOpacity(modifiers.opacity)
       .nitroEffects(modifiers)
+  }
+}
+
+extension View {
+  /// Applies modifiers in the order `SwiftUIModifiers` declares them.
+  func nitroModifiers(_ modifiers: SwiftUIModifiers, clipped: Bool = false) -> ModifiedContent<Self, NitroModifiers> {
+    modifier(NitroModifiers(modifiers: modifiers, clipped: clipped))
+  }
+
+  @ViewBuilder
+  func nitroClipped(_ clipped: Bool) -> some View {
+    if clipped {
+      self.clipped()
+    } else {
+      self
+    }
   }
 
   @ViewBuilder
@@ -334,7 +355,7 @@ extension View {
   @ViewBuilder
   func nitroCornerRadius(_ radius: Double?) -> some View {
     if let radius {
-      self.clipShape(RoundedRectangle(cornerRadius: CGFloat(radius)))
+      self.clipShape(RoundedRectangle(cornerRadius: CGFloat(radius), style: .continuous))
     } else {
       self
     }
