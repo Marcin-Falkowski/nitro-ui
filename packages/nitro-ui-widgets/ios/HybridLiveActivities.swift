@@ -118,10 +118,12 @@ final class HybridLiveActivities: HybridLiveActivitiesSpec {
   static func setOnPushToken(listener: any Callback<(String, String), Void>) throws {
     #if canImport(ActivityKit)
     if #available(iOS 16.2, *) {
-      LiveActivityObservers.onPushToken = { id, token in listener.callAndForget(id, token) }
+      let alreadyObserved = LiveActivityObservers.setPushTokenListener { id, token in
+        listener.callAndForget(id, token)
+      }
       LiveActivityObservers.start()
-      // A token that arrived before this listener was set went nowhere, so hand over the current ones.
-      for activity in Activity<NitroActivityAttributes>.activities {
+      // Newly observed activities receive their current token from pushTokenUpdates; only replay for already-observed ones.
+      for activity in Activity<NitroActivityAttributes>.activities where alreadyObserved.contains(activity.id) {
         if let token = activity.pushToken { listener.callAndForget(activity.id, token.hexString) }
       }
     }
@@ -131,12 +133,11 @@ final class HybridLiveActivities: HybridLiveActivitiesSpec {
   static func setOnPushToStartToken(listener: any Callback<(String), Void>) throws {
     #if canImport(ActivityKit)
     if #available(iOS 17.2, *) {
-      LiveActivityObservers.pushToStart?.cancel()
-      LiveActivityObservers.pushToStart = Task {
+      LiveActivityObservers.setPushToStartTask(Task {
         for await data in Activity<NitroActivityAttributes>.pushToStartTokenUpdates {
           listener.callAndForget(data.hexString)
         }
-      }
+      })
     }
     #endif
   }
@@ -144,7 +145,9 @@ final class HybridLiveActivities: HybridLiveActivitiesSpec {
   static func setOnStatusChange(listener: any Callback<(String, LiveActivityStatus), Void>) throws {
     #if canImport(ActivityKit)
     if #available(iOS 16.2, *) {
-      LiveActivityObservers.onStatus = { id, status in listener.callAndForget(id, status) }
+      LiveActivityObservers.setStatusListener { id, status in
+        listener.callAndForget(id, status)
+      }
       LiveActivityObservers.start()
     }
     #endif
@@ -165,12 +168,45 @@ final class HybridLiveActivities: HybridLiveActivitiesSpec {
 /// Follows each activity's push token and status, including activities a push started.
 @available(iOS 16.2, *)
 enum LiveActivityObservers {
-  nonisolated(unsafe) static var onPushToken: ((String, String) -> Void)?
-  nonisolated(unsafe) static var onStatus: ((String, LiveActivityStatus) -> Void)?
-  nonisolated(unsafe) static var pushToStart: Task<Void, Never>?
+  nonisolated(unsafe) private static var onPushToken: ((String, String) -> Void)?
+  nonisolated(unsafe) private static var onStatus: ((String, LiveActivityStatus) -> Void)?
+  nonisolated(unsafe) private static var pushToStart: Task<Void, Never>?
   nonisolated(unsafe) private static var observed: [String: [Task<Void, Never>]] = [:]
   nonisolated(unsafe) private static var updates: Task<Void, Never>?
   private static let lock = NSLock()
+
+  static func setPushTokenListener(_ listener: @escaping (String, String) -> Void) -> Set<String> {
+    lock.lock()
+    defer { lock.unlock() }
+    onPushToken = listener
+    return Set(observed.keys)
+  }
+
+  static func setStatusListener(_ listener: @escaping (String, LiveActivityStatus) -> Void) {
+    lock.lock()
+    onStatus = listener
+    lock.unlock()
+  }
+
+  static func setPushToStartTask(_ task: Task<Void, Never>) {
+    lock.lock()
+    let previous = pushToStart
+    pushToStart = task
+    lock.unlock()
+    previous?.cancel()
+  }
+
+  private static func currentPushTokenListener() -> ((String, String) -> Void)? {
+    lock.lock()
+    defer { lock.unlock() }
+    return onPushToken
+  }
+
+  private static func currentStatusListener() -> ((String, LiveActivityStatus) -> Void)? {
+    lock.lock()
+    defer { lock.unlock() }
+    return onStatus
+  }
 
   static func start() {
     lock.lock()
@@ -193,27 +229,31 @@ enum LiveActivityObservers {
     let id = activity.id
     let tokens = Task {
       for await data in activity.pushTokenUpdates {
-        onPushToken?(id, data.hexString)
+        currentPushTokenListener()?(id, data.hexString)
       }
     }
     let states = Task {
       for await state in activity.activityStateUpdates {
-        onStatus?(id, LiveActivityStatus(state))
-        if state == .ended || state == .dismissed { forget(id) }
+        currentStatusListener()?(id, LiveActivityStatus(state))
+        if state == .dismissed {
+          forget(id)
+          return
+        }
       }
+      forget(id)
     }
     observed[id] = [tokens, states]
   }
 
   private static func forget(_ id: String) {
     lock.lock()
-    defer { lock.unlock() }
-    observed[id]?.forEach { $0.cancel() }
-    observed[id] = nil
+    let tasks = observed.removeValue(forKey: id)
+    lock.unlock()
+    tasks?.forEach { $0.cancel() }
   }
 }
 
-@available(iOS 16.1, *)
+@available(iOS 16.2, *)
 extension LiveActivityStatus {
   init(_ state: ActivityState) {
     switch state {
