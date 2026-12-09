@@ -570,15 +570,21 @@ function swiftStringLiteral(value: string): string {
   return `${result}"`
 }
 
-function swiftTypeName(kind: string): string {
+function pascalCase(kind: string): string {
   const words = kind.split(/[^A-Za-z0-9]+/).filter((word) => word.length > 0)
-  const name = words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('')
+  return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('')
+}
+
+function swiftTypeName(kind: string): string {
+  const name = pascalCase(kind)
   if (/^[A-Za-z]/.test(name)) return `${name}Widget`
   return `Widget${name}`
 }
 
 function swiftControlTypeName(kind: string): string {
-  return swiftTypeName(kind).replace(/Widget$/, 'Control').replace(/^Widget/, 'Control')
+  const name = pascalCase(kind)
+  if (/^[A-Za-z]/.test(name)) return `${name}Control`
+  return `Control${name}`
 }
 
 function swiftString(value: string): string {
@@ -832,9 +838,9 @@ ${bundle('NitroUIStaticWidgetBundle', legacy, '')}`
     if (control.tint !== undefined) {
       tint = `, tint: ${swiftString(control.tint)}`
     }
-    let description = 'nil'
+    let descriptionLine = ''
     if (control.description !== undefined) {
-      description = localizedExpression(control.description)
+      descriptionLine = `\n    .nitroDescription(${localizedExpression(control.description)})`
     }
     return `@available(iOS 18.0, *)
 struct ${swiftControlTypeName(control.kind)}: ControlWidget {
@@ -842,11 +848,10 @@ struct ${swiftControlTypeName(control.kind)}: ControlWidget {
     NitroControlConfiguration.${type}(
       kind: ${swiftString(control.kind)},
       displayName: ${localizedExpression(control.displayName)},
-      description: ${description},
       fallback: NitroControlValue(title: ${localizedExpression(control.displayName)}, icon: ${swiftString(control.icon)}${tint}),
       action: ${intent}(kind: ${swiftString(control.kind)}),
       registerModules: NitroUIAppWidgets.registerModules
-    )
+    )${descriptionLine}
   }
 }`
   })

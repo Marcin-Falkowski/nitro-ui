@@ -32,6 +32,24 @@ final class HybridControlProvider: HybridControlProviderSpec {
     let promise = try performCallback.callSync(value)
     try await promise.await()
   }
+
+  func dispose() {
+    if Thread.isMainThread {
+      MainActor.assumeIsolated {
+        if ControlProviders.providers[kind] === self {
+          ControlProviders.providers.removeValue(forKey: kind)
+        }
+      }
+    } else {
+      let kind = self.kind
+      Task { @MainActor [weak self] in
+        guard let self else { return }
+        if ControlProviders.providers[kind] === self {
+          ControlProviders.providers.removeValue(forKey: kind)
+        }
+      }
+    }
+  }
 }
 
 /// What a control shows, as Swift reads it from `ControlState`.

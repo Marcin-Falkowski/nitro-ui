@@ -1,8 +1,10 @@
 public import AppIntents
 public import SwiftUI
 public import WidgetKit
+internal import Foundation
 internal import NitroUISwiftUI
 internal import NitroWidgets
+internal import os
 
 /// What a Control Center control shows. The generated control declares the fallback, and the
 /// control's JavaScript overrides it with its current state.
@@ -57,7 +59,6 @@ public enum NitroControlConfiguration {
   public static func button(
     kind: String,
     displayName: String,
-    description: String?,
     fallback: NitroControlValue,
     action: some AppIntent,
     registerModules: @escaping () -> Void
@@ -70,14 +71,12 @@ public enum NitroControlConfiguration {
       .tint(value.tintColor)
     }
     .displayName(LocalizedStringResource(stringLiteral: displayName))
-    .description(LocalizedStringResource(stringLiteral: description ?? ""))
   }
 
   @MainActor
   public static func toggle<Intent: SetValueIntent>(
     kind: String,
     displayName: String,
-    description: String?,
     fallback: NitroControlValue,
     action: Intent,
     registerModules: @escaping () -> Void
@@ -85,14 +84,21 @@ public enum NitroControlConfiguration {
     WidgetHost.shared.configure(registerModules: registerModules)
     return StaticControlConfiguration(kind: kind, provider: NitroControlValueProvider(kind: kind, fallback: fallback)) { value in
       ControlWidgetToggle(isOn: value.isOn, action: action) {
-        Label(value.title, systemImage: value.icon)
+        Text(value.title)
       } valueLabel: { isOn in
-        Text(value.status ?? (isOn ? "On" : "Off"))
+        Label(value.status ?? (isOn ? "On" : "Off"), systemImage: value.icon)
       }
       .tint(value.tintColor)
     }
     .displayName(LocalizedStringResource(stringLiteral: displayName))
-    .description(LocalizedStringResource(stringLiteral: description ?? ""))
+  }
+}
+
+@available(iOS 18.0, *)
+extension ControlWidgetConfiguration {
+  @MainActor
+  public func nitroDescription(_ description: String) -> some ControlWidgetConfiguration {
+    self.description(LocalizedStringResource(stringLiteral: description))
   }
 }
 
@@ -103,7 +109,6 @@ public enum NitroControls {
 
   @MainActor
   static func state(kind: String, fallback: NitroControlValue) async throws -> NitroControlValue {
-    try WidgetHost.shared.loadIfNeeded()
     let snapshot = try await withDeadline(deadline, kind: kind, what: "control state") {
       try await WidgetHost.shared.track {
         try await ControlProviders.state(kind: kind)
@@ -122,7 +127,6 @@ public enum NitroControls {
   @MainActor
   public static func perform(kind: String, value: Bool?) async throws {
     defer { WidgetActionEvents.record(kind: kind, action: #"{"name":"perform","payload":null}"#, value: value) }
-    try WidgetHost.shared.loadIfNeeded()
     try await withDeadline(deadline, kind: kind, what: "control action") {
       try await WidgetHost.shared.track {
         try await ControlProviders.perform(kind: kind, value: value)

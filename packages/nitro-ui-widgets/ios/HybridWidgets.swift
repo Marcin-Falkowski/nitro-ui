@@ -137,6 +137,9 @@ final class HybridWidgets: HybridWidgetsSpec {
         try manager.moveItem(at: location, to: tempURL)
         _ = try manager.replaceItemAt(destination, withItemAt: tempURL)
         WidgetCenter.shared.reloadAllTimelines()
+        if #available(iOS 18.0, *) {
+          ControlCenter.shared.reloadAllControls()
+        }
         promise.resolve()
       } catch {
         _ = try? manager.removeItem(at: tempURL)
