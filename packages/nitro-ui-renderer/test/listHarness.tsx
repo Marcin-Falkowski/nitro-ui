@@ -219,7 +219,6 @@ function mount() {
   // List creates one portal per bound cell on each of its renders.
   const renderer: RendererContextValue = {
     flushSync: nitroRenderer.flushSync,
-    requestPortalLayout: nitroRenderer.requestPortalLayout,
     createPortal: (children, container, key) => {
       counts.portals += 1
       return nitroRenderer.createPortal(children, container, key)
