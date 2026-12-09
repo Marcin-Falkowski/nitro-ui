@@ -1,0 +1,1 @@
+git config --global user.email t@t && git config --global user.name t; bun install --ignore-scripts > "$EVIDENCE_DIR/install.log" 2>&1; echo install exit $?
