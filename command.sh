@@ -1,0 +1,1 @@
+bash review-tests/run.sh

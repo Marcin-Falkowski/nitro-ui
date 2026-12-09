@@ -1,0 +1,1 @@
+bun install --frozen-lockfile --ignore-scripts > /tmp/install.log 2>&1 || bun install --ignore-scripts > /tmp/install2.log 2>&1; tail -3 /tmp/install.log; tail -3 /tmp/install2.log 2>/dev/null; true
