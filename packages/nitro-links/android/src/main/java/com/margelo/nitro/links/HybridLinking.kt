@@ -12,24 +12,32 @@ class HybridLinking : HybridLinkingSpec() {
   companion object : HybridLinkingSpec.Companion {
     private lateinit var context: Context
     private var onURL: Callback<(url: String) -> Unit>? = null
-    private var launchURL: String? = null
+    private var lastIntentURL: String? = null
+    private var pendingURL: String? = null
 
     /** Receives a deep link from the Activity's Intent, on launch and while running. */
-    internal fun receive(intent: Intent, launching: Boolean) {
-      if (intent.action != Intent.ACTION_VIEW) return
+    internal fun receive(intent: Intent?, launching: Boolean) {
+      if (intent == null || intent.action != Intent.ACTION_VIEW) return
       val url = intent.dataString ?: return
-      if (launching) {
-        // A recreated Activity, such as after a rotation, has the same launch Intent.
-        if (launchURL == url) return
-        launchURL = url
+      // A recreated Activity, such as after a rotation, carries the last Intent set on it.
+      if (launching && lastIntentURL == url) return
+      lastIntentURL = url
+      val listener = onURL
+      if (listener != null) {
+        pendingURL = null
+        listener(url)
+      } else {
+        pendingURL = url
       }
-      onURL?.invoke(url)
     }
 
     override fun setOnURL(onURL: Callback<(url: String) -> Unit>?) {
       this.onURL = onURL
-      val url = launchURL
-      if (onURL != null && url != null) onURL(url)
+      val url = pendingURL
+      if (onURL != null && url != null) {
+        pendingURL = null
+        onURL(url)
+      }
     }
 
     internal fun initialize(context: Context) {
