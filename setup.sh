@@ -1,0 +1,1 @@
+set +e; bun install --ignore-scripts > /tmp/install.log 2>&1; echo install exit $?; tail -3 /tmp/install.log; ls packages/nitro-links/src packages/nitro-ui-glass/src 2>&1 | head -20; ls packages/nitro-links/nitrogen/generated/shared/javascript 2>&1 | head -5; true
