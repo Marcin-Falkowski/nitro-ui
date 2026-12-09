@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && mkdir -p $EVIDENCE_DIR && (bun test --isolate 2>&1 | tee $EVIDENCE_DIR/test.log | tail -30); (bun run typecheck 2>&1 | tee $EVIDENCE_DIR/tsc.log | tail -30)
