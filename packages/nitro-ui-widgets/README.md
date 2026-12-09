@@ -108,6 +108,42 @@ export default defineWidget<{ title: string; start: Date }>({
 
 `timeline()` has 10 seconds to return, and 2 seconds when `context.isPreview` is true. The widget gallery shows the first entry of the timeline when it returns in time, and the placeholder otherwise. When a timeline throws or runs out of time, debug builds show the error on the widget, and release builds log it and show the placeholder redacted. WidgetKit asks again 15 minutes later.
 
+## Letting users edit a widget
+
+On iOS 17 and later, users long-press a widget and choose Edit Widget to change its `parameters`. `context.configuration` holds the values, typed from the declaration, in both `timeline()` and `render()`:
+
+```tsx
+export default defineWidget({
+  kind: 'scores',
+  displayName: { en: 'Scores', de: 'Spielstände' },
+  description: 'Live scores for a team.',
+  families: ['small', 'medium'],
+  parameters: [
+    { name: 'team', title: 'Team', type: 'dynamic' },
+    { name: 'league', title: 'League', type: 'enum', default: 'nba', options: [{ value: 'nba', title: 'NBA' }, { value: 'nfl', title: 'NFL' }] },
+    { name: 'showOdds', title: 'Show odds', type: 'boolean', default: false },
+  ],
+  placeholder: sampleScores,
+  async timeline(context) {
+    const scores = await loadScores(context.configuration.league, context.configuration.team)
+    return { entries: [{ date: new Date(), data: scores }], refresh: 'atEnd' }
+  },
+  render(scores, context) {
+    return <ScoreList scores={scores} odds={context.configuration.showOdds} />
+  },
+})
+```
+
+Parameter types are `string`, `number`, `boolean`, `enum` with fixed `options`, and `dynamic`, whose choices the app sets at run time. Edit Widget lists them in order, and the first is the default:
+
+```ts
+Widgets.setParameterOptions('scores', 'team', teams.map((team) => ({ value: team.id, title: team.name })))
+```
+
+A parameter without a `default` may be `undefined`. `nitro-ui prepare` reads parameters from the source and writes an App Intent for each configurable widget into `ios/NitroUIWidgets/NitroUIWidgetBundle.swift`, the extension's entry point, so write them as a literal array. On iOS 16 the widget can't be edited and renders with the defaults.
+
+`displayName`, `description` and the titles of parameters and options take a string or translations by language code. The widget's name and description follow the user's languages. Edit Widget shows parameter and option titles in the base language, the first translation, because Xcode reads App Intent titles at build time and only from a String Catalog.
+
 ## Opening the app at a URL
 
 Give an entry a `url` to open it when the widget is tapped while that entry shows. Without one, a tap opens the app. Medium and larger widgets can also wrap views in `Link`, so different parts open different URLs:
