@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import WidgetKit
 internal import NitroModules
 
@@ -75,6 +76,10 @@ final class HybridWidgets: HybridWidgetsSpec {
     WidgetCenter.shared.reloadTimelines(ofKind: kind)
   }
 
+  static func setOnAction(listener: any Callback<(String), Void>) throws {
+    WidgetActionEvents.listen { json in listener.callAndForget(json) }
+  }
+
   static func getPlacedWidgets() throws -> any Promise<[PlacedWidget]> {
     let promise: any Promise<[PlacedWidget]> = .pending()
     WidgetCenter.shared.getCurrentConfigurations { result in
@@ -86,6 +91,57 @@ final class HybridWidgets: HybridWidgetsSpec {
       }
     }
     return promise
+  }
+}
+
+/// Hands actions that widget buttons and toggles performed in the extension to the app. The extension
+/// appends each to a queue in the App Group and posts a Darwin notification. The app drains the queue
+/// when notified, when it becomes active, and when a listener is set, so none are lost while it isn't running.
+package enum WidgetActionEvents {
+  private static let notification = "com.margelo.nitro-ui.widgets.action"
+  private static let queueKey = "nitro-ui.widgets.actions"
+  /// Bounds the queue when the app doesn't listen.
+  private static let maxQueued = 50
+  private static let lock = NSLock()
+  nonisolated(unsafe) private static var listener: ((String) -> Void)?
+  nonisolated(unsafe) private static var observing = false
+
+  /// Called in the extension after an action ran.
+  package static func record(kind: String, action: String, value: Bool?) {
+    let event: [String: Any] = ["kind": kind, "action": action, "value": value.map { $0 as Any } ?? NSNull()]
+    guard let data = try? JSONSerialization.data(withJSONObject: event), let json = String(data: data, encoding: .utf8) else { return }
+    guard let defaults = try? AppGroup.defaults() else { return }
+    lock.lock()
+    var queue = defaults.stringArray(forKey: queueKey) ?? []
+    queue.append(json)
+    defaults.set(Array(queue.suffix(maxQueued)), forKey: queueKey)
+    lock.unlock()
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(notification as CFString), nil, nil, true)
+  }
+
+  static func listen(_ newListener: @escaping (String) -> Void) {
+    listener = newListener
+    if observing == false {
+      observing = true
+      CFNotificationCenterAddObserver(
+        CFNotificationCenterGetDarwinNotifyCenter(), nil,
+        { _, _, _, _, _ in DispatchQueue.main.async { WidgetActionEvents.drain() } },
+        notification as CFString, nil, .deliverImmediately
+      )
+      NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+        WidgetActionEvents.drain()
+      }
+    }
+    drain()
+  }
+
+  private static func drain() {
+    guard let listener, let defaults = try? AppGroup.defaults() else { return }
+    lock.lock()
+    let queue = defaults.stringArray(forKey: queueKey) ?? []
+    defaults.removeObject(forKey: queueKey)
+    lock.unlock()
+    for json in queue { listener(json) }
   }
 }
 

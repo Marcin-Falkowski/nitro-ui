@@ -2,26 +2,21 @@ import { useEffect, useMemo, useState } from 'react'
 import { Linking } from 'nitro-links'
 import { TapGestureRecognizer, Text, useColorScheme, View } from 'nitro-ui-renderer'
 import { Widgets } from 'nitro-ui-widgets'
-
-const focuses = ['Ship widgets', 'Write docs', 'Review PRs']
+import { focuses, nextFocus, storedFocus } from '../widgets/focus'
 
 export function App() {
   const colorScheme = useColorScheme()
   const [reloads, setReloads] = useState(0)
-  const [focus, setFocus] = useState(0)
+  const [focus, setFocus] = useState(() => storedFocus() ?? focuses[0])
   const [openedURL, setOpenedURL] = useState<string | undefined>(undefined)
   // A tapped widget opens the app with nitrowidgets://events/<title>.
   useEffect(() => Linking.addURLListener(setOpenedURL), [])
+  // The Agenda widget's focus button changes the focus in the App Group, so read it again.
+  useEffect(() => Widgets.addActionListener(() => setFocus(storedFocus() ?? focuses[0])), [])
   const changeFocus = useMemo(() => {
     const gesture = new TapGestureRecognizer()
-    gesture.onTap = () => {
-      setFocus((index) => {
-        const next = (index + 1) % focuses.length
-        // Stored in the App Group, where the Agenda widget reads it. Setting data also reloads the widget.
-        Widgets.setData('agenda', { focus: focuses[next] })
-        return next
-      })
-    }
+    // Stored in the App Group, where the Agenda widget reads it. Setting data also reloads the widget.
+    gesture.onTap = () => setFocus(nextFocus())
     return [gesture]
   }, [])
   const reload = useMemo(() => {
@@ -45,7 +40,7 @@ export function App() {
         <Text color={foreground}>Reload widgets</Text>
       </View>
       <View style={{ cornerRadius: 22, background: 'rgba(120, 120, 128, 0.16)' }} layout={{ marginTop: 12, paddingVertical: 12, paddingHorizontal: 20 }} gestureRecognizers={changeFocus}>
-        <Text color={foreground}>Focus: {focuses[focus]}</Text>
+        <Text color={foreground}>Focus: {focus}</Text>
       </View>
       <Text color={0x666666ff} layout={{ marginTop: 12 }}>
         {reloads === 0 ? ' ' : `Asked WidgetKit to reload ${reloads} time${reloads === 1 ? '' : 's'}`}
