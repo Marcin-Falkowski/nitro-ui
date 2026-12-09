@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/nitro-ui-renderer && bun test --isolate test/list-refresh-pr.test.tsx 2>&1 | tee "$EVIDENCE_DIR/refresh.log" | grep -E 'calls|pass|fail|error|Expected|Received|✓|✗' | head -60
