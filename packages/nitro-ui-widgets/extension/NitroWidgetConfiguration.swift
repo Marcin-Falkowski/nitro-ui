@@ -123,10 +123,9 @@ struct NitroTimelineProvider: TimelineProvider {
 
 @MainActor
 private func loadTimeline(kind: String, context: WidgetContext, deadline: Duration) async throws -> WidgetTimeline {
-  try WidgetHost.shared.loadIfNeeded()
   return try await withDeadline(deadline, kind: kind) {
     try await WidgetHost.shared.track {
-      try await WidgetProviders.timeline(kind: kind, context: context)
+      return try await WidgetProviders.timeline(kind: kind, context: context)
     }
   }
 }

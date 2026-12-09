@@ -22,15 +22,17 @@ final class WidgetHost {
     let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
     source.setEventHandler { [weak self] in
       MainActor.assumeIsolated {
-        self?.handleMemoryPressure(critical: source.data.contains(.critical))
+        guard let self, let source = self.memoryPressure else { return }
+        self.handleMemoryPressure(critical: source.data.contains(.critical))
       }
     }
     source.resume()
     memoryPressure = source
   }
 
-  /// Tracks a call into JavaScript, so the runtime isn't unloaded while it runs.
-  func track<T>(_ call: () async throws -> T) async rethrows -> T {
+  /// Loads the runtime if needed and tracks a call into JavaScript, so the runtime isn't unloaded while it runs.
+  func track<T>(_ call: () async throws -> T) async throws -> T {
+    try loadIfNeeded()
     activeCalls += 1
     defer { activeCalls -= 1 }
     return try await call()
