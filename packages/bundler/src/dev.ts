@@ -59,13 +59,16 @@ function broadcast(bundle: BundleState, update: Update) {
 }
 
 // The dev client installs the runtime before app.js runs, so a second copy would replace its console.
+// app.js takes the runtime's exports from the client's copy instead, so both bundles share their state.
+// Keep this list in step with the exports of nitro-ui-runtime; a missing one fails the app build.
+const runtimeExports = ['ignoreAllLogs', 'ignoreLogs']
 const clientRuntime: Plugin = {
   name: 'client-runtime',
   resolveId(source) {
     return source === 'nitro-ui-runtime' ? '\0client-runtime' : null
   },
   load(id) {
-    return id === '\0client-runtime' ? '' : null
+    return id === '\0client-runtime' ? `export const { ${runtimeExports.join(', ')} } = globalThis.__nitroUIRuntime\n` : null
   },
 }
 
