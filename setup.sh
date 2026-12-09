@@ -1,0 +1,1 @@
+xcrun swiftc --version 2>&1 | head -2
