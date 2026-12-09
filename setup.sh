@@ -1,0 +1,1 @@
+bun install --frozen-lockfile --ignore-scripts > "$EVIDENCE_DIR/install.log" 2>&1; echo install exit $?; tail -3 "$EVIDENCE_DIR/install.log"; ls -la apps/widgets-example/node_modules/ 2>&1 | grep -E 'nitro-ui-widgets|react' || echo 'no app-local links (hoisted)'
