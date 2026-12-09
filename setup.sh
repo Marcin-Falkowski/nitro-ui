@@ -1,0 +1,1 @@
+set +e; bun install --ignore-scripts > /tmp/install.log 2>&1; echo install exit $?; tail -3 /tmp/install.log; ls node_modules/nitro-links apps/widgets-example/node_modules 2>&1 | head -20; true
