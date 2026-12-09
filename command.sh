@@ -1,0 +1,1 @@
+cd apps/example && test -f __tests__/view-transform-animation.harness.tsx && echo harness_present; bunx tsc --noEmit > "$EVIDENCE_DIR/tsc.log" 2>&1; rc=$?; echo tsc_exit=$rc; grep -c 'error TS' "$EVIDENCE_DIR/tsc.log" || true; grep 'view-transform-animation' "$EVIDENCE_DIR/tsc.log" | head -20; head -30 "$EVIDENCE_DIR/tsc.log"; exit $rc
