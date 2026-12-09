@@ -40,6 +40,9 @@ export async function prepare(root: string, clean: boolean): Promise<void> {
     if (declarations.length === 0) {
       widgets = undefined
     } else {
+      if (iosModules.some((module) => module.name === 'NitroWidgets') === false) {
+        throw new Error('The app has *.widget.tsx files but does not depend on nitro-ui-widgets. Run bun add nitro-ui-widgets.')
+      }
       const dependencies = await findWidgetNativeDependencies({ root: root, frameworkDirectory: frameworkDirectory, files: widgetFiles, modules: iosModules })
       widgets = { declarations: declarations, dependencies: dependencies }
     }

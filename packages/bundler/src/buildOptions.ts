@@ -32,6 +32,10 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
   const assets = nativeAssets(entry, { assetCatalog: options.assetCatalog, androidAssetsDirectory: options.androidAssetsDirectory })
   const plugins = options.platform === undefined ? [assets, optimizeNitroReexports()] : [inlinePlatform(options.platform), assets, optimizeNitroReexports()]
   const compiler = options.reactCompiler === false ? [] : [reactCompiler()]
+  let jsx: { runtime: 'automatic'; importSource: string } | undefined
+  if (options.jsxImportSource !== undefined) {
+    jsx = { runtime: 'automatic', importSource: options.jsxImportSource }
+  }
   return {
     input: entry,
     plugins: [appPlugins(options.appPlugins, options.platform, mode, options.target), ...plugins, ...compiler, removeRuntimeImports()],
@@ -41,7 +45,7 @@ export function buildOptions(entry: string, options: BundleOptions): InputOption
       mainFields: ['module', 'main'],
     },
     transform: {
-      jsx: options.jsxImportSource === undefined ? undefined : { runtime: 'automatic', importSource: options.jsxImportSource },
+      jsx: jsx,
       define: define(mode),
     },
     onLog(level, log, handler) {
