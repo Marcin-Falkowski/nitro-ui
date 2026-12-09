@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, mock } from 'bun:test'
 import type { ReactNode } from 'react'
+import type { RendererContextValue } from '../src/contexts/RendererContext'
 import type { HybridObject } from 'nitro-core'
 import type { View as NativeView, CornerCurve } from '../src/specs/View.nitro'
 import type { Corner } from '../src/specs/Corner'
@@ -216,14 +217,16 @@ function mount() {
   const nitroRenderer = createNitroRenderer(root)
   const counts = { portals: 0 }
   // List creates one portal per bound cell on each of its renders.
-  const renderer: typeof nitroRenderer = {
-    ...nitroRenderer,
+  const renderer: RendererContextValue = {
+    flushSync: nitroRenderer.flushSync,
+    requestLayout: nitroRenderer.requestLayout,
+    requestPortalLayout: nitroRenderer.requestPortalLayout,
     createPortal: (children, container, key) => {
       counts.portals += 1
       return nitroRenderer.createPortal(children, container, key)
     },
   }
-  const reconciler = renderer.reconciler
+  const reconciler = nitroRenderer.reconciler
   const fail = (error: unknown) => { throw error }
   const fiber = reconciler.createContainer({ rootView: root }, 1, null, false, false, 'test', fail, fail, fail, () => {}, null)
   return {
