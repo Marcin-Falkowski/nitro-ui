@@ -276,7 +276,7 @@
     },
     "packages/nitro-ui-material-symbols": {
       "name": "nitro-ui-material-symbols",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "@material-symbols/svg-400": "0.50.0",
         "nitro-ui-renderer": "workspace:*",
@@ -349,7 +349,7 @@
     },
     "packages/nitro-ui-swiftui": {
       "name": "nitro-ui-swiftui",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "nitro-core": "catalog:",
       },
@@ -359,7 +359,7 @@
     },
     "packages/nitro-ui-widgets": {
       "name": "nitro-ui-widgets",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "dependencies": {
         "nitro-core": "catalog:",
         "nitro-ui-core": "workspace:*",
