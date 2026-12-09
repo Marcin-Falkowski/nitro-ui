@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { describe, expect, fn, it, render, waitFor } from 'nitro-ui-harness'
 import { createListDataSource, List, Text, View, type Frame, type ListItem, type ListRenderers, type ViewRef } from 'nitro-ui-renderer'
 
@@ -132,6 +132,43 @@ describe('View onLayout - when it fires', () => {
     )
     // 362 - 2 × 21 = 320, room for 8 bars of 40.
     await waitFor(() => expect(onCount.mock.calls.at(-1)?.[0]).toBe(8))
+  })
+
+  it('renders state set in onLayout before the next frame', async () => {
+    // Counts animation frames. A frame between the first commit and the one onLayout causes would show the layout
+    // from before onLayout ran.
+    let frames = 0
+    let isCounting = true
+    const countFrame = () => {
+      frames++
+      if (isCounting) requestAnimationFrame(countFrame)
+    }
+    requestAnimationFrame(countFrame)
+    await waitFor(() => expect(frames).toBeGreaterThan(1))
+
+    const framesBetweenCommits: number[] = []
+    for (let run = 0; run < 10; run++) {
+      const commits: number[] = []
+      function SizedFromLayout() {
+        const [width, setWidth] = useState(0)
+        useLayoutEffect(() => {
+          commits.push(frames)
+        }, [width])
+        // Enough rows that the commit takes a noticeable part of a frame.
+        return (
+          <View layout={{ width: 200 }} onLayout={(frame) => setWidth(frame.width)}>
+            {Array.from({ length: 300 }, (_, index) => (
+              <View key={index} layout={{ width: width / 2, height: 1 }} />
+            ))}
+          </View>
+        )
+      }
+      await render(<SizedFromLayout key={run} />)
+      await waitFor(() => expect(commits).toHaveLength(2))
+      framesBetweenCommits.push((commits[1] ?? 0) - (commits[0] ?? 0))
+    }
+    isCounting = false
+    expect(framesBetweenCommits).toEqual(Array.from({ length: 10 }, () => 0))
   })
 
   it('settles when a listener resizes its own view', async () => {

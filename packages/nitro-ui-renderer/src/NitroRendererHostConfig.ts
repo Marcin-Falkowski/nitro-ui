@@ -65,6 +65,7 @@ export function createNitroRenderer(rootView: View) {
       const viewInstance = viewFactory(props);
 
       updatePropsOnView(viewInstance, type, props);
+      applyLayoutListener(viewInstance, props);
       if (textRendererHint !== undefined && type === "Text") {
         textRendererHint.track(viewInstance, props, internalHandle);
       }
@@ -195,6 +196,7 @@ export function createNitroRenderer(rootView: View) {
     },
     commitUpdate(instance, type, prevProps, nextProps, internalHandle) {
       updatePropsOnView(instance, type, nextProps, prevProps);
+      applyLayoutListener(instance, nextProps, prevProps);
       if (textRendererHint !== undefined && type === "Text") {
         textRendererHint.track(instance, nextProps, internalHandle);
       }
@@ -336,6 +338,15 @@ export function createNitroRenderer(rootView: View) {
     return reconciler.createPortal(children, container, null, key);
   }
 
+  // `onLayout` stays in JavaScript. An inline function is new on every render, and a prop setter would make each
+  // render call `afterUpdate()` on the native view.
+  function applyLayoutListener(view: View, props: ReconcilerProps, prevProps?: ReconcilerProps) {
+    const onLayout = props.onLayout;
+    if (onLayout !== prevProps?.onLayout) {
+      setLayoutListener(view, onLayout, flushSync);
+    }
+  }
+
   function flushSync(update: () => void) {
     if (reconciler.isAlreadyRendering()) {
       throw new Error("Cannot flush React updates during a render or commit.");
@@ -381,13 +392,6 @@ const updatePropsOnView = ((
 ) => {
   const propSetters = reconcilerViewRegistry.propSetters[type]
   let needsAfterUpdate = prevProps === undefined
-
-  // `onLayout` stays in JavaScript. An inline function is new on every render, and a prop setter would make each
-  // render call `afterUpdate()` on the native view.
-  const onLayout = props.onLayout
-  if (onLayout !== prevProps?.onLayout) {
-    setLayoutListener(view, onLayout)
-  }
 
   // Check if a prop has been removed
   if (prevProps != null) {

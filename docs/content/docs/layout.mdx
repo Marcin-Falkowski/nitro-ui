@@ -37,7 +37,7 @@ To overlay content, use `position: 'absolute'` with edge offsets in `layout`. To
 
 Pass `onLayout` to any view to get its frame after layout places it. It's called again after each layout pass that changes the frame, and not while the frame stays the same. The frame is the one `getFrame()` returns: in the parent's coordinates, in points, without `translate`, `scale` or `rotate`. Android places views on whole pixels, so its values can differ from the layout by a fraction of a point.
 
-`onLayout` runs after the React commit that changed the layout, so it can set state. Views without it cost nothing extra.
+`onLayout` runs after the React commit that changed the layout, so it can set state. That state renders and lays out before the next frame, so the screen never shows the layout from before `onLayout` ran. Views without it cost nothing extra.
 
 ```tsx
 import { useState } from 'react'
