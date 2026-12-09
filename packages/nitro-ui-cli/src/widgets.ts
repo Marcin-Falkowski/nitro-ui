@@ -1,4 +1,4 @@
-import { cp, realpath, rm } from 'node:fs/promises'
+import { cp, mkdir, realpath, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { bundle } from 'nitro-ui-bundler'
 import { bundleReleaseWithOptions } from 'nitro-ui-bundler/release'
@@ -88,21 +88,29 @@ const keySchema = z.union([
   z.object({ type: z.literal('Literal'), value: z.string() }),
 ])
 const propertySchema = z.object({ type: z.literal('Property'), computed: z.literal(false), key: keySchema, value: z.unknown() })
-const defaultExportSchema = z.object({
+const exportDefaultSchema = z.object({
   type: z.literal('ExportDefaultDeclaration'),
-  declaration: z.object({
-    type: z.literal('CallExpression'),
-    callee: z.object({ type: z.literal('Identifier'), name: z.literal('defineWidget') }),
-    arguments: z.tuple([z.object({ type: z.literal('ObjectExpression'), properties: z.array(z.unknown()) })]),
-  }),
+  declaration: z.unknown(),
 })
+const defineWidgetCallSchema = z.object({
+  type: z.literal('CallExpression'),
+  callee: z.object({ type: z.literal('Identifier'), name: z.literal('defineWidget') }),
+  arguments: z.tuple([z.unknown()]),
+})
+const objectExpressionSchema = z.object({
+  type: z.literal('ObjectExpression'),
+  properties: z.array(z.unknown()),
+})
+const spreadElementSchema = z.object({ type: z.literal('SpreadElement') })
+const computedPropertySchema = z.object({ type: z.literal('Property'), computed: z.literal(true) })
 const programSchema = z.object({ body: z.array(z.unknown()) })
 const metadataKeys = new Set(['kind', 'displayName', 'description', 'families', 'background', 'parameters'])
 const objectSchema = z.object({ type: z.literal('ObjectExpression'), properties: z.array(z.unknown()) })
 
 function unwrap(node: unknown): unknown {
   const wrapper = wrapperSchema.safeParse(node)
-  return wrapper.success ? unwrap(wrapper.data.expression) : node
+  if (wrapper.success) return unwrap(wrapper.data.expression)
+  return node
 }
 
 function literalValue(node: unknown): unknown {
@@ -138,16 +146,37 @@ function literalValue(node: unknown): unknown {
 async function readDeclaration(file: string): Promise<WidgetDeclaration> {
   const source = await Bun.file(file).text()
   const program = programSchema.parse(parseAst(source, { lang: 'tsx' }, file))
-  const call = program.body.map((statement) => defaultExportSchema.safeParse(statement)).find((result) => result.success)
-  if (call === undefined || call.data === undefined) {
+  let options: z.infer<typeof objectExpressionSchema> | undefined
+  for (const statement of program.body) {
+    const exported = exportDefaultSchema.safeParse(statement)
+    if (exported.success === false) continue
+    const call = defineWidgetCallSchema.safeParse(unwrap(exported.data.declaration))
+    if (call.success === false) continue
+    const parsedOptions = objectExpressionSchema.safeParse(unwrap(call.data.arguments[0]))
+    if (parsedOptions.success) {
+      options = parsedOptions.data
+      break
+    }
+  }
+  if (options === undefined) {
     throw new Error(`${file} must use \`export default defineWidget({ ... })\`.`)
   }
-  const [options] = call.data.declaration.arguments
   const metadata: Record<string, unknown> = {}
   for (const node of options.properties) {
+    if (spreadElementSchema.safeParse(node).success) {
+      throw new Error(`${file}: write widget metadata properties directly instead of using object spread, so nitro-ui prepare can read them without running the widget.`)
+    }
+    if (computedPropertySchema.safeParse(node).success) {
+      throw new Error(`${file}: write widget metadata property names as static keys, so nitro-ui prepare can read them without running the widget.`)
+    }
     const property = propertySchema.safeParse(node)
     if (property.success === false) continue
-    const key = property.data.key.type === 'Identifier' ? property.data.key.name : property.data.key.value
+    let key: string
+    if (property.data.key.type === 'Identifier') {
+      key = property.data.key.name
+    } else {
+      key = property.data.key.value
+    }
     if (metadataKeys.has(key) === false) continue
     const value = literalValue(property.data.value)
     if (value === undefined) throw new Error(`${file}: write \`${key}\` as a literal, so nitro-ui prepare can read it without running the widget.`)
@@ -180,7 +209,12 @@ export async function readWidgetDeclarations(files: string[]): Promise<WidgetDec
 /** Writes the widget bundle's entry, which registers every widget with the native host. */
 async function writeWidgetsEntry(root: string, files: string[]): Promise<string> {
   const config = await readAppConfig(root)
-  const options = config.scheme === undefined ? '' : `, { scheme: ${JSON.stringify(config.scheme)} }`
+  let options: string
+  if (config.scheme === undefined) {
+    options = ''
+  } else {
+    options = `, { scheme: ${JSON.stringify(config.scheme)} }`
+  }
   const imports = files.map((file, index) => `import widget${index} from ${JSON.stringify(file)}`)
   const list = files.map((_, index) => `widget${index}`).join(', ')
   const source = `// Generated by nitro-ui. Do not edit.
@@ -200,12 +234,13 @@ registerWidgets([${list}]${options})
  * Swift product and C++ namespace the extension registers when it can.
  */
 const appExtensionSchema = z.object({
+  name: z.string().min(1).optional(),
   nitroUIAppExtension: z.union([z.literal(false), z.object({ product: z.string().min(1), namespace: z.string().min(1) })]).optional(),
 })
 
-async function appExtensionSupport(directory: string) {
+async function appExtensionManifest(directory: string) {
   const manifest: unknown = await Bun.file(join(directory, 'package.json')).json()
-  return appExtensionSchema.parse(manifest).nitroUIAppExtension
+  return appExtensionSchema.parse(manifest)
 }
 
 /** A framework package the widget extension links only when the widget bundle reaches it. */
@@ -250,7 +285,10 @@ export async function findWidgetNativeDependencies(options: {
 }): Promise<WidgetNativeDependencies> {
   const entry = await writeWidgetsEntry(options.root, options.files)
   const output = await bundle(entry, undefined, await widgetBundleOptions(options.root))
-  const moduleIds = output.output.flatMap((item) => (item.type === 'chunk' ? item.moduleIds : []))
+  const moduleIds = output.output.flatMap((item) => {
+    if (item.type === 'chunk') return item.moduleIds
+    return []
+  })
   const paths: string[] = []
   for (const id of moduleIds) {
     if (id.startsWith('\0')) continue
@@ -258,7 +296,12 @@ export async function findWidgetNativeDependencies(options: {
     if (path !== undefined) paths.push(path)
   }
   function reaches(directory: string): boolean {
-    const prefix = directory.endsWith(sep) ? directory : `${directory}${sep}`
+    let prefix: string
+    if (directory.endsWith(sep)) {
+      prefix = directory
+    } else {
+      prefix = `${directory}${sep}`
+    }
     return paths.some((path) => path.startsWith(prefix))
   }
   const frameworkModules: OptionalWidgetFrameworkModule[] = []
@@ -266,19 +309,23 @@ export async function findWidgetNativeDependencies(options: {
   for (const packageName of await frameworkPackageNames(options.frameworkDirectory)) {
     const directory = await canonicalPath(packageDirectory(packageName, options.frameworkDirectory))
     if (directory === undefined || reaches(directory) === false) continue
-    const support = await appExtensionSupport(directory)
+    const support = (await appExtensionManifest(directory)).nitroUIAppExtension
     if (support === false) unavailable.push(packageName)
     else if (support !== undefined) frameworkModules.push({ packageName: packageName, name: support.product, namespace: support.namespace })
   }
-  const modules = options.modules.filter((module) => reaches(module.directory))
-  for (const module of modules) {
-    if (await appExtensionSupport(module.directory) === false) unavailable.push(module.wrapper)
+  const reachedModules: NativeModule[] = []
+  for (const module of options.modules) {
+    const directory = await canonicalPath(module.directory)
+    if (directory === undefined || reaches(directory) === false) continue
+    reachedModules.push(module)
+    const manifest = await appExtensionManifest(directory)
+    if (manifest.nitroUIAppExtension === false) unavailable.push(manifest.name ?? module.wrapper)
   }
   if (unavailable.length > 0) {
     throw new Error(`Widgets import ${unavailable.join(', ')}, which can't run in an app extension. Move that code out of the widget files and the modules they import.`)
   }
   return {
-    modules: modules,
+    modules: reachedModules,
     frameworkModules: frameworkModules,
   }
 }
@@ -315,7 +362,17 @@ async function checkLinkedWidgetModules(root: string, files: string[]): Promise<
   const dependencies = await findWidgetNativeDependencies({ root: root, frameworkDirectory: frameworkDirectory, files: files, modules: modules })
   const missing = linkedModuleNames(dependencies).filter((name) => linked.includes(name) === false)
   if (missing.length > 0) {
-    throw new Error(`Widgets now import ${missing.join(', ')}, which the widget extension doesn't link yet. Run nitro-ui prepare, then build again.`)
+    const labels: string[] = []
+    for (const name of missing) {
+      const module = dependencies.modules.find((entry) => entry.wrapper === name)
+      if (module === undefined) {
+        labels.push(name)
+      } else {
+        const manifest = await appExtensionManifest(module.directory)
+        labels.push(manifest.name ?? name)
+      }
+    }
+    throw new Error(`Widgets now import ${labels.join(', ')}, which the widget extension doesn't link yet. Run nitro-ui prepare, then build again.`)
   }
 }
 
@@ -355,7 +412,12 @@ async function copyWidgetResources(root: string, resources: string): Promise<voi
   const destination = join(resources, 'NitroWidgetAssets')
   await rm(destination, { recursive: true, force: true })
   if (await directoryExists(assets)) await cp(assets, destination, { recursive: true })
-  for (const font of config.fonts) await cp(resolve(root, font), join(resources, basename(font)))
+  const fontsDestination = join(resources, 'NitroWidgetFonts')
+  await rm(fontsDestination, { recursive: true, force: true })
+  if (config.fonts.length > 0) {
+    await mkdir(fontsDestination, { recursive: true })
+    for (const font of config.fonts) await cp(resolve(root, font), join(fontsDestination, basename(font)))
+  }
 }
 
 const swiftFamilies: Record<WidgetFamilyName, string> = {
@@ -368,14 +430,31 @@ const swiftFamilies: Record<WidgetFamilyName, string> = {
   accessoryInline: '.accessoryInline',
 }
 
+function swiftStringLiteral(value: string): string {
+  let result = '"'
+  for (const char of value) {
+    const code = char.codePointAt(0)
+    if (char === '\\') result += '\\\\'
+    else if (char === '"') result += '\\"'
+    else if (char === '\n') result += '\\n'
+    else if (char === '\r') result += '\\r'
+    else if (char === '\t') result += '\\t'
+    else if (char === '\0') result += '\\0'
+    else if (code !== undefined && code < 0x20) result += `\\u{${code.toString(16)}}`
+    else result += char
+  }
+  return `${result}"`
+}
+
 function swiftTypeName(kind: string): string {
   const words = kind.split(/[^A-Za-z0-9]+/).filter((word) => word.length > 0)
   const name = words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('')
-  return /^[A-Za-z]/.test(name) ? `${name}Widget` : `Widget${name}`
+  if (/^[A-Za-z]/.test(name)) return `${name}Widget`
+  return `Widget${name}`
 }
 
 function swiftString(value: string): string {
-  return JSON.stringify(value)
+  return swiftStringLiteral(value)
 }
 
 /** The text Swift compiles in where it needs a literal, such as App Intent titles: English, or the first translation. */

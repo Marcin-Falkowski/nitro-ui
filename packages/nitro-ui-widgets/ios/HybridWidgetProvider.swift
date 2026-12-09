@@ -32,6 +32,24 @@ final class HybridWidgetProvider: HybridWidgetProviderSpec {
   fileprivate func placeholder(for context: WidgetContext) throws -> any HybridSwiftUITreeSpec {
     return try placeholderCallback.callSync(context)
   }
+
+  func dispose() {
+    if Thread.isMainThread {
+      MainActor.assumeIsolated {
+        if WidgetProviders.providers[kind] === self {
+          WidgetProviders.providers.removeValue(forKey: kind)
+        }
+      }
+    } else {
+      let kind = self.kind
+      Task { @MainActor [weak self] in
+        guard let self else { return }
+        if WidgetProviders.providers[kind] === self {
+          WidgetProviders.providers.removeValue(forKey: kind)
+        }
+      }
+    }
+  }
 }
 
 /// The providers JavaScript created in this process, by kind. A provider created

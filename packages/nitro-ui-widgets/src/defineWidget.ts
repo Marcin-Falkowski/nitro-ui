@@ -1,6 +1,6 @@
 import { createSwiftUITree, type SwiftUITree } from 'nitro-ui-swiftui'
 import type { WidgetColor } from './components'
-import type {} from 'nitro-ui-runtime'
+import type {} from 'nitro-ui-runtime/headless'
 import type { JSXElement } from './jsx-runtime'
 import { absoluteURL } from './urls'
 import type { WidgetContext, WidgetFamily, WidgetTimeline } from './specs/WidgetProvider.nitro'
@@ -143,11 +143,17 @@ export function defineWidget<T, const P extends ReadonlyArray<WidgetParameter> =
       if (__DEV__ && timeline.entries.length > maxRecommendedEntries) {
         console.warn(`The ${definition.kind} timeline has ${timeline.entries.length} entries. Each one is rendered ahead of time, so keep timelines under ${maxRecommendedEntries} entries and refresh more often instead.`)
       }
-      const entries = timeline.entries.map((entry) => ({
-        date: entry.date.getTime(),
-        view: render(definition.render(entry.data, context)),
-        url: entry.url === undefined ? undefined : absoluteURL(entry.url, `The ${definition.kind} timeline`),
-      }))
+      const entries = timeline.entries.map((entry) => {
+        let url: string | undefined
+        if (entry.url !== undefined) {
+          url = absoluteURL(entry.url, `The ${definition.kind} timeline`)
+        }
+        return {
+          date: entry.date.getTime(),
+          view: render(definition.render(entry.data, context)),
+          url: url,
+        }
+      })
       if (timeline.refresh instanceof Date) {
         return { entries: entries, reloadPolicy: 'after', reloadDate: timeline.refresh.getTime() }
       }

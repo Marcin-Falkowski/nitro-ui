@@ -17,7 +17,7 @@ export const appConfigSchema = z.object({
    */
   scheme: z.string().regex(/^[a-z][a-z0-9+.-]*$/, 'scheme must be lowercase, such as myapp.').optional(),
   /** Font files, relative to the project, that widgets use with `fontFamily`. The widget extension bundles them. */
-  fonts: z.array(z.string().regex(/\.(ttf|otf)$/, 'fonts must be .ttf or .otf files.')).default([]),
+  fonts: z.array(z.string().regex(/\.(ttf|otf)$/i, 'fonts must be .ttf or .otf files.')).default([]),
   /** The directory with the app's `*.widget.tsx` files. */
   widgets: z.string().min(1).default('widgets'),
   ios: z.object({

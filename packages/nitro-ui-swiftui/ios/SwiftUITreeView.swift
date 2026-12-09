@@ -8,7 +8,7 @@ public struct SwiftUITreeView: View {
 
   public init(tree: any HybridSwiftUITreeSpec) {
     self.nodes = tree.nodes
-    self.root = Int(tree.root)
+    self.root = Int(exactly: tree.root) ?? -1
   }
 
   public var body: some View {
@@ -29,7 +29,10 @@ struct SwiftUINodeView: View {
         Text(text.text)
           .font(Font(text.font))
           .strikethrough(text.strikethrough)
-          .lineLimit(text.lineLimit.map { Int($0) })
+          .lineLimit(text.lineLimit.flatMap { value in
+            guard value.isFinite, value >= 0, value <= Double(Int.max) else { return nil }
+            return Int(value)
+          })
           .nitroModifiers(text.modifiers)
       case .third(let date):
         Text(Date(milliseconds: date.date), style: Text.DateStyle(date.dateStyle))
@@ -79,7 +82,7 @@ struct SwiftUINodeView: View {
 
   private func children(_ indices: [Double]) -> some View {
     ForEach(Array(indices.enumerated()), id: \.offset) { _, child in
-      SwiftUINodeView(nodes: nodes, index: Int(child))
+      SwiftUINodeView(nodes: nodes, index: Int(exactly: child) ?? -1)
     }
   }
 
@@ -276,19 +279,40 @@ extension Color {
   }
 }
 
-extension View {
-  /// Applies modifiers in the order `SwiftUIModifiers` declares them.
-  func nitroModifiers(_ modifiers: SwiftUIModifiers) -> some View {
-    self
+struct NitroModifiers: ViewModifier {
+  let modifiers: SwiftUIModifiers
+  let clipped: Bool
+
+  func body(content: Content) -> some View {
+    content
       .nitroPadding(modifiers.padding)
       .nitroFrame(modifiers.frame)
+      .nitroClipped(clipped)
       .nitroForeground(modifiers.foregroundStyle)
       .nitroForegroundGradient(modifiers.foregroundGradient)
       .nitroBackground(modifiers.background)
       .nitroBackgroundGradient(modifiers.backgroundGradient)
       .nitroCornerRadius(modifiers.cornerRadius)
+      .nitroBorder(modifiers.border, cornerRadius: modifiers.cornerRadius)
+      .nitroShadow(modifiers.shadow)
       .nitroOpacity(modifiers.opacity)
       .nitroEffects(modifiers)
+  }
+}
+
+extension View {
+  /// Applies modifiers in the order `SwiftUIModifiers` declares them.
+  func nitroModifiers(_ modifiers: SwiftUIModifiers, clipped: Bool = false) -> ModifiedContent<Self, NitroModifiers> {
+    modifier(NitroModifiers(modifiers: modifiers, clipped: clipped))
+  }
+
+  @ViewBuilder
+  func nitroClipped(_ clipped: Bool) -> some View {
+    if clipped {
+      self.clipped()
+    } else {
+      self
+    }
   }
 
   @ViewBuilder
@@ -331,7 +355,7 @@ extension View {
   @ViewBuilder
   func nitroCornerRadius(_ radius: Double?) -> some View {
     if let radius {
-      self.clipShape(RoundedRectangle(cornerRadius: CGFloat(radius)))
+      self.clipShape(RoundedRectangle(cornerRadius: CGFloat(radius), style: .continuous))
     } else {
       self
     }

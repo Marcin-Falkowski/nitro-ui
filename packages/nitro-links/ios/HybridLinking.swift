@@ -21,6 +21,7 @@ final class HybridLinking: HybridLinkingSpec {
   // The runtime's scene delegate posts URLs that open the app. See `IncomingURLs` in NitroUIRuntime.
   private static let openURL = Notification.Name("NitroUIOpenURL")
   private static let replay = Notification.Name("NitroUIReplayURLs")
+  private static let acknowledge = Notification.Name("NitroUIAcknowledgeURL")
   nonisolated(unsafe) private static var observer: (any NSObjectProtocol)?
 
   static func setOnURL(onURL: (any Callback<(String), Void>)?) throws {
@@ -31,9 +32,10 @@ final class HybridLinking: HybridLinkingSpec {
     guard let onURL else { return }
     observer = NotificationCenter.default.addObserver(forName: openURL, object: nil, queue: .main) { notification in
       guard let url = notification.userInfo?["url"] as? String else { return }
+      NotificationCenter.default.post(name: acknowledge, object: nil, userInfo: ["url": url])
       onURL.callAndForget(url)
     }
-    // Asks the runtime to post the URL that launched the app again, now that someone listens.
+    // Asks the runtime to post any undelivered URL once, now that someone listens.
     NotificationCenter.default.post(name: replay, object: nil)
   }
 }
