@@ -1,0 +1,1 @@
+cd packages/bundler && bun test test/widgetSources.functional.test.ts 2>&1 | tee "$EVIDENCE_DIR/widgetSources.log" | tail -60; echo "exit ${PIPESTATUS[0]}"; echo '=== full bundler suite ==='; bun test > "$EVIDENCE_DIR/bundler-suite.log" 2>&1; echo "suite exit $?"; grep -E '(pass|fail|error)' "$EVIDENCE_DIR/bundler-suite.log" | grep -vE '^\s*$' | tail -30
