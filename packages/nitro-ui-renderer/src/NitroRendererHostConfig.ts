@@ -17,6 +17,7 @@ import { arePropArraysEqual } from "./utils/arePropArraysEqual";
 import { createTextRendererHint } from "./createTextRendererHint";
 import type { ReactNode } from "react";
 import type { ReactRoot } from "./types/ReactRoot";
+import { removeLayoutListener, scheduleLayoutEvents, setLayoutListener } from "./LayoutEvents";
 
 const emptyHostContext: ReconcilerHostContext = {};
 
@@ -138,6 +139,7 @@ export function createNitroRenderer(rootView: View) {
     detachDeletedInstance(instance) {
       // Break native gesture callback cycles, including callbacks that capture this view.
       instance.setGestureRecognizers(undefined);
+      removeLayoutListener(instance);
       const layoutNode = getViewLayoutNode(instance);
       mountedViews.delete(layoutNode);
       // TODO: eagerly "gc", figure out if this is a good idea performance wise
@@ -313,6 +315,7 @@ export function createNitroRenderer(rootView: View) {
     const node = getViewLayoutNode(container.rootView);
     nitroLayout.NLSolve(node, Number.NaN, Number.NaN);
     nitroLayout.NLApplyLayout(node);
+    scheduleLayoutEvents();
   }
 
   function performLayout() {
@@ -321,6 +324,7 @@ export function createNitroRenderer(rootView: View) {
     const { width, height } = rootView.getFrame();
     nitroLayout.NLSolve(node, width, height);
     nitroLayout.NLApplyLayout(node);
+    scheduleLayoutEvents();
   }
 
   const reconciler = createReconciler(HostConfig);
@@ -377,6 +381,13 @@ const updatePropsOnView = ((
 ) => {
   const propSetters = reconcilerViewRegistry.propSetters[type]
   let needsAfterUpdate = prevProps === undefined
+
+  // `onLayout` stays in JavaScript. An inline function is new on every render, and a prop setter would make each
+  // render call `afterUpdate()` on the native view.
+  const onLayout = props.onLayout
+  if (onLayout !== prevProps?.onLayout) {
+    setLayoutListener(view, onLayout)
+  }
 
   // Check if a prop has been removed
   if (prevProps != null) {
