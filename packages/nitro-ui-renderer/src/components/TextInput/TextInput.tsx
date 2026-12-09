@@ -16,7 +16,7 @@ export function TextInput(props: TextInputProps) {
   const { defaultValue, multiline = false, placeholder, onBeforeTextChange, onTextChanged, onSelectionChanged, ref, layout, ...viewProps } = props
   const requestLayout = useContext(RootLayoutContext)
   if (requestLayout === undefined) {
-    throw new Error('TextInput must be used inside a NitroUI root created by renderRoot().')
+    throw new Error('TextInput must be used inside a NitroUI root created by renderRoot() or RootProviders from nitro-ui-renderer/testing.')
   }
   const observesSelection = onSelectionChanged !== undefined
   const inputRef = useRef<NativeTextInput | null>(null)
