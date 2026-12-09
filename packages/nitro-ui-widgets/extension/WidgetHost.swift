@@ -42,7 +42,9 @@ final class WidgetHost {
       // Providers hold JavaScript callbacks, so they go with the runtime.
       WidgetProviders.removeAll()
       LiveActivityProviders.removeAll()
-      LiveActivityRenderer.cache.removeAll()
+      if #available(iOS 16.2, *) {
+        LiveActivityRenderer.cache.removeAll()
+      }
       self.runtime = nil
       widgetLogger.notice("Unloaded the widget runtime under critical memory pressure.")
       return
