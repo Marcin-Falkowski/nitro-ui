@@ -57,20 +57,28 @@ const keySchema = z.union([
   z.object({ type: z.literal('Literal'), value: z.string() }),
 ])
 const propertySchema = z.object({ type: z.literal('Property'), computed: z.literal(false), key: keySchema, value: z.unknown() })
-const defaultExportSchema = z.object({
+const exportDefaultSchema = z.object({
   type: z.literal('ExportDefaultDeclaration'),
-  declaration: z.object({
-    type: z.literal('CallExpression'),
-    callee: z.object({ type: z.literal('Identifier'), name: z.literal('defineWidget') }),
-    arguments: z.tuple([z.object({ type: z.literal('ObjectExpression'), properties: z.array(z.unknown()) })]),
-  }),
+  declaration: z.unknown(),
 })
+const defineWidgetCallSchema = z.object({
+  type: z.literal('CallExpression'),
+  callee: z.object({ type: z.literal('Identifier'), name: z.literal('defineWidget') }),
+  arguments: z.tuple([z.unknown()]),
+})
+const objectExpressionSchema = z.object({
+  type: z.literal('ObjectExpression'),
+  properties: z.array(z.unknown()),
+})
+const spreadElementSchema = z.object({ type: z.literal('SpreadElement') })
+const computedPropertySchema = z.object({ type: z.literal('Property'), computed: z.literal(true) })
 const programSchema = z.object({ body: z.array(z.unknown()) })
 const metadataKeys = new Set(['kind', 'displayName', 'description', 'families', 'background'])
 
 function unwrap(node: unknown): unknown {
   const wrapper = wrapperSchema.safeParse(node)
-  return wrapper.success ? unwrap(wrapper.data.expression) : node
+  if (wrapper.success) return unwrap(wrapper.data.expression)
+  return node
 }
 
 function literalValue(node: unknown): unknown {
@@ -93,16 +101,37 @@ function literalValue(node: unknown): unknown {
 async function readDeclaration(file: string): Promise<WidgetDeclaration> {
   const source = await Bun.file(file).text()
   const program = programSchema.parse(parseAst(source, { lang: 'tsx' }, file))
-  const call = program.body.map((statement) => defaultExportSchema.safeParse(statement)).find((result) => result.success)
-  if (call === undefined || call.data === undefined) {
+  let options: z.infer<typeof objectExpressionSchema> | undefined
+  for (const statement of program.body) {
+    const exported = exportDefaultSchema.safeParse(statement)
+    if (exported.success === false) continue
+    const call = defineWidgetCallSchema.safeParse(unwrap(exported.data.declaration))
+    if (call.success === false) continue
+    const parsedOptions = objectExpressionSchema.safeParse(unwrap(call.data.arguments[0]))
+    if (parsedOptions.success) {
+      options = parsedOptions.data
+      break
+    }
+  }
+  if (options === undefined) {
     throw new Error(`${file} must use \`export default defineWidget({ ... })\`.`)
   }
-  const [options] = call.data.declaration.arguments
   const metadata: Record<string, unknown> = {}
   for (const node of options.properties) {
+    if (spreadElementSchema.safeParse(node).success) {
+      throw new Error(`${file}: write widget metadata properties directly instead of using object spread, so nitro-ui prepare can read them without running the widget.`)
+    }
+    if (computedPropertySchema.safeParse(node).success) {
+      throw new Error(`${file}: write widget metadata property names as static keys, so nitro-ui prepare can read them without running the widget.`)
+    }
     const property = propertySchema.safeParse(node)
     if (property.success === false) continue
-    const key = property.data.key.type === 'Identifier' ? property.data.key.name : property.data.key.value
+    let key: string
+    if (property.data.key.type === 'Identifier') {
+      key = property.data.key.name
+    } else {
+      key = property.data.key.value
+    }
     if (metadataKeys.has(key) === false) continue
     const value = literalValue(property.data.value)
     if (value === undefined) throw new Error(`${file}: write \`${key}\` as a literal, so nitro-ui prepare can read it without running the widget.`)
@@ -203,7 +232,10 @@ export async function findWidgetNativeDependencies(options: {
 }): Promise<WidgetNativeDependencies> {
   const entry = await writeWidgetsEntry(options.root, options.files)
   const output = await bundle(entry, undefined, await widgetBundleOptions(options.root))
-  const moduleIds = output.output.flatMap((item) => (item.type === 'chunk' ? item.moduleIds : []))
+  const moduleIds = output.output.flatMap((item) => {
+    if (item.type === 'chunk') return item.moduleIds
+    return []
+  })
   const paths: string[] = []
   for (const id of moduleIds) {
     if (id.startsWith('\0')) continue
@@ -211,7 +243,12 @@ export async function findWidgetNativeDependencies(options: {
     if (path !== undefined) paths.push(path)
   }
   function reaches(directory: string): boolean {
-    const prefix = directory.endsWith(sep) ? directory : `${directory}${sep}`
+    let prefix: string
+    if (directory.endsWith(sep)) {
+      prefix = directory
+    } else {
+      prefix = `${directory}${sep}`
+    }
     return paths.some((path) => path.startsWith(prefix))
   }
   const frameworkModules: OptionalWidgetFrameworkModule[] = []
@@ -223,15 +260,18 @@ export async function findWidgetNativeDependencies(options: {
     if (support === false) unavailable.push(packageName)
     else if (support !== undefined) frameworkModules.push({ packageName: packageName, name: support.product, namespace: support.namespace })
   }
-  const modules = options.modules.filter((module) => reaches(module.directory))
-  for (const module of modules) {
-    if (await appExtensionSupport(module.directory) === false) unavailable.push(module.wrapper)
+  const reachedModules: NativeModule[] = []
+  for (const module of options.modules) {
+    const directory = await canonicalPath(module.directory)
+    if (directory === undefined || reaches(directory) === false) continue
+    reachedModules.push(module)
+    if (await appExtensionSupport(directory) === false) unavailable.push(module.wrapper)
   }
   if (unavailable.length > 0) {
     throw new Error(`Widgets import ${unavailable.join(', ')}, which can't run in an app extension. Move that code out of the widget files and the modules they import.`)
   }
   return {
-    modules: modules,
+    modules: reachedModules,
     frameworkModules: frameworkModules,
   }
 }
@@ -310,25 +350,47 @@ const swiftFamilies: Record<WidgetFamilyName, string> = {
   accessoryInline: '.accessoryInline',
 }
 
+function swiftStringLiteral(value: string): string {
+  let result = '"'
+  for (const char of value) {
+    const code = char.codePointAt(0)
+    if (char === '\\') result += '\\\\'
+    else if (char === '"') result += '\\"'
+    else if (char === '\n') result += '\\n'
+    else if (char === '\r') result += '\\r'
+    else if (char === '\t') result += '\\t'
+    else if (char === '\0') result += '\\0'
+    else if (code !== undefined && code < 0x20) result += `\\u{${code.toString(16)}}`
+    else result += char
+  }
+  return `${result}"`
+}
+
 function swiftTypeName(kind: string): string {
   const words = kind.split(/[^A-Za-z0-9]+/).filter((word) => word.length > 0)
   const name = words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('')
-  return /^[A-Za-z]/.test(name) ? `${name}Widget` : `Widget${name}`
+  if (/^[A-Za-z]/.test(name)) return `${name}Widget`
+  return `Widget${name}`
 }
 
 /** Swift that declares each widget to WidgetKit, for the generated NitroUIAppWidgets target. */
 export function widgetsSwiftSource(declarations: WidgetDeclaration[]): string {
   const structs = declarations.map((declaration) => {
     const families = declaration.families.map((family) => swiftFamilies[family]).join(', ')
-    const background = declaration.background === undefined ? '' : `,\n      background: ${JSON.stringify(declaration.background)}`
+    let background: string
+    if (declaration.background === undefined) {
+      background = ''
+    } else {
+      background = `,\n      background: ${swiftStringLiteral(declaration.background)}`
+    }
     return `public struct ${swiftTypeName(declaration.kind)}: Widget {
   public init() {}
 
   public var body: some WidgetConfiguration {
     NitroWidgetConfiguration.make(
-      kind: ${JSON.stringify(declaration.kind)},
-      displayName: ${JSON.stringify(declaration.displayName)},
-      description: ${JSON.stringify(declaration.description)},
+      kind: ${swiftStringLiteral(declaration.kind)},
+      displayName: ${swiftStringLiteral(declaration.displayName)},
+      description: ${swiftStringLiteral(declaration.description)},
       families: [${families}]${background},
       registerModules: nitroUIRegisterWidgetModules
     )
@@ -338,7 +400,7 @@ export function widgetsSwiftSource(declarations: WidgetDeclaration[]): string {
   const list = declarations.map((declaration) => `    ${swiftTypeName(declaration.kind)}()`)
   return `// Generated by nitro-ui prepare. Do not edit.
 public import SwiftUI
-public import WidgetKit
+internal import WidgetKit
 internal import NitroUIAppWidgetModules
 internal import NitroWidgetsExtension
 

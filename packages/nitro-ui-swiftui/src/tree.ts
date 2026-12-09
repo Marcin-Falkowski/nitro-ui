@@ -13,13 +13,22 @@ function isElementArray(element: JSXElement): element is ReadonlyArray<SwiftUIEl
 /** Flattens an element tree into the node table native code reads. Children come before their parent. */
 export function flattenTree(element: JSXElement): { nodes: SwiftUINode[]; root: number } {
   // A fragment at the root becomes a VStack, like SwiftUI's implicit stack.
-  const root: SwiftUIElement = isElementArray(element)
-    ? { node: { axis: 'vertical', alignment: 'center', children: [], modifiers: {} }, children: flattenChildren(element) }
-    : element
+  let root: SwiftUIElement
+  if (isElementArray(element)) {
+    root = { node: { axis: 'vertical', alignment: 'center', children: [], modifiers: {} }, children: flattenChildren(element) }
+  } else {
+    root = element
+  }
   const nodes: SwiftUINode[] = []
   function append(current: SwiftUIElement): number {
     const children = current.children.map(append)
-    nodes.push(isStackNode(current.node) ? { ...current.node, children: children } : current.node)
+    let node: SwiftUINode
+    if (isStackNode(current.node)) {
+      node = { ...current.node, children: children }
+    } else {
+      node = current.node
+    }
+    nodes.push(node)
     return nodes.length - 1
   }
   const index = append(root)

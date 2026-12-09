@@ -78,11 +78,17 @@ export function defineWidget<T>(definition: WidgetDefinition<T>): Widget {
       if (__DEV__ && timeline.entries.length > maxRecommendedEntries) {
         console.warn(`The ${definition.kind} timeline has ${timeline.entries.length} entries. Each one is rendered ahead of time, so keep timelines under ${maxRecommendedEntries} entries and refresh more often instead.`)
       }
-      const entries = timeline.entries.map((entry) => ({
-        date: entry.date.getTime(),
-        view: render(definition.render(entry.data, context)),
-        url: entry.url === undefined ? undefined : widgetURL(entry.url, definition.kind),
-      }))
+      const entries = timeline.entries.map((entry) => {
+        let url: string | undefined
+        if (entry.url !== undefined) {
+          url = widgetURL(entry.url, definition.kind)
+        }
+        return {
+          date: entry.date.getTime(),
+          view: render(definition.render(entry.data, context)),
+          url: url,
+        }
+      })
       if (timeline.refresh instanceof Date) {
         return { entries: entries, reloadPolicy: 'after', reloadDate: timeline.refresh.getTime() }
       }

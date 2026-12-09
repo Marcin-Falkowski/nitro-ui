@@ -67,7 +67,12 @@ final class WidgetHost {
     #endif
     registerModules()
     let runtime = HeadlessJSRuntime()
-    try runtime.runJavaScript(fromFileURL: url, sourceURL: url)
+    do {
+      try runtime.runJavaScript(fromFileURL: url, sourceURL: url)
+    } catch {
+      WidgetProviders.removeAll()
+      throw error
+    }
     self.runtime = runtime
     #if NITRO_DEBUG
     let elapsed = ContinuousClock.now - start
