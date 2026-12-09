@@ -7,15 +7,18 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.glance.GlanceId
 import androidx.glance.LocalSize
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,8 +44,11 @@ class NitroGlanceWidget(private val kind: String) : GlanceAppWidget() {
   override val sizeMode: SizeMode = SizeMode.Exact
 
   override suspend fun provideGlance(context: Context, id: GlanceId) {
-    val timelines = NitroWidgetStore.timelines(context, kind)
     provideContent {
+      // Glance keeps a session running for a while after it draws. Reading the timeline inside the
+      // composition, keyed on the store's revision, lets a new timeline reach a running session.
+      val revision by NitroWidgetStore.revision.collectAsState()
+      val timelines = remember(revision) { NitroWidgetStore.timelines(context, kind) }
       Content(context, timelines)
     }
   }
@@ -85,9 +91,21 @@ internal object NitroGlanceWidgets {
     }
   }
 
-  /** Redraws every placed widget of a kind. */
+  /**
+   * Redraws every placed widget of a kind. Every kind shares the [NitroGlanceWidget] class, so
+   * `updateAll` would redraw all kinds. This looks up the kind's own widgets through its receiver.
+   */
   fun update(context: Context, kind: String) {
-    scope.launch { NitroGlanceWidget(kind).updateAll(context) }
+    val component = receivers(context).firstOrNull { it.first == kind }?.second ?: return
+    val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(component)
+    if (ids.isEmpty()) return
+    scope.launch {
+      val glance = GlanceAppWidgetManager(context)
+      val widget = NitroGlanceWidget(kind)
+      for (id in ids) {
+        runCatching { widget.update(context, glance.getGlanceIdBy(id)) }
+      }
+    }
   }
 
   /** Redraws a kind's widgets at [time], when its timeline has its next entry. */
