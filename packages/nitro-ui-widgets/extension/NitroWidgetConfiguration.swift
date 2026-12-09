@@ -246,7 +246,11 @@ extension TimelineReloadPolicy {
     case .never:
       self = .never
     case .after:
-      self = .after(Date(milliseconds: timeline.reloadDate ?? 0))
+      if let reloadDate = timeline.reloadDate, reloadDate.isFinite {
+        self = .after(Date(milliseconds: reloadDate))
+      } else {
+        self = .atEnd
+      }
     case .atend:
       self = .atEnd
     }

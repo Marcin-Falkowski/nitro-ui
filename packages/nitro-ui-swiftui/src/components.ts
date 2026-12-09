@@ -71,12 +71,13 @@ export interface ZStackProps extends ModifierProps {
 
 interface TextStyleProps extends ModifierProps {
   font?: SwiftUIFont
-  lineLimit?: number
-  strikethrough?: boolean
 }
 
 /** `Text("…")`, or `Text(date, style:)`, which keeps counting on screen for `relative` and `timer`. */
-export type TextProps = TextStyleProps & ({ children?: TextChild; date?: undefined } | { date: Date; dateStyle: SwiftUIDateStyle; children?: undefined })
+export type TextProps = TextStyleProps & (
+  | { children?: TextChild; lineLimit?: number; strikethrough?: boolean; date?: undefined }
+  | { date: Date; dateStyle: SwiftUIDateStyle; children?: undefined }
+)
 
 export interface ImageProps extends ModifierProps {
   /** An SF Symbol name. */

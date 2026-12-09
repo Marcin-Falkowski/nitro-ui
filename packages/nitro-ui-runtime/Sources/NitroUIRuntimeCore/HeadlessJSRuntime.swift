@@ -5,7 +5,7 @@ internal import NitroUIRuntimeCoreCxx
 
 /// A Hermes runtime with Nitro and the core HybridObjects, but no networking or UI.
 /// Processes without a window, such as widget extensions, host it.
-/// JavaScript runs on the main thread, like in ``JSRuntime``.
+/// JavaScript runs on the main thread, like in `JSRuntime`.
 @MainActor
 public final class HeadlessJSRuntime {
   private var runtime: margelo.nitro.runtime.JSRuntime
