@@ -39,17 +39,21 @@ final class WidgetHost {
   private func handleMemoryPressure(critical: Bool) {
     guard let runtime else { return }
     if critical && activeCalls == 0 {
-      // Providers hold JavaScript callbacks, so they go with the runtime.
-      WidgetProviders.removeAll()
-      LiveActivityProviders.removeAll()
-      if #available(iOS 16.2, *) {
-        LiveActivityRenderer.cache.removeAll()
-      }
-      self.runtime = nil
+      dropRuntime()
       widgetLogger.notice("Unloaded the widget runtime under critical memory pressure.")
       return
     }
     runtime.handleMemoryPressure()
+  }
+
+  /// Providers hold JavaScript callbacks, so they go with the runtime.
+  private func dropRuntime() {
+    WidgetProviders.removeAll()
+    LiveActivityProviders.removeAll()
+    if #available(iOS 16.2, *) {
+      LiveActivityRenderer.cache.removeAll()
+    }
+    runtime = nil
   }
 
   /// Sets the function that registers the extension's Nitro modules before its JavaScript runs.
@@ -57,14 +61,37 @@ final class WidgetHost {
     self.registerModules = registerModules
   }
 
+  #if DEBUG
+  /// When the loaded dev bundle was written, so a newer one replaces the runtime.
+  private var devBundleDate: Date?
+
+  /// The bundle `nitro-ui start` sent through the app, when there is one.
+  private func devBundle() -> (url: URL, date: Date)? {
+    guard let url = try? AppGroup.devBundleURL(),
+      let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+    return (url: url, date: date)
+  }
+  #endif
+
   func loadIfNeeded() throws {
+    #if DEBUG
+    let dev = devBundle()
+    if runtime != nil, let dev, dev.date != devBundleDate, activeCalls == 0 {
+      // Hot reload: drop the runtime that ran the previous bundle, and what it rendered.
+      dropRuntime()
+      PlaceholderCache.shared.removeAll()
+      widgetLogger.notice("Loading the widgets bundle from the dev server.")
+    }
+    #endif
     if runtime != nil { return }
     #if DEBUG
     let resource = "widgets.js"
+    let url = dev?.url ?? Bundle.main.bundleURL.appendingPathComponent(resource)
+    devBundleDate = dev?.date
     #else
     let resource = "widgets.hbc"
-    #endif
     let url = Bundle.main.bundleURL.appendingPathComponent(resource)
+    #endif
     #if NITRO_DEBUG
     let before = MemoryFootprint.current
     let start = ContinuousClock.now

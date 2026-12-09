@@ -240,3 +240,19 @@ export const LiveActivities = {
   /** Calls `listener` when an activity's status changes, including when the user dismisses it. */
   addStatusListener: listeners<[id: string, status: LiveActivityStatus]>((emit) => NativeLiveActivities.setOnStatusChange(emit)),
 }
+
+declare global {
+  /** The latest widgets bundle on the dev server, which the dev client sets. */
+  var __nitroUIWidgetsDevBundle: string | undefined
+  var __nitroUIWidgetsInstallDevBundle: ((url: string) => void) | undefined
+}
+
+// Hot reload: `nitro-ui start` rebuilds the widgets when they change, and the dev client hands the
+// bundle's URL here. The app copies it into the App Group, where the debug extension loads it.
+if (__DEV__ && Platform.OS === 'ios') {
+  const install = (url: string) => {
+    NativeWidgets.installDevBundle(url).catch((error: unknown) => console.warn('Widgets hot reload failed:', error))
+  }
+  globalThis.__nitroUIWidgetsInstallDevBundle = install
+  if (globalThis.__nitroUIWidgetsDevBundle !== undefined) install(globalThis.__nitroUIWidgetsDevBundle)
+}

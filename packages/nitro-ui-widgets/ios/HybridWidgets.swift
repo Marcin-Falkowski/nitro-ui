@@ -76,6 +76,35 @@ final class HybridWidgets: HybridWidgetsSpec {
     WidgetCenter.shared.reloadTimelines(ofKind: kind)
   }
 
+  static func installDevBundle(url: String) throws -> any Promise<Void> {
+    // Without an App Group the extension can't see the bundle, and widgets reload on rebuilds only.
+    guard AppGroup.identifier != nil else {
+      let promise: any Promise<Void> = .resolved()
+      return promise
+    }
+    guard let source = URL(string: url) else { throw AppGroupError(description: "\(url) is not a valid URL.") }
+    let destination = try AppGroup.devBundleURL()
+    let promise: any Promise<Void> = .pending()
+    URLSession.shared.downloadTask(with: source) { location, response, error in
+      do {
+        if let error { throw error }
+        guard let location else { throw AppGroupError(description: "Downloading \(url) returned no file.") }
+        if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) == false {
+          throw AppGroupError(description: "The dev server has no widgets bundle (status \(http.statusCode)).")
+        }
+        let manager = FileManager.default
+        try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        _ = try? manager.removeItem(at: destination)
+        try manager.moveItem(at: location, to: destination)
+        WidgetCenter.shared.reloadAllTimelines()
+        promise.resolve()
+      } catch {
+        promise.reject(error: error)
+      }
+    }.resume()
+    return promise
+  }
+
   static func setOnAction(listener: any Callback<(String), Void>) throws {
     WidgetActionEvents.listen { json in listener.callAndForget(json) }
   }
@@ -194,6 +223,11 @@ package enum AppGroup {
       guard let value = item["value"] as? String, let title = item["title"] as? String else { return nil }
       return (value: value, title: title)
     }
+  }
+
+  /// The widgets bundle the app downloaded from the dev server. Only debug builds of the extension load it.
+  package static func devBundleURL() throws -> URL {
+    return try containerURL().appendingPathComponent("NitroWidgetsDev/widgets.js")
   }
 
   static func dataKey(_ kind: String) -> String {

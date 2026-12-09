@@ -100,6 +100,11 @@ export declare class Widgets extends HybridObject {
    * Replaces the previous listener.
    */
   static setOnAction(listener: (json: string) => void): void
+  /**
+   * Development only: downloads the widgets bundle from the dev server into the App Group, where debug
+   * builds of the extension load it instead of their own copy, and reloads every widget.
+   */
+  static installDevBundle(url: string): Promise<void>
   /** The widgets the user placed, on the home screen, the Lock Screen or in StandBy. */
   static getPlacedWidgets(): Promise<PlacedWidget[]>
 }
