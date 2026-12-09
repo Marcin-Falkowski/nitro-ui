@@ -1,0 +1,4 @@
+{
+  "extends": "../packages/nitro-ui-cli/tsconfig.json",
+  "include": ["index.ts"]
+}

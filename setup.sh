@@ -1,0 +1,1 @@
+set +e; bun install --frozen-lockfile --ignore-scripts > $EVIDENCE_DIR/install.log 2>&1 || bun install --ignore-scripts >> $EVIDENCE_DIR/install.log 2>&1; echo install exit $?; ls -la node_modules/.bin/tsc 2>&1; ./node_modules/.bin/tsc --version 2>&1 | tail -2; exit 0

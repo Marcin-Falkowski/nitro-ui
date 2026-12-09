@@ -1,0 +1,1 @@
+set +e; grep -n moduleSuffixes packages/nitro-ui-cli/tsconfig.json || echo 'no moduleSuffixes in shared tsconfig'; ./node_modules/.bin/tsc --version; ./node_modules/.bin/tsc -p tmp-tsfixture/tsconfig.json > $EVIDENCE_DIR/tsc.log 2>&1; code=$?; head -n 30 $EVIDENCE_DIR/tsc.log; echo tsc exit $code; exit 0
