@@ -5,7 +5,7 @@ import { ScrollView, ScrollViewContent, Text, type ViewDefinitionMap } from 'nit
 type TextRef = ViewDefinitionMap['Text']['view']
 
 const sentence = 'The quick brown fox jumps over the lazy dog. '
-const wordsPerSentence = 9
+const wordsPerSentence = sentence.trim().split(' ').length
 const sentences = 64
 const paragraph = sentence.repeat(sentences)
 
