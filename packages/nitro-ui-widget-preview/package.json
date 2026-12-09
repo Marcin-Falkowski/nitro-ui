@@ -1,6 +1,6 @@
 {
   "name": "nitro-ui-widget-preview",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Draws NitroUI widgets inside the app, for galleries, onboarding and development.",
   "dependencies": {
     "nitro-core": "catalog:",
