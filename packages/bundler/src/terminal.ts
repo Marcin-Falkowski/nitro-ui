@@ -84,7 +84,7 @@ ${logo()}
         await openIOS(build, controller.signal)
       } else if (text === 'I') await openIOS(await lastIOSBuild(entry, ios, controller.signal), controller.signal)
       else if (text === 'd') await openMac(await buildMac(entry, ios, controller.signal), controller.signal)
-      else if (text === 'D') await openMac(lastMacBuild(entry, ios), controller.signal)
+      else if (text === 'D') await openMac(await lastMacBuild(entry, ios, controller.signal), controller.signal)
       else if (text === 'a') await buildAndOpenAndroid(entry, controller.signal)
       else await openAndroid(entry, controller.signal)
     } catch (error) {

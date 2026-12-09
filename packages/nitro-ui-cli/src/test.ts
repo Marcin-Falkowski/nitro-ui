@@ -136,7 +136,6 @@ export async function test(options: {
     if (options.device !== undefined) throw new Error('--device selects a simulator or Android device. The macos platform runs the app on this Mac.')
     const app = await buildMacApp({ root: root, release: false, build: build })
     const executable = app.executable
-    if (executable === undefined) throw new Error('The application target has no EXECUTABLE_PATH.')
     let running: Bun.Subprocess | undefined
     stopApp = () => running?.kill()
     launch = async (serverURL) => {
