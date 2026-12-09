@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; (bun install --frozen-lockfile --ignore-scripts || bun install --ignore-scripts) > "$EVIDENCE_DIR/install.log" 2>&1; echo install_exit=$?; tail -2 "$EVIDENCE_DIR/install.log"
