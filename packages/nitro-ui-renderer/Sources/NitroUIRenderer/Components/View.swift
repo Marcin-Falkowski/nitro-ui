@@ -40,25 +40,33 @@ public extension View {
   }
 
   var backgroundColor: Double? {
-    guard let color = view.backgroundColor else {
-      return nil
+    let color: UIColor
+    if let label = view as? LabelView {
+      guard let background = label.background else { return nil }
+      color = UIColor(cgColor: background)
+    } else {
+      guard let background = view.backgroundColor else { return nil }
+      color = background.resolvedColor(with: view.traitCollection)
     }
-    let resolved = color.resolvedColor(with: view.traitCollection)
-    guard let rgba = resolved.rgba else {
+    guard let rgba = color.rgba else {
       return nil
     }
     return Double(rgba)
   }
 
   func setBackgroundColor(color: Double?) throws {
-    guard let color else {
-      view.backgroundColor = nil
-      return
+    var background: UIColor?
+    if let color {
+      guard let rgba = UInt32(exactly: color) else {
+        throw RuntimeError("Invalid background color \(color): expected an integer between 0 and 0xffffffff in 0xRRGGBBAA format.")
+      }
+      background = UIColor(rgba: rgba)
     }
-    guard let rgba = UInt32(exactly: color) else {
-      throw RuntimeError("Invalid background color \(color): expected an integer between 0 and 0xffffffff in 0xRRGGBBAA format.")
+    if let label = view as? LabelView {
+      label.background = background?.cgColor
+    } else {
+      view.backgroundColor = background
     }
-    view.backgroundColor = UIColor(rgba: rgba)
   }
 
   var opacity: Double {

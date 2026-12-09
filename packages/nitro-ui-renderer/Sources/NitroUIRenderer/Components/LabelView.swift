@@ -36,6 +36,15 @@ final class LabelView: UILabel {
 
   private var lineLayer: TextLineLayer?
 
+  /// The Text's `background`, on the layer under the text. UILabel draws its own `backgroundColor` into the text
+  /// bitmap, where `cornerRadius` doesn't round it and Core Animation can't animate it, and a translucent one makes
+  /// that bitmap 4 bytes per pixel instead of 1. So the label's `backgroundColor` stays unset. Setting it back to nil
+  /// would not do: UILabel then draws Latin text as a black box.
+  var background: CGColor? {
+    get { layer.backgroundColor }
+    set { layer.backgroundColor = newValue }
+  }
+
   var displayScale: CGFloat {
     let scale = traitCollection.displayScale
     return scale > 0 ? scale : UIScreen.main.scale
