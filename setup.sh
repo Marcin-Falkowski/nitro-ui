@@ -1,0 +1,1 @@
+set +e; bun install --ignore-scripts > $EVIDENCE_DIR/install.log 2>&1; echo install exit $?; ls node_modules/rolldown/package.json 2>&1 | tail -1

@@ -1,0 +1,1 @@
+set +e; cd packages/bundler; ls test/resolveOptions.test.ts src/resolveOptions.ts 2>&1; bun test test/resolveEdge.test.ts test/resolveOptions.test.ts > $EVIDENCE_DIR/resolve-test.log 2>&1; code=$?; tail -n 60 $EVIDENCE_DIR/resolve-test.log; echo bun test exit $code; exit 0
