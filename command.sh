@@ -1,0 +1,1 @@
+set +e +o pipefail; cd apps/example; bunx tsc --noEmit --listFiles > "$EVIDENCE_DIR/tsc.log" 2>&1; rc=$?; echo tsc_exit=$rc; echo in_program=$(grep -c 'view-transform-animation.harness.tsx' "$EVIDENCE_DIR/tsc.log"); echo error_count=$(grep -c 'error TS' "$EVIDENCE_DIR/tsc.log"); grep 'error TS' "$EVIDENCE_DIR/tsc.log" | head -20; exit $rc
