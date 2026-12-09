@@ -23,5 +23,7 @@ struct NLNode final : sl::LayoutObject {
   void* frameContext = nullptr;
   NLFrame appliedFrame = {0, 0, NAN, 0};
   NLInsets appliedInsets = {NAN, 0, 0, 0};
+  // The viewport of the last solve with this node as the root.
+  bool hasViewport = false;
   sl::Constraints previousConstraints;
 };
