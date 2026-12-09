@@ -1,0 +1,104 @@
+package com.margelo.nitro.widgets
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.glance.GlanceId
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * A widget kind's receiver. `nitro-ui prepare` generates one subclass per `*.widget.tsx` file and
+ * declares it in the app's manifest, so the kind survives in the class.
+ */
+abstract class NitroGlanceReceiver(val kind: String) : GlanceAppWidgetReceiver() {
+  override val glanceAppWidget: GlanceAppWidget
+    get() = NitroGlanceWidget(kind)
+
+  override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    super.onUpdate(context, appWidgetManager, appWidgetIds)
+    // A newly placed widget, or Android's periodic update: ask the app's runtime for a fresh timeline.
+    NitroWidgetStore.requestUpdate(kind)
+  }
+}
+
+/** Draws the entry of a kind's stored timeline for the current time and the widget's size. */
+class NitroGlanceWidget(private val kind: String) : GlanceAppWidget() {
+  override val sizeMode: SizeMode = SizeMode.Exact
+
+  override suspend fun provideGlance(context: Context, id: GlanceId) {
+    val timelines = NitroWidgetStore.timelines(context, kind)
+    provideContent {
+      Content(context, timelines)
+    }
+  }
+
+  @Composable
+  private fun Content(context: Context, timelines: NitroTimelines?) {
+    val size = LocalSize.current
+    val family = timelines?.family(size.width.value, size.height.value)
+    val now = System.currentTimeMillis()
+    val entry = family?.entry(now)
+    if (family != null) family.nextUpdate(now)?.let { NitroGlanceWidgets.schedule(context, kind, it) }
+    NitroWidgetContent(kind, entry, timelines?.background)
+  }
+}
+
+/** Runs a `Button` or `Toggle` action: the app's runtime performs it, now or when the app next starts. */
+class NitroActionCallback : ActionCallback {
+  override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+    val kind = parameters[NitroGlanceKeys.kind] ?: return
+    val action = parameters[NitroGlanceKeys.action] ?: return
+    NitroWidgetStore.recordAction(context, kind, action, parameters[NitroGlanceKeys.value])
+  }
+}
+
+internal object NitroGlanceKeys {
+  val kind = ActionParameters.Key<String>("nitro.kind")
+  val action = ActionParameters.Key<String>("nitro.action")
+  val value = ActionParameters.Key<Boolean>("nitro.value")
+}
+
+internal object NitroGlanceWidgets {
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+  /** Each kind's receiver, read from the app's manifest. */
+  fun receivers(context: Context): List<Pair<String, ComponentName>> {
+    val manager = AppWidgetManager.getInstance(context)
+    return manager.getInstalledProvidersForPackage(context.packageName, null).mapNotNull { info ->
+      val receiver = runCatching { Class.forName(info.provider.className).getDeclaredConstructor().newInstance() }.getOrNull()
+      if (receiver is NitroGlanceReceiver) receiver.kind to info.provider else null
+    }
+  }
+
+  /** Redraws every placed widget of a kind. */
+  fun update(context: Context, kind: String) {
+    scope.launch { NitroGlanceWidget(kind).updateAll(context) }
+  }
+
+  /** Redraws a kind's widgets at [time], when its timeline has its next entry. */
+  fun schedule(context: Context, kind: String, time: Long) {
+    val component = receivers(context).firstOrNull { it.first == kind }?.second ?: return
+    val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(component)
+    val intent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setComponent(component)
+      .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+    val pending = PendingIntent.getBroadcast(context, kind.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+    // Inexact, so the app needs no exact-alarm permission. Glance redraws within a few minutes.
+    alarms.set(AlarmManager.RTC, time, pending)
+  }
+}
