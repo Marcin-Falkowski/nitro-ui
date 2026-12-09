@@ -1,0 +1,1 @@
+cd packages/nitro-networking && bun test ./test/blob.functional.test.ts 2>&1 | tee "${EVIDENCE_DIR:-/tmp}/blob-test.log"; exit ${PIPESTATUS[0]}

@@ -1,0 +1,1 @@
+bun install --ignore-scripts > "${EVIDENCE_DIR:-/tmp}/install.log" 2>&1 || { tail -40 "${EVIDENCE_DIR:-/tmp}/install.log"; exit 1; }; ls -d node_modules/web-streams-polyfill packages/nitro-networking/node_modules/web-streams-polyfill 2>/dev/null; bun --version
