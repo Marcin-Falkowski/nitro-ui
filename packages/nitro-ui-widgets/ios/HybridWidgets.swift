@@ -94,8 +94,12 @@ final class HybridWidgets: HybridWidgetsSpec {
     WidgetCenter.shared.reloadTimelines(ofKind: kind)
   }
 
-  static func setOnAction(listener: any Callback<(String), Void>) throws {
-    WidgetActionEvents.listen { json in listener.callAndForget(json) }
+  static func setOnAction(listener: (any Callback<(String), Void>)?) throws {
+    if let listener {
+      WidgetActionEvents.listen { json in listener.callAndForget(json) }
+    } else {
+      WidgetActionEvents.listen(nil)
+    }
   }
 
   static func getPlacedWidgets() throws -> any Promise<[PlacedWidget]> {
@@ -113,34 +117,58 @@ final class HybridWidgets: HybridWidgetsSpec {
 }
 
 /// Hands actions that widget buttons and toggles performed in the extension to the app. The extension
-/// appends each to a queue in the App Group and posts a Darwin notification. The app drains the queue
-/// when notified, when it becomes active, and when a listener is set, so none are lost while it isn't running.
+/// writes each event as an atomic file in the App Group and posts a scoped Darwin notification. The app
+/// drains files individually when notified, when it becomes active, and when a listener is set, so
+/// concurrent writes across processes cannot lose or duplicate events.
 package enum WidgetActionEvents {
-  private static let notification = "com.margelo.nitro-ui.widgets.action"
-  private static let queueKey = "nitro-ui.widgets.actions"
+  private static var notification: String {
+    "\(AppGroup.identifier ?? "com.margelo.nitro-ui").widgets.action"
+  }
   /// Bounds the queue when the app doesn't listen.
   private static let maxQueued = 50
   private static let lock = NSLock()
   nonisolated(unsafe) private static var listener: ((String) -> Void)?
   nonisolated(unsafe) private static var observing = false
 
+  private static func actionsDirectory() throws -> URL {
+    let directory = try AppGroup.containerURL().appendingPathComponent("NitroWidgetActions", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory
+  }
+
   /// Called in the extension after an action ran.
   package static func record(kind: String, action: String, value: Bool?) {
     let event: [String: Any] = ["kind": kind, "action": action, "value": value.map { $0 as Any } ?? NSNull()]
-    guard let data = try? JSONSerialization.data(withJSONObject: event), let json = String(data: data, encoding: .utf8) else { return }
-    guard let defaults = try? AppGroup.defaults() else { return }
-    lock.lock()
-    var queue = defaults.stringArray(forKey: queueKey) ?? []
-    queue.append(json)
-    defaults.set(Array(queue.suffix(maxQueued)), forKey: queueKey)
-    lock.unlock()
+    guard let data = try? JSONSerialization.data(withJSONObject: event) else { return }
+    guard let directory = try? actionsDirectory() else { return }
+    let stamp = String(format: "%020llu", UInt64(max(Date().timeIntervalSince1970 * 1_000_000, 0)))
+    let file = directory.appendingPathComponent("\(stamp)-\(UUID().uuidString).json")
+    try? data.write(to: file, options: .atomic)
+    prune(in: directory)
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(notification as CFString), nil, nil, true)
   }
 
-  static func listen(_ newListener: @escaping (String) -> Void) {
+  private static func prune(in directory: URL) {
+    let manager = FileManager.default
+    guard let files = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+    let sorted = files.filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    let excess = sorted.count - maxQueued
+    guard excess > 0 else { return }
+    for old in sorted.prefix(excess) {
+      _ = try? manager.removeItem(at: old)
+    }
+  }
+
+  static func listen(_ newListener: ((String) -> Void)?) {
+    var shouldObserve = false
+    lock.lock()
     listener = newListener
-    if observing == false {
+    if newListener != nil && observing == false {
       observing = true
+      shouldObserve = true
+    }
+    lock.unlock()
+    if shouldObserve {
       CFNotificationCenterAddObserver(
         CFNotificationCenterGetDarwinNotifyCenter(), nil,
         { _, _, _, _, _ in DispatchQueue.main.async { WidgetActionEvents.drain() } },
@@ -150,16 +178,30 @@ package enum WidgetActionEvents {
         WidgetActionEvents.drain()
       }
     }
-    drain()
+    if newListener != nil {
+      drain()
+    }
   }
 
   private static func drain() {
-    guard let listener, let defaults = try? AppGroup.defaults() else { return }
     lock.lock()
-    let queue = defaults.stringArray(forKey: queueKey) ?? []
-    defaults.removeObject(forKey: queueKey)
+    let currentListener = listener
     lock.unlock()
-    for json in queue { listener(json) }
+    guard let currentListener, let directory = try? actionsDirectory() else { return }
+    let manager = FileManager.default
+    guard let files = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+    let sorted = files.filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    var events: [String] = []
+    for file in sorted {
+      guard let data = try? Data(contentsOf: file), let json = String(data: data, encoding: .utf8) else {
+        _ = try? manager.removeItem(at: file)
+        continue
+      }
+      if (try? manager.removeItem(at: file)) != nil {
+        events.append(json)
+      }
+    }
+    for json in events { currentListener(json) }
   }
 }
 
