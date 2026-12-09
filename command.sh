@@ -1,0 +1,1 @@
+cd packages/bundler && bun test > $EVIDENCE_DIR/bundler-test.log 2>&1; code=$?; grep -E '(\(fail\)|^ *[0-9]+ (pass|fail)|error:|Ran )' $EVIDENCE_DIR/bundler-test.log | head -60; echo exit $code
