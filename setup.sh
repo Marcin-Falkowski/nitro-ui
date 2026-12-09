@@ -1,0 +1,1 @@
+chmod +x bench/run.sh && xcodebuild -version && xcrun simctl list devices available | grep -E 'iPhone' | head -3
