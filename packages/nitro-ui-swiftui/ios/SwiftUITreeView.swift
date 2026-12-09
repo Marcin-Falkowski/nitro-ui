@@ -1,4 +1,5 @@
 public import SwiftUI
+import UIKit
 
 /// Draws a ``SwiftUITree`` that JavaScript described. Hosts such as WidgetKit embed it like any SwiftUI view.
 public struct SwiftUITreeView: View {
@@ -43,6 +44,14 @@ struct SwiftUINodeView: View {
         Spacer(minLength: spacer.minLength)
       case .sixth(let control):
         controlView(control)
+      case .seventh(let shape):
+        SwiftUIShapeView(node: shape)
+      case .eigth(let progress):
+        SwiftUIProgressView(node: progress)
+      case .ninth(let bitmap):
+        SwiftUIBitmapView(node: bitmap)
+      case .tenth(let chart):
+        SwiftUIChartView(node: chart)
       }
     }
   }
@@ -125,7 +134,16 @@ extension Font {
   init?(_ font: SwiftUIFont) {
     let weight = font.weight.map(Font.Weight.init)
     let design = font.design.map(Font.Design.init)
-    if let size = font.size {
+    if let family = font.family {
+      let style = font.style.map(Font.TextStyle.init) ?? .body
+      let base: Font
+      if let size = font.size {
+        base = .custom(family, fixedSize: CGFloat(size))
+      } else {
+        base = .custom(family, size: UIFont.preferredFont(forTextStyle: UIFont.TextStyle(style)).pointSize, relativeTo: style)
+      }
+      self = weight.map { base.weight($0) } ?? base
+    } else if let size = font.size {
       self = .system(size: size, weight: weight, design: design)
     } else if let style = font.style {
       self = .system(Font.TextStyle(style), design: design, weight: weight)
@@ -133,6 +151,24 @@ extension Font {
       self = .system(.body, design: design, weight: weight)
     } else {
       return nil
+    }
+  }
+}
+
+extension UIFont.TextStyle {
+  init(_ style: Font.TextStyle) {
+    switch style {
+    case .largeTitle: self = .largeTitle
+    case .title: self = .title1
+    case .title2: self = .title2
+    case .title3: self = .title3
+    case .headline: self = .headline
+    case .subheadline: self = .subheadline
+    case .callout: self = .callout
+    case .footnote: self = .footnote
+    case .caption: self = .caption1
+    case .caption2: self = .caption2
+    default: self = .body
     }
   }
 }
@@ -244,9 +280,12 @@ extension View {
       .nitroPadding(modifiers.padding)
       .nitroFrame(modifiers.frame)
       .nitroForeground(modifiers.foregroundStyle)
+      .nitroForegroundGradient(modifiers.foregroundGradient)
       .nitroBackground(modifiers.background)
+      .nitroBackgroundGradient(modifiers.backgroundGradient)
       .nitroCornerRadius(modifiers.cornerRadius)
       .nitroOpacity(modifiers.opacity)
+      .nitroEffects(modifiers)
   }
 
   @ViewBuilder

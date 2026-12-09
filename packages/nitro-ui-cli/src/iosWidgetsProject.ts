@@ -1,5 +1,5 @@
 import { cp, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { readAppConfig, type AppConfig } from './appConfig'
 import { isMissingFile, writeChanged } from './files'
 
@@ -123,6 +123,38 @@ export async function prepareURLScheme(root: string, config: AppConfig): Promise
   const projectDirectory = dirname(resolve(root, config.ios.project))
   for (const file of infoPlistFiles(project)) await addURLScheme(resolve(projectDirectory, file))
   return [`NITRO_URL_SCHEME = ${config.scheme}`]
+}
+
+async function addFonts(path: string, fonts: string[]): Promise<void> {
+  let plist: string
+  try {
+    plist = await readFile(path, 'utf8')
+  } catch (error) {
+    if (isMissingFile(error)) return
+    throw error
+  }
+  // Only the widget extension bundles the fonts.
+  if (plist.includes('<key>NSExtension</key>') === false) return
+  const names = fonts.map((font) => `\t\t<string>${basename(font)}</string>\n`).join('')
+  const block = `\t<key>UIAppFonts</key>\n\t<array>\n${names}\t</array>\n`
+  const existing = /\t<key>UIAppFonts<\/key>\n\t<array>\n(?:\t\t<string>[^<]*<\/string>\n)*\t<\/array>\n/
+  let updated: string
+  if (existing.test(plist)) {
+    updated = plist.replace(existing, block)
+  } else {
+    const end = plist.lastIndexOf('</dict>')
+    if (end === -1) throw new Error(`${path} has no top-level <dict>.`)
+    updated = `${plist.slice(0, end)}${block}${plist.slice(end)}`
+  }
+  if (updated !== plist) await writeFile(path, updated)
+}
+
+/** Lists the fonts from app.json in the widget extension's Info.plist, so `fontFamily` finds them. */
+export async function prepareWidgetFonts(root: string, config: AppConfig): Promise<void> {
+  if (config.fonts.length === 0) return
+  const project = await readFile(projectFile(root, config), 'utf8')
+  const projectDirectory = dirname(resolve(root, config.ios.project))
+  for (const file of infoPlistFiles(project)) await addFonts(resolve(projectDirectory, file), config.fonts)
 }
 
 /**
