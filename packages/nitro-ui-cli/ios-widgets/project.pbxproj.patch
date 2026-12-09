@@ -200,7 +200,7 @@
  /* End PBXShellScriptBuildPhase section */
  
  /* Begin PBXSourcesBuildPhase section */
-@@ -170,9 +276,76 @@
+@@ -170,9 +276,78 @@
  				B8A55E013070000000000002 /* NitroUIFramework.c in Sources */,
  			);
  		};
@@ -224,6 +224,7 @@
 +			isa = XCBuildConfiguration;
 +			baseConfigurationReference = AABBCCDD0000000000000001;
 +			buildSettings = {
++				APPLICATION_EXTENSION_API_ONLY = YES;
 +				CODE_SIGN_STYLE = Automatic;
 +				CURRENT_PROJECT_VERSION = 1;
 +				GENERATE_INFOPLIST_FILE = YES;
@@ -251,6 +252,7 @@
 +			isa = XCBuildConfiguration;
 +			baseConfigurationReference = AABBCCDD0000000000000001;
 +			buildSettings = {
++				APPLICATION_EXTENSION_API_ONLY = YES;
 +				CODE_SIGN_STYLE = Automatic;
 +				CURRENT_PROJECT_VERSION = 1;
 +				GENERATE_INFOPLIST_FILE = YES;

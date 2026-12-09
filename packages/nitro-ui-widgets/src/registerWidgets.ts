@@ -8,10 +8,14 @@ import { WidgetProvider } from './specs/WidgetProvider.nitro'
 import { configureURLScheme } from './urls'
 
 // Without this, a widget that calls fetch would fail with "fetch is not a function".
-if (typeof globalThis.fetch !== 'function') {
-  globalThis.fetch = () => {
-    throw new Error("Widgets don't get fetch by default. Add `import 'nitro-ui-widgets/fetch'` to the widget file that fetches, then run nitro-ui prepare.")
-  }
+if (typeof Reflect.get(globalThis, 'fetch') !== 'function') {
+  Object.defineProperty(globalThis, 'fetch', {
+    value: () => {
+      throw new Error("Widgets don't get fetch by default. Add `import 'nitro-ui-widgets/fetch'` to the widget file that fetches, then run nitro-ui prepare.")
+    },
+    writable: true,
+    configurable: true,
+  })
 }
 
 // Native code keeps each provider, and this keeps the JavaScript callbacks it calls.

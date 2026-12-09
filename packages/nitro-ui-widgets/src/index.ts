@@ -135,6 +135,10 @@ export const Widgets = {
     }
     return () => {
       actionListeners.delete(listener)
+      if (actionListeners.size === 0 && listeningForActions) {
+        listeningForActions = false
+        NativeWidgets.setOnAction(undefined)
+      }
     }
   },
   /** The widgets the user placed, with their families. */
@@ -155,12 +159,28 @@ export interface LiveActivityInfo {
   state: unknown
 }
 
+const liveActivityMaxBytes = 3_500
+const utf8Encoder = new TextEncoder()
+
+function utf8ByteLength(text: string): number {
+  return utf8Encoder.encode(text).byteLength
+}
+
 function toJSON(value: unknown, what: string): string {
   const json = JSON.stringify(value)
   if (json === undefined) throw new Error(`The ${what} must be JSON-serializable.`)
   // ActivityKit limits an activity's attributes and state to 4 KB together.
-  if (json.length > 3_500) throw new Error(`The ${what} is ${json.length} characters. Live Activities allow about 4 KB, so send ids and short text.`)
+  const bytes = utf8ByteLength(json)
+  if (bytes > liveActivityMaxBytes) throw new Error(`The ${what} is ${bytes} bytes. Live Activities allow about 4 KB, so send ids and short text.`)
   return json
+}
+
+function parseJSONSafe(json: string): unknown {
+  try {
+    return JSON.parse(json)
+  } catch {
+    return undefined
+  }
 }
 
 function listeners<T extends unknown[]>(install: (emit: (...args: T) => void) => void) {
@@ -197,7 +217,13 @@ export const LiveActivities = {
    */
   start(kind: string, attributes: unknown, state: unknown, options: { staleDate?: Date; relevanceScore?: number; push?: boolean } = {}): string {
     if (Platform.OS !== 'ios') throw new Error('Live Activities are only on iOS.')
-    return NativeLiveActivities.start(kind, toJSON(attributes, `${kind} attributes`), toJSON(state, `${kind} state`), {
+    const attributesJSON = toJSON(attributes, `${kind} attributes`)
+    const stateJSON = toJSON(state, `${kind} state`)
+    const totalBytes = utf8ByteLength(JSON.stringify({ kind: kind, json: attributesJSON })) + utf8ByteLength(JSON.stringify({ json: stateJSON }))
+    if (totalBytes > liveActivityMaxBytes) {
+      throw new Error(`The ${kind} attributes and state together are ${totalBytes} bytes. Live Activities allow about 4 KB, so send ids and short text.`)
+    }
+    return NativeLiveActivities.start(kind, attributesJSON, stateJSON, {
       staleDate: options.staleDate?.getTime(),
       relevanceScore: options.relevanceScore,
       push: options.push ?? false,
@@ -214,7 +240,10 @@ export const LiveActivities = {
    */
   async end(id: string, options: { state?: unknown; dismissal?: 'default' | 'immediate' | Date } = {}): Promise<void> {
     if (Platform.OS !== 'ios') return
-    const state = options.state === undefined ? undefined : toJSON(options.state, 'Live Activity state')
+    let state: string | undefined
+    if (options.state !== undefined) {
+      state = toJSON(options.state, 'Live Activity state')
+    }
     const dismissal = options.dismissal ?? 'default'
     if (dismissal instanceof Date) {
       await NativeLiveActivities.end(id, state, 'after', dismissal.getTime())
@@ -229,8 +258,8 @@ export const LiveActivities = {
       id: activity.id,
       kind: activity.kind,
       status: activity.status,
-      attributes: JSON.parse(activity.attributes),
-      state: JSON.parse(activity.state),
+      attributes: parseJSONSafe(activity.attributes),
+      state: parseJSONSafe(activity.state),
     }))
   },
   /** Calls `listener` with each activity's APNs push token, as hex, whenever it changes. */

@@ -84,8 +84,8 @@ export async function writeAppPackage(root: string, modules: NativeModule[], wid
   }
 
   // The widget extension links the headless runtime and only the Nitro modules its JavaScript imports.
-  let widgetProducts = ''
-  let widgetTargets = ''
+  let widgetProducts: string
+  let widgetTargets: string
   const widgetModules: LinkedModule[] = []
   if (widgets !== undefined && widgetsModule !== undefined) {
     // Framework packages such as networking are registered like app modules where widgets use them.
@@ -120,6 +120,9 @@ ${moduleProducts.join(',\n')}
         .interoperabilityMode(.Cxx)
       ]
     )`
+  } else {
+    widgetProducts = ''
+    widgetTargets = ''
   }
 
   const manifest = `

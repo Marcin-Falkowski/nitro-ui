@@ -36,7 +36,6 @@ public enum NitroWidgetActions {
   public static func perform(kind: String, action: String, value: Bool?) async throws {
     // The app hears about the action even if the widget's handler fails.
     defer { WidgetActionEvents.record(kind: kind, action: action, value: value) }
-    try WidgetHost.shared.loadIfNeeded()
     try await withDeadline(deadline, kind: kind, what: "action") {
       try await WidgetHost.shared.track {
         try await WidgetProviders.perform(kind: kind, action: action, value: value)

@@ -1,21 +1,17 @@
 public import SwiftUI
-public import WidgetKit
+internal import WidgetKit
 import ActivityKit
 internal import NitroUISwiftUI
 internal import NitroWidgets
+internal import os
 
 /// Draws every Live Activity the app starts. JavaScript renders each from its kind and JSON, so one
 /// configuration serves all kinds. The generated widget bundle includes it when the app has activities.
 @available(iOS 16.2, *)
 public struct NitroLiveActivityWidget: Widget {
-  private let registerModules: () -> Void
-
-  public init(registerModules: @escaping () -> Void) {
-    self.registerModules = registerModules
-  }
+  public init() {}
 
   public var body: some WidgetConfiguration {
-    WidgetHost.shared.configure(registerModules: registerModules)
     return ActivityConfiguration(for: NitroActivityAttributes.self) { context in
       let rendered = LiveActivityRenderer.render(context)
       LiveActivityRegion(rendered: rendered, tree: rendered.trees?.lockScreen)
@@ -64,7 +60,7 @@ enum LiveActivityRenderer {
     let attributes = context.attributes.json
     let state = context.state.json
     let isStale = context.isStale
-    return MainActor.assumeIsolated {
+    let run: @MainActor () -> RenderedLiveActivity = {
       let key = "\(kind)\u{0}\(attributes)\u{0}\(state)\u{0}\(isStale)"
       if let cached = cache[key] { return cached }
       let rendered: RenderedLiveActivity
@@ -76,10 +72,16 @@ enum LiveActivityRenderer {
         widgetLogger.error("The \(kind, privacy: .public) Live Activity failed to render: \(String(describing: error), privacy: .public)")
         rendered = RenderedLiveActivity(trees: nil, error: String(describing: error))
       }
-      if cache.count >= maxCached { cache.removeAll() }
-      cache[key] = rendered
+      if rendered.trees != nil {
+        if cache.count >= maxCached { cache.removeAll() }
+        cache[key] = rendered
+      }
       return rendered
     }
+    if Thread.isMainThread {
+      return MainActor.assumeIsolated(run)
+    }
+    return DispatchQueue.main.sync { MainActor.assumeIsolated(run) }
   }
 }
 
