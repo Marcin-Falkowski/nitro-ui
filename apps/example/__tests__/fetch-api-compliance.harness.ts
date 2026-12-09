@@ -2,9 +2,8 @@
 // (https://github.com/margelo/react-native-nitro-fetch). MIT License, Copyright (c) 2025 Szymon Kapala.
 // See THIRD_PARTY_LICENSES.md.
 //
-// Left out because the runtime's fetch does not have these features: Request, Response constructors
-// and static methods, body streams, blob(), bytes(), formData(), and the redirect, cache and
-// credentials options.
+// Left out: the redirect, cache and credentials options, since native networking always follows
+// redirects, has no cache modes and only acts on `credentials: 'omit'`.
 import { describe, expect, it } from 'nitro-ui-harness'
 import { BASE, rejectionOf } from './testServer'
 
