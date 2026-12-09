@@ -1,0 +1,1 @@
+chmod +x nitroui-fixture-tools/fake-bun.sh nitroui-setup.sh nitroui-run.sh packages/nitro-ui-cli/android/project/gradlew && bash nitroui-setup.sh
