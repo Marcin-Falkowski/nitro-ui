@@ -7,8 +7,11 @@ import type { ViewController } from './specs/ViewController.nitro'
 export interface RootProvidersProps {
   /** The renderer that owns this React root and its portals. */
   renderer: RendererContextValue
-  /** The view controller hosting this React root. */
-  viewController: ViewController
+  /**
+   * The view controller hosting this React root.
+   * Leave it out when the tree doesn't read the view controller, for example through `useSafeAreaInsets`.
+   */
+  viewController?: ViewController
   children: ReactNode
 }
 
