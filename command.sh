@@ -1,0 +1,1 @@
+cd packages/nitro-networking && bun test test/fetch-error.test.ts --reporter=junit --reporter-outfile="${EVIDENCE_DIR:-/tmp}/fetch-error.xml" 2>&1 | tail -60; echo exit=${PIPESTATUS[0]}
