@@ -1,0 +1,1 @@
+LOGDIR="${EVIDENCE_DIR:-/tmp/evidence}"; mkdir -p "$LOGDIR"; cd packages/nitro-ui-renderer && bun test --isolate ./test/on-layout-discarded.test.tsx > "$LOGDIR/test.log" 2>&1; code=$?; echo "bun exit=$code"; grep -v '^\s*at ' "$LOGDIR/test.log" | tail -n 60; exit $code
