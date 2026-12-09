@@ -1,0 +1,1 @@
+cd packages/nitro-ui-cli && bun test --timeout 200000 test/widgetsHotReload.functional.test.ts 2>&1 | tee "$EVIDENCE_DIR/hotreload.log" | grep -vE '^\s+at ' | tail -60; code=${PIPESTATUS[0]}; echo '--- dev server stderr tail'; tail -15 "$EVIDENCE_DIR/dev-server.stderr.log" 2>/dev/null; tail -8 "$EVIDENCE_DIR/dev-server.stdout.log" 2>/dev/null; echo "exit $code"
