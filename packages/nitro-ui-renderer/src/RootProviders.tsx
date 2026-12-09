@@ -13,7 +13,7 @@ export interface RootProvidersProps {
 
 /**
  * Provides the contexts NitroUI components need from the root they render in.
- * {@linkcode renderRoot} wraps every root in it. Test renderers render their tree in it too.
+ * `renderRoot` wraps every root in it. Test renderers render their tree in it too.
  */
 export function RootProviders(props: RootProvidersProps): ReactNode {
   return (
