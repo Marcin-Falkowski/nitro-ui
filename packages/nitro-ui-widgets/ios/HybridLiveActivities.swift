@@ -120,6 +120,10 @@ final class HybridLiveActivities: HybridLiveActivitiesSpec {
     if #available(iOS 16.2, *) {
       LiveActivityObservers.onPushToken = { id, token in listener.callAndForget(id, token) }
       LiveActivityObservers.start()
+      // A token that arrived before this listener was set went nowhere, so hand over the current ones.
+      for activity in Activity<NitroActivityAttributes>.activities {
+        if let token = activity.pushToken { listener.callAndForget(activity.id, token.hexString) }
+      }
     }
     #endif
   }
