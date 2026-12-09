@@ -22,15 +22,17 @@ final class WidgetHost {
     let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
     source.setEventHandler { [weak self] in
       MainActor.assumeIsolated {
-        self?.handleMemoryPressure(critical: source.data.contains(.critical))
+        guard let self, let source = self.memoryPressure else { return }
+        self.handleMemoryPressure(critical: source.data.contains(.critical))
       }
     }
     source.resume()
     memoryPressure = source
   }
 
-  /// Tracks a call into JavaScript, so the runtime isn't unloaded while it runs.
-  func track<T>(_ call: () async throws -> T) async rethrows -> T {
+  /// Loads the runtime if needed and tracks a call into JavaScript, so the runtime isn't unloaded while it runs.
+  func track<T>(_ call: () async throws -> T) async throws -> T {
+    try loadIfNeeded()
     activeCalls += 1
     defer { activeCalls -= 1 }
     return try await call()
@@ -66,17 +68,23 @@ final class WidgetHost {
   /// When the loaded dev bundle was written, so a newer one replaces the runtime.
   private var devBundleDate: Date?
 
-  /// The bundle `nitro-ui start` sent through the app, when there is one.
-  private func devBundle() -> (url: URL, date: Date)? {
+  /// The bundle `nitro-ui start` sent through the app, when it is newer than the embedded Debug bundle.
+  private func devBundle(embeddedURL: URL) -> (url: URL, date: Date)? {
     guard let url = try? AppGroup.devBundleURL(),
       let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+    if let embeddedDate = try? embeddedURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+      date <= embeddedDate {
+      return nil
+    }
     return (url: url, date: date)
   }
   #endif
 
   func loadIfNeeded() throws {
     #if DEBUG
-    let dev = devBundle()
+    let resource = "widgets.js"
+    let embeddedURL = Bundle.main.bundleURL.appendingPathComponent(resource)
+    let dev = devBundle(embeddedURL: embeddedURL)
     if runtime != nil, let dev, dev.date != devBundleDate, activeCalls == 0 {
       // Hot reload: drop the runtime that ran the previous bundle, and what it rendered.
       dropRuntime()
@@ -86,8 +94,7 @@ final class WidgetHost {
     #endif
     if runtime != nil { return }
     #if DEBUG
-    let resource = "widgets.js"
-    let url = dev?.url ?? Bundle.main.bundleURL.appendingPathComponent(resource)
+    let url = dev?.url ?? embeddedURL
     devBundleDate = dev?.date
     #else
     let resource = "widgets.hbc"
@@ -99,7 +106,12 @@ final class WidgetHost {
     #endif
     registerModules()
     let runtime = HeadlessJSRuntime()
-    try runtime.runJavaScript(fromFileURL: url, sourceURL: url)
+    do {
+      try runtime.runJavaScript(fromFileURL: url, sourceURL: url)
+    } catch {
+      dropRuntime()
+      throw error
+    }
     self.runtime = runtime
     #if NITRO_DEBUG
     let elapsed = ContinuousClock.now - start
@@ -109,6 +121,14 @@ final class WidgetHost {
 }
 
 let widgetLogger = Logger(subsystem: "com.margelo.nitro-ui.widgets", category: "host")
+
+/// Configures the extension's shared widget host from generated bundle startup code.
+public enum NitroWidgetHost {
+  @MainActor
+  public static func configure(registerModules: @escaping () -> Void) {
+    WidgetHost.shared.configure(registerModules: registerModules)
+  }
+}
 
 #if NITRO_DEBUG
 /// The process's physical footprint, which the system compares with the extension's memory limit.

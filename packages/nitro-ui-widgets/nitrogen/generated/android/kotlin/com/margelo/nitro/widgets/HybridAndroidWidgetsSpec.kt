@@ -77,6 +77,8 @@ abstract class HybridAndroidWidgetsSpec: HybridObject() {
 
     fun getImagesDirectory(): String
 
+    fun getURLScheme(): String?
+
     fun preloadImage(key: String, url: String, maxBytes: Double): Promise<Unit>
 
     fun removeImage(key: String): Unit
@@ -138,6 +140,13 @@ abstract class HybridAndroidWidgetsSpec: HybridObject() {
     @Keep
     private fun getImagesDirectory_cxx(): String {
       return HybridAndroidWidgets.getImagesDirectory()
+    }
+
+    @JvmStatic
+    @DoNotStrip
+    @Keep
+    private fun getURLScheme_cxx(): String? {
+      return HybridAndroidWidgets.getURLScheme()
     }
 
     @JvmStatic

@@ -118,10 +118,8 @@ namespace margelo::nitro::widgets {
     }
   }
 
-  void HybridWidgetsSpecSwift::setOnAction(const Callback<void(const swift::String&)>& listener) {
-    auto __result = ([&](const void* listener) {
-      return ::NitroWidgets::HybridWidgetsSpec_cxx::setOnAction(listener);
-    })(std::addressof(listener));
+  void HybridWidgetsSpecSwift::setOnAction(const swift::Optional<Callback<void(const swift::String&)>>& listener) {
+    auto __result = ::NitroWidgets::HybridWidgetsSpec_cxx::setOnAction(listener);
     if (__result.hasError()) [[unlikely]] {
       std::rethrow_exception(__result.error());
     }

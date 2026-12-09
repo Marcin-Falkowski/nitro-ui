@@ -3,6 +3,7 @@ public import WidgetKit
 public import AppIntents
 internal import NitroUISwiftUI
 internal import NitroWidgets
+internal import os
 
 public struct NitroWidgetEntry: TimelineEntry {
   public let date: Date
@@ -172,6 +173,9 @@ private func snapshotEntry(kind: String, context: WidgetContext) async -> NitroW
 private func timelineEntries(kind: String, context: WidgetContext) async -> Timeline<NitroWidgetEntry> {
   do {
     let timeline = try await loadTimeline(kind: kind, context: context, deadline: TimelineDeadline.timeline)
+    guard !timeline.entries.isEmpty else {
+      throw WidgetRenderError(description: "The \(kind) timeline has no entries.")
+    }
     let entries = timeline.entries.map { NitroWidgetEntry($0, date: Date(milliseconds: $0.date)) }
     // Later placeholder requests from other threads can then be answered without waiting.
     _ = renderPlaceholder(kind: kind, context: context)
@@ -185,10 +189,9 @@ private func timelineEntries(kind: String, context: WidgetContext) async -> Time
 
 @MainActor
 private func loadTimeline(kind: String, context: WidgetContext, deadline: Duration) async throws -> WidgetTimeline {
-  try WidgetHost.shared.loadIfNeeded()
   return try await withDeadline(deadline, kind: kind) {
     try await WidgetHost.shared.track {
-      try await WidgetProviders.timeline(kind: kind, context: context)
+      return try await WidgetProviders.timeline(kind: kind, context: context)
     }
   }
 }
@@ -318,7 +321,11 @@ extension TimelineReloadPolicy {
     case .never:
       self = .never
     case .after:
-      self = .after(Date(milliseconds: timeline.reloadDate ?? 0))
+      if let reloadDate = timeline.reloadDate, reloadDate.isFinite {
+        self = .after(Date(milliseconds: reloadDate))
+      } else {
+        self = .atEnd
+      }
     case .atend:
       self = .atEnd
     }

@@ -29,25 +29,12 @@ bun run nitro-ui add-widgets
 bun run nitro-ui prepare
 ```
 
-This adds an `NitroUIWidgets` target that bundles the widgets before compiling, links `NitroUIAppWidgets` and returns `NitroUIAppWidgets.widgets` from its `WidgetBundle`. If the project differs too much from the template, add the target by hand:
+This adds a `NitroUIWidgets` target that bundles the widgets before compiling, links `NitroUIAppWidgets`, and compiles the `ios/NitroUIWidgets/NitroUIWidgetBundle.swift` entry point that `nitro-ui prepare` writes. If the project differs too much from the template, add the target by hand:
 
 - link `NitroUIAppWidgets` from the `.nitro/app` package,
 - run `"$NITRO_BUN_BINARY" "$NITRO_CLI_PATH" bundle --widgets --root "$NITRO_PROJECT_ROOT" --xcode` before compiling,
 - base its build configurations on `.nitro/NitroUI.xcconfig`,
-- contain this `WidgetBundle`:
-
-```swift
-import NitroUIAppWidgets
-import SwiftUI
-import WidgetKit
-
-@main
-struct AppWidgets: WidgetBundle {
-  var body: some Widget {
-    NitroUIAppWidgets.widgets
-  }
-}
-```
+- set `ios.widgetExtension` in `app.json` if the extension folder isn't `NitroUIWidgets`, and include the generated `NitroUIWidgetBundle.swift` in the extension target (without adding a second `@main` `WidgetBundle`).
 
 ### Sharing data with the app
 
@@ -140,7 +127,7 @@ Widgets.setParameterOptions('scores', 'team', teams.map((team) => ({ value: team
 
 A parameter without a `default` may be `undefined`. `nitro-ui prepare` reads parameters from the source and writes an App Intent for each configurable widget into `ios/NitroUIWidgets/NitroUIWidgetBundle.swift`, the extension's entry point, so write them as a literal array. On iOS 16 the widget can't be edited and renders with the defaults.
 
-`displayName`, `description` and the titles of parameters and options take a string or translations by language code. The widget's name and description follow the user's languages. Edit Widget shows parameter and option titles in the base language, the first translation, because Xcode reads App Intent titles at build time and only from a String Catalog.
+`displayName`, `description` and the titles of parameters and options take a string or translations by language code. The widget's name and description follow the user's languages. Edit Widget shows parameter and option titles in the base language (English if present, otherwise the first translation), because Xcode reads App Intent titles at build time and only from a String Catalog.
 
 ## Opening the app at a URL
 
@@ -335,7 +322,7 @@ Widgets.register([agenda, week])
 
 The app renders the `small`, `medium` and `large` families at 150x150, 320x150 and 320x320 dp and stores the timelines. Glance shows the entry for the current time and redraws when the next entry starts, even while the app isn't running. A placed widget picks the family that fits its size. `Widgets.reloadTimelines` and `Widgets.reloadAllTimelines` render again, and when Android asks for an update while the app's runtime is running, the app renders again too. Until the app has run once, a widget shows nothing.
 
-Most views work on both platforms. On Android, `Icon` takes a drawable name, so use `Platform.select` to pick an SF Symbol on iOS and a drawable on Android. Gradients, progress rings and charts are drawn into bitmaps. Fonts, materials, Lock Screen families, Live Activities, and parameters users edit are iOS only: Android widgets render with each parameter's default. Buttons and toggles run the widget's `actions` and redraw it while the app's runtime is running. Taps while it isn't are queued and run when the app next starts.
+Most views work on both platforms. On Android, `Icon` draws Material Symbols packaged by `"nitro-ui-material-symbols/bundler"`, so use `Platform.select` to pick an SF Symbol on iOS and a `{ materialSymbol }` on Android. Gradients, progress rings and charts are drawn into bitmaps. Fonts, materials, Lock Screen families, Live Activities, and parameters users edit are iOS only: Android widgets render with each parameter's default. Buttons and toggles run the widget's `actions` and redraw it while the app's runtime is running. Taps while it isn't are queued and run when the app next starts.
 
 `Widgets.setData`, `Widgets.preloadImages` and `Widgets.getPlacedWidgets` work the same way and need no App Group.
 

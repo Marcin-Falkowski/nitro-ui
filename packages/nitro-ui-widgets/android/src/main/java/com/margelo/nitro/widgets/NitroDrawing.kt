@@ -41,29 +41,41 @@ internal object NitroDrawing {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val count = points.length()
     if (count == 0) return bitmap
-    val values = List(count) { points.getJSONObject(it).optDouble("value", 0.0) }
-    val maximum = (values.maxOrNull() ?: 0.0).coerceAtLeast(1e-9)
+    val values = List(count) { points.getJSONObject(it).optDouble("value", 0.0) }.filter { it.isFinite() }
+    if (values.isEmpty()) return bitmap
+    val minValue = minOf(0.0, values.minOrNull() ?: 0.0)
+    val maxValue = maxOf(values.maxOrNull() ?: 0.0, minValue + 1e-9)
+    val span = (maxValue - minValue).coerceAtLeast(1e-9)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color.toArgb() }
-    val step = width.toFloat() / count
-    fun y(value: Double) = (height - (value / maximum) * height).toFloat()
+    val step = width.toFloat() / values.size
+    val inset = (pixels(context, 4.0).toFloat()).coerceAtMost(height / 4f)
+    val drawableHeight = (height - inset * 2f).coerceAtLeast(1f)
+    fun y(value: Double) = (height - inset - ((value - minValue) / span) * drawableHeight).toFloat()
+    val baseline = y(0.0)
     when (kind) {
       "bar" -> values.forEachIndexed { index, value ->
         val left = index * step + step * 0.15f
-        canvas.drawRoundRect(RectF(left, y(value), left + step * 0.7f, height.toFloat()), step * 0.1f, step * 0.1f, paint)
+        val top = minOf(y(value), baseline)
+        val bottom = maxOf(y(value), baseline)
+        canvas.drawRoundRect(RectF(left, top, left + step * 0.7f, bottom), step * 0.1f, step * 0.1f, paint)
       }
       "point" -> values.forEachIndexed { index, value ->
-        canvas.drawCircle(index * step + step / 2, y(value), step * 0.12f, paint)
+        canvas.drawCircle(index * step + step / 2, y(value), (step * 0.12f).coerceAtLeast(3f), paint)
       }
       else -> {
+        if (values.size == 1 && kind != "area") {
+          canvas.drawCircle(step / 2, y(values[0]), pixels(context, 3.0).toFloat(), paint)
+          return bitmap
+        }
         val path = Path()
         values.forEachIndexed { index, value ->
           val x = index * step + step / 2
           if (index == 0) path.moveTo(x, y(value)) else path.lineTo(x, y(value))
         }
         if (kind == "area") {
-          path.lineTo((count - 1) * step + step / 2, height.toFloat())
-          path.lineTo(step / 2, height.toFloat())
+          path.lineTo((values.size - 1) * step + step / 2, baseline)
+          path.lineTo(step / 2, baseline)
           path.close()
           paint.alpha = 140
           canvas.drawPath(path, paint)
@@ -141,6 +153,9 @@ internal object NitroColors {
     "black" -> 0xFF000000
     "primary" -> 0xFF000000
     "secondary" -> 0x993C3C43
+    "tertiary" -> 0x4D3C3C43
+    "accent" -> 0xFF007AFF
+    "background" -> 0xFFFFFFFF
     else -> 0x00000000L
   }.toInt()
 }

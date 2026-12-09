@@ -159,7 +159,14 @@ private fun SymbolNode(node: JSONObject, modifiers: JSONObject, color: ColorProv
   val resource = context.resources.getIdentifier(name, "drawable", context.packageName)
   if (resource == 0) return
   val size = node.optJSONObject("font")?.optDoubleOrNull("size") ?: 16.0
-  val modifier = if (modifiers.has("frame")) layout(modifiers, parent, weigh) else GlanceModifier.size(size.dp)
+  val frame = modifiers.optJSONObject("frame")
+  var modifier = layout(modifiers, parent, weigh)
+  if (frame?.optDoubleOrNull("width") == null && !(frame != null && frame.has("maxWidth") && frame.isNull("maxWidth"))) {
+    modifier = modifier.width(size.dp)
+  }
+  if (frame?.optDoubleOrNull("height") == null && !(frame != null && frame.has("maxHeight") && frame.isNull("maxHeight"))) {
+    modifier = modifier.height(size.dp)
+  }
   Image(
     provider = ImageProvider(resource),
     contentDescription = null,
@@ -225,13 +232,16 @@ private fun ShapeNode(node: JSONObject, modifiers: JSONObject, parent: Axis, wei
     return
   }
   // Without a frame, SwiftUI shapes fill the space they get.
-  var modifier = if (modifiers.has("frame")) layout(modifiers, parent, weigh) else (weigh?.invoke(GlanceModifier) ?: GlanceModifier.fillMaxSize())
+  var modifier = layout(modifiers, parent, weigh)
+  if (!modifiers.has("frame")) {
+    modifier = weigh?.invoke(modifier) ?: modifier.fillMaxSize()
+  }
   modifier = when (shape) {
     "roundedRectangle" -> modifier.cornerRadius((node.optDoubleOrNull("cornerRadius") ?: 0.0).dp)
     "capsule", "circle", "ellipse" -> modifier.cornerRadius(999.dp)
     else -> modifier
   }
-  Box(modifier = modifier.background(fill)) {}
+  Box(modifier = modifier.padding((modifiers.optDoubleOrNull("padding") ?: 0.0).dp).background(fill)) {}
 }
 
 @Composable
@@ -250,7 +260,7 @@ private fun ProgressNode(node: JSONObject, modifiers: JSONObject, color: ColorPr
   }
   val size = modifiers.optJSONObject("frame")?.optDoubleOrNull("width") ?: 44.0
   val ring = NitroDrawing.ring(context, fraction, tint.getColor(context), GlanceTheme.colors.surfaceVariant.getColor(context), size)
-  Box(modifier = GlanceModifier.size(size.dp), contentAlignment = Alignment.Center) {
+  Box(modifier = modifier.size(size.dp), contentAlignment = Alignment.Center) {
     Image(ImageProvider(ring), null, GlanceModifier.fillMaxSize())
     if (label != null) Text(text = label, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = (size / 3.5).sp, fontWeight = FontWeight.Medium), maxLines = 1)
   }
@@ -260,10 +270,8 @@ private fun ProgressNode(node: JSONObject, modifiers: JSONObject, color: ColorPr
 private fun BitmapNode(node: JSONObject, modifiers: JSONObject, color: ColorProvider?, parent: Axis, weigh: ((GlanceModifier) -> GlanceModifier)?) {
   val context = LocalContext.current
   val path = node.getString("path")
-  val bitmap = runCatching {
-    if (node.getString("bitmap") == "file") BitmapFactory.decodeFile(path)
-    else context.assets.open(path).use { BitmapFactory.decodeStream(it) }
-  }.getOrNull() ?: return
+  val isFile = node.getString("bitmap") == "file"
+  val bitmap = runCatching { decodeSampledBitmap(context, path, isFile, maxDimension = 512) }.getOrNull() ?: return
   Image(
     provider = ImageProvider(bitmap),
     contentDescription = null,
@@ -271,6 +279,27 @@ private fun BitmapNode(node: JSONObject, modifiers: JSONObject, color: ColorProv
     contentScale = if (node.optStringOrNull("contentMode") == "fill") ContentScale.Crop else ContentScale.Fit,
     colorFilter = if (node.optBoolean("template")) ColorFilter.tint(color ?: GlanceTheme.colors.onSurface) else null,
   )
+}
+
+private fun decodeSampledBitmap(context: Context, path: String, isFile: Boolean, maxDimension: Int): android.graphics.Bitmap? {
+  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+  if (isFile) {
+    BitmapFactory.decodeFile(path, bounds)
+  } else {
+    context.assets.open(path).use { BitmapFactory.decodeStream(it, null, bounds) }
+  }
+  var sampleSize = 1
+  if (bounds.outWidth > maxDimension || bounds.outHeight > maxDimension) {
+    while ((bounds.outWidth / sampleSize) > maxDimension || (bounds.outHeight / sampleSize) > maxDimension) {
+      sampleSize *= 2
+    }
+  }
+  val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+  return if (isFile) {
+    BitmapFactory.decodeFile(path, options)
+  } else {
+    context.assets.open(path).use { BitmapFactory.decodeStream(it, null, options) }
+  }
 }
 
 @Composable
@@ -370,8 +399,15 @@ private fun actionParameters(kind: String, action: String, value: Boolean?) =
   if (value == null) actionParametersOf(NitroGlanceKeys.kind to kind, NitroGlanceKeys.action to action)
   else actionParametersOf(NitroGlanceKeys.kind to kind, NitroGlanceKeys.action to action, NitroGlanceKeys.value to value)
 
-private fun viewIntent(context: Context, url: String): Intent =
-  Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+private fun viewIntent(context: Context, url: String): Intent {
+  val uri = Uri.parse(url)
+  val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+  val appScheme = NitroWidgetStore.urlScheme(context)
+  if (appScheme != null && uri.scheme?.equals(appScheme, ignoreCase = true) == true) {
+    intent.setPackage(context.packageName)
+  }
+  return intent
+}
 
 @Composable
 private fun firstColor(gradient: JSONObject): ColorProvider? =

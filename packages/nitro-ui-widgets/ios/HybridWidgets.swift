@@ -1,6 +1,6 @@
-import Foundation
-import UIKit
-import WidgetKit
+package import Foundation
+internal import UIKit
+package import WidgetKit
 internal import NitroModules
 
 final class HybridWidgets: HybridWidgetsSpec {
@@ -52,31 +52,49 @@ final class HybridWidgets: HybridWidgetsSpec {
   }
 
   static func preloadImage(key: String, url: String, maxBytes: Double) throws -> any Promise<Void> {
-    guard let source = URL(string: url) else {
-      throw AppGroupError(description: "\(url) is not a valid URL.")
+    guard maxBytes.isFinite, maxBytes > 0 else {
+      throw AppGroupError(description: "maxBytes must be a positive finite number.")
+    }
+    let limit = Int64(min(maxBytes, Double(Int64.max)))
+    guard let source = URL(string: url), let scheme = source.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+      throw AppGroupError(description: "\(url) must be a valid http or https URL.")
     }
     let destination = try AppGroup.imageURL(key)
     let promise: any Promise<Void> = .pending()
-    URLSession.shared.downloadTask(with: source) { location, response, error in
+    Task {
+      let manager = FileManager.default
+      let directory = destination.deletingLastPathComponent()
+      let tempURL = directory.appendingPathComponent(".tmp-\(UUID().uuidString)")
       do {
-        if let error { throw error }
-        guard let location else { throw AppGroupError(description: "Downloading \(url) returned no file.") }
-        if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) == false {
+        let (bytes, response) = try await URLSession.shared.bytes(from: source)
+        guard let http = response as? HTTPURLResponse else {
+          throw AppGroupError(description: "Downloading \(url) did not return an HTTP response.")
+        }
+        guard (200..<300).contains(http.statusCode) else {
           throw AppGroupError(description: "Downloading \(url) failed with status \(http.statusCode).")
         }
-        let size = try location.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        if Double(size) > maxBytes {
-          throw AppGroupError(description: "The image at \(url) is \(size) bytes, over the limit of \(Int(maxBytes)). Widgets have little memory to decode images.")
+        if response.expectedContentLength > limit {
+          throw AppGroupError(description: "The image at \(url) is \(response.expectedContentLength) bytes, over the limit of \(limit). Widgets have little memory to decode images.")
         }
-        let manager = FileManager.default
-        try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        _ = try? manager.removeItem(at: destination)
-        try manager.moveItem(at: location, to: destination)
+        var data = Data()
+        if response.expectedContentLength > 0 {
+          data.reserveCapacity(Int(min(response.expectedContentLength, limit)))
+        }
+        for try await byte in bytes {
+          if Int64(data.count) >= limit {
+            throw AppGroupError(description: "The image at \(url) is over the limit of \(limit) bytes. Widgets have little memory to decode images.")
+          }
+          data.append(byte)
+        }
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: tempURL, options: .atomic)
+        _ = try manager.replaceItemAt(destination, withItemAt: tempURL)
         promise.resolve()
       } catch {
+        _ = try? manager.removeItem(at: tempURL)
         promise.reject(error: error)
       }
-    }.resume()
+    }
     return promise
   }
 
@@ -93,36 +111,52 @@ final class HybridWidgets: HybridWidgetsSpec {
   }
 
   static func installDevBundle(url: String) throws -> any Promise<Void> {
+    #if DEBUG
     // Without an App Group the extension can't see the bundle, and widgets reload on rebuilds only.
     guard AppGroup.identifier != nil else {
       let promise: any Promise<Void> = .resolved()
       return promise
     }
-    guard let source = URL(string: url) else { throw AppGroupError(description: "\(url) is not a valid URL.") }
+    guard let source = URL(string: url), let scheme = source.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+      throw AppGroupError(description: "\(url) must be a valid http or https URL.")
+    }
     let destination = try AppGroup.devBundleURL()
     let promise: any Promise<Void> = .pending()
     URLSession.shared.downloadTask(with: source) { location, response, error in
+      let manager = FileManager.default
+      let directory = destination.deletingLastPathComponent()
+      let tempURL = directory.appendingPathComponent(".widgets-\(UUID().uuidString).tmp")
       do {
         if let error { throw error }
         guard let location else { throw AppGroupError(description: "Downloading \(url) returned no file.") }
-        if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) == false {
-          throw AppGroupError(description: "The dev server has no widgets bundle (status \(http.statusCode)).")
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+          let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+          throw AppGroupError(description: "The dev server has no widgets bundle (status \(code)).")
         }
-        let manager = FileManager.default
-        try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        _ = try? manager.removeItem(at: destination)
-        try manager.moveItem(at: location, to: destination)
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try manager.moveItem(at: location, to: tempURL)
+        _ = try manager.replaceItemAt(destination, withItemAt: tempURL)
         WidgetCenter.shared.reloadAllTimelines()
         promise.resolve()
       } catch {
+        _ = try? manager.removeItem(at: tempURL)
         promise.reject(error: error)
       }
     }.resume()
     return promise
+    #else
+    let _ = url
+    let promise: any Promise<Void> = .resolved()
+    return promise
+    #endif
   }
 
-  static func setOnAction(listener: any Callback<(String), Void>) throws {
-    WidgetActionEvents.listen { json in listener.callAndForget(json) }
+  static func setOnAction(listener: (any Callback<(String), Void>)?) throws {
+    if let listener {
+      WidgetActionEvents.listen { json in listener.callAndForget(json) }
+    } else {
+      WidgetActionEvents.listen(nil)
+    }
   }
 
   static func getPlacedWidgets() throws -> any Promise<[PlacedWidget]> {
@@ -140,34 +174,58 @@ final class HybridWidgets: HybridWidgetsSpec {
 }
 
 /// Hands actions that widget buttons and toggles performed in the extension to the app. The extension
-/// appends each to a queue in the App Group and posts a Darwin notification. The app drains the queue
-/// when notified, when it becomes active, and when a listener is set, so none are lost while it isn't running.
+/// writes each event as an atomic file in the App Group and posts a scoped Darwin notification. The app
+/// drains files individually when notified, when it becomes active, and when a listener is set, so
+/// concurrent writes across processes cannot lose or duplicate events.
 package enum WidgetActionEvents {
-  private static let notification = "com.margelo.nitro-ui.widgets.action"
-  private static let queueKey = "nitro-ui.widgets.actions"
+  private static var notification: String {
+    "\(AppGroup.identifier ?? "com.margelo.nitro-ui").widgets.action"
+  }
   /// Bounds the queue when the app doesn't listen.
   private static let maxQueued = 50
   private static let lock = NSLock()
   nonisolated(unsafe) private static var listener: ((String) -> Void)?
   nonisolated(unsafe) private static var observing = false
 
+  private static func actionsDirectory() throws -> URL {
+    let directory = try AppGroup.containerURL().appendingPathComponent("NitroWidgetActions", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    return directory
+  }
+
   /// Called in the extension after an action ran.
   package static func record(kind: String, action: String, value: Bool?) {
     let event: [String: Any] = ["kind": kind, "action": action, "value": value.map { $0 as Any } ?? NSNull()]
-    guard let data = try? JSONSerialization.data(withJSONObject: event), let json = String(data: data, encoding: .utf8) else { return }
-    guard let defaults = try? AppGroup.defaults() else { return }
-    lock.lock()
-    var queue = defaults.stringArray(forKey: queueKey) ?? []
-    queue.append(json)
-    defaults.set(Array(queue.suffix(maxQueued)), forKey: queueKey)
-    lock.unlock()
+    guard let data = try? JSONSerialization.data(withJSONObject: event) else { return }
+    guard let directory = try? actionsDirectory() else { return }
+    let stamp = String(format: "%020llu", UInt64(max(Date().timeIntervalSince1970 * 1_000_000, 0)))
+    let file = directory.appendingPathComponent("\(stamp)-\(UUID().uuidString).json")
+    try? data.write(to: file, options: .atomic)
+    prune(in: directory)
     CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(notification as CFString), nil, nil, true)
   }
 
-  static func listen(_ newListener: @escaping (String) -> Void) {
+  private static func prune(in directory: URL) {
+    let manager = FileManager.default
+    guard let files = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+    let sorted = files.filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    let excess = sorted.count - maxQueued
+    guard excess > 0 else { return }
+    for old in sorted.prefix(excess) {
+      _ = try? manager.removeItem(at: old)
+    }
+  }
+
+  static func listen(_ newListener: ((String) -> Void)?) {
+    var shouldObserve = false
+    lock.lock()
     listener = newListener
-    if observing == false {
+    if newListener != nil && observing == false {
       observing = true
+      shouldObserve = true
+    }
+    lock.unlock()
+    if shouldObserve {
       CFNotificationCenterAddObserver(
         CFNotificationCenterGetDarwinNotifyCenter(), nil,
         { _, _, _, _, _ in DispatchQueue.main.async { WidgetActionEvents.drain() } },
@@ -177,16 +235,30 @@ package enum WidgetActionEvents {
         WidgetActionEvents.drain()
       }
     }
-    drain()
+    if newListener != nil {
+      drain()
+    }
   }
 
   private static func drain() {
-    guard let listener, let defaults = try? AppGroup.defaults() else { return }
     lock.lock()
-    let queue = defaults.stringArray(forKey: queueKey) ?? []
-    defaults.removeObject(forKey: queueKey)
+    let currentListener = listener
     lock.unlock()
-    for json in queue { listener(json) }
+    guard let currentListener, let directory = try? actionsDirectory() else { return }
+    let manager = FileManager.default
+    guard let files = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) else { return }
+    let sorted = files.filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    var events: [String] = []
+    for file in sorted {
+      guard let data = try? Data(contentsOf: file), let json = String(data: data, encoding: .utf8) else {
+        _ = try? manager.removeItem(at: file)
+        continue
+      }
+      if (try? manager.removeItem(at: file)) != nil {
+        events.append(json)
+      }
+    }
+    for json in events { currentListener(json) }
   }
 }
 
@@ -203,6 +275,8 @@ package enum AppGroup {
     guard let identifier else {
       throw AppGroupError(description: "Widget data needs an App Group. Set ios.appGroup in app.json, then run nitro-ui prepare and rebuild.")
     }
+    // UserDefaults(suiteName:) returns a non-nil detached store without the entitlement, so check the container too.
+    _ = try containerURL()
     guard let defaults = UserDefaults(suiteName: identifier) else {
       throw AppGroupError(description: "Could not open the App Group \(identifier). Check that both the app and the widget extension have the App Groups capability.")
     }
@@ -221,10 +295,20 @@ package enum AppGroup {
 
   /// Matches the path JavaScript builds for `<Image source={{ key }} />`.
   static func imageURL(_ key: String) throws -> URL {
+    guard !key.isEmpty, key != ".", key != ".." else {
+      throw AppGroupError(description: "Image key \"\(key)\" is not valid.")
+    }
     // The characters `encodeURIComponent` leaves alone.
     let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
-    let name = key.addingPercentEncoding(withAllowedCharacters: unreserved) ?? key
-    return try containerURL().appendingPathComponent("NitroWidgetImages", isDirectory: true).appendingPathComponent(name)
+    guard let name = key.addingPercentEncoding(withAllowedCharacters: unreserved), !name.isEmpty, name != ".", name != "..", name.utf8.count <= 255 else {
+      throw AppGroupError(description: "Image key \"\(key)\" is not valid.")
+    }
+    let directory = try containerURL().appendingPathComponent("NitroWidgetImages", isDirectory: true).standardizedFileURL
+    let url = directory.appendingPathComponent(name).standardizedFileURL
+    guard url.deletingLastPathComponent() == directory else {
+      throw AppGroupError(description: "Image key \"\(key)\" resolves outside NitroWidgetImages.")
+    }
+    return url
   }
 
   static func optionsKey(_ kind: String, _ parameter: String) -> String {

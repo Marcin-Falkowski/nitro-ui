@@ -100,10 +100,11 @@ export declare class Widgets extends HybridObject {
   static setParameterOptions(kind: string, parameter: string, json: string): void
   /**
    * Calls `listener` with each action a widget `Button` or `Toggle` performed, as JSON
-   * `{ kind, name, payload, value }`, including ones performed while the app wasn't running.
-   * Replaces the previous listener.
+   * `{ kind, action, value }` (where `action` is the JSON-encoded `{ name, payload }` string),
+   * including ones performed while the app wasn't running. Replaces the previous listener, or
+   * pauses draining when `undefined`.
    */
-  static setOnAction(listener: (json: string) => void): void
+  static setOnAction(listener: ((json: string) => void) | undefined): void
   /**
    * Development only: downloads the widgets bundle from the dev server into the App Group, where debug
    * builds of the extension load it instead of their own copy, and reloads every widget.

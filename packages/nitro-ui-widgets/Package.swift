@@ -86,6 +86,7 @@ let package = Package(
         .target(name: name),
         .target(name: "\(name)SwiftBridge"),
         .product(name: "NitroUIRuntimeCore", package: "nitro-ui-runtime"),
+        .product(name: "NitroUISwiftUI", package: "nitro-ui-swiftui"),
       ],
       path: "extension",
       cxxSettings: cxxSettings,

@@ -3,6 +3,7 @@ import { decodeActionEvent, type WidgetActionEvent } from './actions'
 import type { Widget } from './defineWidget'
 import { AndroidWidgets } from './specs/AndroidWidgets.nitro'
 import type { WidgetFamily, WidgetSize } from './specs/WidgetProvider.nitro'
+import { configureURLScheme, configuredURLScheme } from './urls'
 
 // Android widgets live in the app's process, so the app's runtime renders their timelines and
 // native code draws the entry for the current time with Glance, even while the app isn't running.
@@ -16,6 +17,8 @@ const androidSizes: Partial<Record<WidgetFamily, WidgetSize>> = {
 
 const registered = new Map<string, Widget>()
 const actionListeners = new Set<(event: WidgetActionEvent) => void>()
+const pendingActionEvents: WidgetActionEvent[] = []
+const maxPendingActionEvents = 50
 let listening = false
 
 function listen(): void {
@@ -38,11 +41,21 @@ async function performAndroidAction(json: string): Promise<void> {
     await widget.perform(event.encodedAction, event.value)
     await renderAndroidWidget(event.kind)
   }
+  if (actionListeners.size === 0) {
+    pendingActionEvents.push(event)
+    while (pendingActionEvents.length > maxPendingActionEvents) pendingActionEvents.shift()
+    return
+  }
   for (const listener of actionListeners) listener(event)
 }
 
 /** Serves Android widgets from the app's runtime. Call it once, when the app starts. */
-export function registerAndroidWidgets(widgets: ReadonlyArray<Widget>): void {
+export function registerAndroidWidgets(widgets: ReadonlyArray<Widget>, options: { scheme?: string } = {}): void {
+  if (options.scheme !== undefined) {
+    configureURLScheme(options.scheme)
+  } else if (configuredURLScheme() === undefined) {
+    configureURLScheme(AndroidWidgets.getURLScheme())
+  }
   for (const widget of widgets) registered.set(widget.kind, widget)
   listen()
 }
@@ -50,6 +63,10 @@ export function registerAndroidWidgets(widgets: ReadonlyArray<Widget>): void {
 export function addAndroidActionListener(listener: (event: WidgetActionEvent) => void): () => void {
   actionListeners.add(listener)
   listen()
+  if (pendingActionEvents.length > 0) {
+    const queued = pendingActionEvents.splice(0, pendingActionEvents.length)
+    for (const event of queued) listener(event)
+  }
   return () => {
     actionListeners.delete(listener)
   }
@@ -66,14 +83,31 @@ export async function renderAndroidWidget(kind: string): Promise<void> {
   for (const family of widget.families) {
     const size = androidSizes[family]
     if (size === undefined) continue
-    const described = await widget.describe({ family: family, size: size, isPreview: false, configuration: {} })
+    const context = { family: family, size: size, isPreview: false, configuration: {} }
+    try {
+      const described = await widget.describe(context)
+      if (described.entries.length > 0) {
+        families.push({
+          family: family,
+          width: size.width,
+          height: size.height,
+          reloadPolicy: described.reloadPolicy,
+          reloadDate: described.reloadDate ?? null,
+          entries: described.entries.map((entry) => ({ date: entry.date, url: entry.url ?? null, ...flattenTree(entry.element) })),
+        })
+        continue
+      }
+    } catch (error) {
+      console.error(`The ${kind} widget failed to render for ${family}:`, error)
+    }
+    const placeholder = widget.describePlaceholder(context)
     families.push({
       family: family,
       width: size.width,
       height: size.height,
-      reloadPolicy: described.reloadPolicy,
-      reloadDate: described.reloadDate ?? null,
-      entries: described.entries.map((entry) => ({ date: entry.date, url: entry.url ?? null, ...flattenTree(entry.element) })),
+      reloadPolicy: 'after',
+      reloadDate: Date.now() + 15 * 60_000,
+      entries: [{ date: Date.now(), url: null, ...flattenTree(placeholder) }],
     })
   }
   if (families.length === 0 && __DEV__) console.warn(`The ${kind} widget has no family Android shows. Add small, medium or large.`)

@@ -64,6 +64,8 @@ namespace margelo::nitro::widgetpreview {
     void setRedacted(bool redacted);
     double getContinuousCornerRadius();
     void setContinuousCornerRadius(double continuousCornerRadius);
+    double getContentPadding();
+    void setContentPadding(double contentPadding);
     // Methods
     // Constructor
     static ::NitroWidgetPreview::HybridNativeWidgetPreviewSpec_cxx constructor();

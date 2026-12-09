@@ -14,8 +14,10 @@ import java.net.URLEncoder
 
 class HybridAndroidWidgets : HybridAndroidWidgetsSpec() {
   companion object : HybridAndroidWidgetsSpec.Companion {
+    @Volatile private var cachedContext: Context? = null
+
     private val context: Context
-      get() = AndroidHost.context.applicationContext
+      get() = cachedContext ?: AndroidHost.context.applicationContext.also { cachedContext = it }
 
     override fun setTimelines(kind: String, json: String) {
       NitroWidgetStore.setTimelines(context, kind, json)
@@ -23,13 +25,15 @@ class HybridAndroidWidgets : HybridAndroidWidgetsSpec() {
     }
 
     override fun setOnUpdateRequest(listener: Callback<(kind: String) -> Unit>) {
-      NitroWidgetStore.onUpdateRequest = listener
+      NitroWidgetStore.setOnUpdateRequest(listener)
     }
 
     override fun setOnAction(listener: Callback<(json: String) -> Unit>) {
-      NitroWidgetStore.onAction = listener
-      // Actions taken while the app wasn't running reach it now.
-      for (event in NitroWidgetStore.drainActions(context)) listener(event)
+      // Atomically attach the listener and drain queued actions taken while the app wasn't running.
+      val queued = NitroWidgetStore.setOnActionAndDrain(context, listener)
+      for (event in queued) {
+        runCatching { listener(event) }
+      }
     }
 
     override fun setData(kind: String, json: String) {
@@ -45,31 +49,53 @@ class HybridAndroidWidgets : HybridAndroidWidgetsSpec() {
 
     override fun getImagesDirectory(): String = imagesDirectory(context).absolutePath
 
+    override fun getURLScheme(): String? = NitroWidgetStore.urlScheme(context)
+
     override fun preloadImage(key: String, url: String, maxBytes: Double): Promise<Unit> = Promise.parallel {
+      if (!maxBytes.isFinite() || maxBytes <= 0.0) {
+        throw IllegalArgumentException("maxBytes must be a positive finite number.")
+      }
+      val limit = maxBytes.coerceAtMost(Long.MAX_VALUE.toDouble()).toLong()
+      val parsed = URL(url)
+      val protocol = parsed.protocol.lowercase()
+      if (protocol != "https" && protocol != "http") {
+        throw IllegalArgumentException("$url must be an http or https URL.")
+      }
       val destination = imageFile(context, key)
-      val connection = URL(url).openConnection() as HttpURLConnection
+      val directory = destination.parentFile ?: throw IOException("Couldn't resolve images directory.")
+      directory.mkdirs()
+      val connection = parsed.openConnection() as? HttpURLConnection
+        ?: throw IOException("Opening $url did not produce an HTTP connection.")
+      connection.connectTimeout = 15_000
+      connection.readTimeout = 30_000
+      var temporary: File? = null
       try {
         val status = connection.responseCode
         if (status !in 200..299) throw IOException("Downloading $url failed with status $status.")
         val length = connection.contentLengthLong
-        if (length > maxBytes) throw IOException("The image at $url is $length bytes, over the limit of ${maxBytes.toLong()}.")
-        destination.parentFile?.mkdirs()
-        val temporary = File(destination.parentFile, "${destination.name}.download")
+        if (length > limit) throw IOException("The image at $url is $length bytes, over the limit of $limit.")
+        val temp = File.createTempFile(".download-", ".tmp", directory)
+        temporary = temp
         connection.inputStream.use { input ->
-          temporary.outputStream().use { output ->
+          temp.outputStream().use { output ->
             val buffer = ByteArray(16 * 1024)
             var total = 0L
             while (true) {
               val read = input.read(buffer)
               if (read < 0) break
               total += read
-              if (total > maxBytes) throw IOException("The image at $url is over the limit of ${maxBytes.toLong()} bytes.")
+              if (total > limit) throw IOException("The image at $url is over the limit of $limit bytes.")
               output.write(buffer, 0, read)
             }
           }
         }
-        if (!temporary.renameTo(destination)) throw IOException("Couldn't store the image for $key.")
+        if (!temp.renameTo(destination)) {
+          destination.delete()
+          if (!temp.renameTo(destination)) throw IOException("Couldn't store the image for $key.")
+        }
+        temporary = null
       } finally {
+        temporary?.delete()
         connection.disconnect()
       }
     }
@@ -94,9 +120,20 @@ class HybridAndroidWidgets : HybridAndroidWidgetsSpec() {
 
     // Matches encodeURIComponent, which the JavaScript side uses for the same file name.
     private fun imageFile(context: Context, key: String): File {
+      if (key.isEmpty() || key == "." || key == "..") {
+        throw IllegalArgumentException("Image key \"$key\" is not valid.")
+      }
       val name = URLEncoder.encode(key, "UTF-8").replace("+", "%20").replace("%21", "!").replace("%27", "'")
         .replace("%28", "(").replace("%29", ")").replace("%7E", "~")
-      return File(imagesDirectory(context), name)
+      if (name.isEmpty() || name == "." || name == "..") {
+        throw IllegalArgumentException("Image key \"$key\" is not valid.")
+      }
+      val directory = imagesDirectory(context)
+      val file = File(directory, name)
+      if (file.canonicalFile.parentFile != directory.canonicalFile) {
+        throw IllegalArgumentException("Image key \"$key\" resolves outside NitroWidgetImages.")
+      }
+      return file
     }
   }
 }

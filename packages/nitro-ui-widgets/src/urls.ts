@@ -5,6 +5,11 @@ export function configureURLScheme(scheme: string | undefined): void {
   urlScheme = scheme
 }
 
+/** Returns the configured URL scheme, if any. */
+export function configuredURLScheme(): string | undefined {
+  return urlScheme
+}
+
 const schemePattern = /^[A-Za-z][A-Za-z0-9+.-]*:/
 
 /**
@@ -16,6 +21,6 @@ export function absoluteURL(url: string, where: string): string {
   if (urlScheme === undefined) {
     throw new Error(`${where} has the URL "${url}", which has no scheme. Use an absolute URL, such as myapp://path, or set scheme in app.json to use paths.`)
   }
-  const path = url.startsWith('/') ? url.slice(1) : url
+  const path = url.replace(/^\/+/, '')
   return `${urlScheme}://${path}`
 }

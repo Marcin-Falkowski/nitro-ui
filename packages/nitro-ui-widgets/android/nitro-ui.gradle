@@ -11,6 +11,7 @@ android {
   sourceSets {
     main {
       res.srcDirs += project.file(project.ext.nitroUIConfigDirectory).toPath().resolve('widgets-res').toFile()
+      assets.srcDirs += project.file(project.ext.nitroUIConfigDirectory).toPath().resolve('widgets-assets').toFile()
     }
   }
 }
