@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd xhr-probe && bun test ./xhr.test.ts --reporter=junit --reporter-outfile="$EVIDENCE_DIR/xhr-reentrancy.xml" 2>&1 | tee "$EVIDENCE_DIR/xhr-reentrancy.log" | grep -E 'events:|send\(\)|\(pass\)|\(fail\)|Expected|Received|error:|^ *[0-9]+ (pass|fail)' | head -60
