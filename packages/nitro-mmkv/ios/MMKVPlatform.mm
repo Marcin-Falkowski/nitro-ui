@@ -21,6 +21,18 @@ void initializeMMKVPlatform() {
   });
 }
 
+std::string appGroupMMKVDirectory(const std::string& appGroup) {
+  @autoreleasepool {
+    NSString* identifier = [NSString stringWithUTF8String:appGroup.c_str()];
+    NSURL* container = identifier == nil ? nil : [NSFileManager.defaultManager containerURLForSecurityApplicationGroupIdentifier:identifier];
+    if (container == nil) {
+      throw std::invalid_argument("The App Group " + appGroup + " is not available. Add it to the App Groups capability of the app and each extension that opens the store.");
+    }
+    NSURL* directory = [container URLByAppendingPathComponent:@"mmkv" isDirectory:YES];
+    return std::string(directory.path.UTF8String);
+  }
+}
+
 std::array<std::uint8_t, 32> digestMMKVId(std::string_view id) {
   if (id.size() > std::numeric_limits<CC_LONG>::max()) {
     throw std::length_error("MMKV ID is too long.");
