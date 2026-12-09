@@ -5,7 +5,7 @@ import { useRootContext } from './useRootContext'
 /**
  * Returns the closest view controller's root view safe area in points and subscribes to changes.
  * The returned {@linkcode EdgeInsets} retain their identity while values are unchanged.
- * @throws When called outside a root created by renderRoot() or RootProviders from nitro-ui-renderer/testing.
+ * @throws When called outside a root created by renderRoot().
  */
 export function useSafeAreaInsets(): EdgeInsets {
   const viewController = useRootContext()
