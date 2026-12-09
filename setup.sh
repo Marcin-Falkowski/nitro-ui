@@ -1,0 +1,1 @@
+set +e; bun install --ignore-scripts > /tmp/install.log 2>&1; echo install exit $?; tail -3 /tmp/install.log; ls -d apps/widgets-example/node_modules/nitro-links apps/widgets-example/node_modules/nitro-ui-glass 2>&1; ls packages/nitro-ui-glass/nitrogen/generated/apple/c++/include 2>&1 | head; true
