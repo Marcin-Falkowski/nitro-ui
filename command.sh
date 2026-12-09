@@ -1,0 +1,1 @@
+cd packages/nitro-networking && bun test ./test/TextStreams.test.ts --reporter=junit --reporter-outfile="$EVIDENCE_DIR/textstreams.xml" 2>&1 | tee "$EVIDENCE_DIR/textstreams.log" | grep -E '(pass|fail|error|Expected|Received|✓|✗)' | head -80; echo "exit=${PIPESTATUS[0]}"
