@@ -1,4 +1,4 @@
-import { cp, realpath, rm } from 'node:fs/promises'
+import { cp, mkdir, realpath, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { bundle } from 'nitro-ui-bundler'
 import { bundleReleaseWithOptions } from 'nitro-ui-bundler/release'
@@ -367,7 +367,12 @@ async function copyWidgetResources(root: string, resources: string): Promise<voi
   const destination = join(resources, 'NitroWidgetAssets')
   await rm(destination, { recursive: true, force: true })
   if (await directoryExists(assets)) await cp(assets, destination, { recursive: true })
-  for (const font of config.fonts) await cp(resolve(root, font), join(resources, basename(font)))
+  const fontsDestination = join(resources, 'NitroWidgetFonts')
+  await rm(fontsDestination, { recursive: true, force: true })
+  if (config.fonts.length > 0) {
+    await mkdir(fontsDestination, { recursive: true })
+    for (const font of config.fonts) await cp(resolve(root, font), join(fontsDestination, basename(font)))
+  }
 }
 
 const swiftFamilies: Record<WidgetFamilyName, string> = {
