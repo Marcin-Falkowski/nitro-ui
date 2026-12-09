@@ -28,6 +28,7 @@ DIAGNOSTICS += ["scrollCycles", "scrollInstructions", "androidViewLayoutElapsedM
 DIAGNOSTICS += ["listEquivalentUpdateElapsedMs", "listEquivalentUpdateThreadCpuMs"]
 DIAGNOSTICS += ["selfSizingInputElapsedMs", "selfSizingInputThreadCpuMs"]
 DIAGNOSTICS += ["boxShadowMount" + suffix for suffix in ("ElapsedMs", "ThreadCpuMs", "Cycles", "Instructions")]
+DIAGNOSTICS += ["scrollViewTextMount" + suffix for suffix in ("ElapsedMs", "ThreadCpuMs", "Cycles", "Instructions")]
 DIAGNOSTICS += ["imagesCycles", "imagesInstructions"]
 DIAGNOSTICS += [case + suffix for case in ("textInput", "selfSizingInput", "scroll", "images") for suffix in FRAME_SUFFIXES]
 # Memory after the first workload, then with every decoded photo of the image scenario still loaded.
