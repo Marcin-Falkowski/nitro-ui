@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.invoke
+import java.io.File
+import java.net.URLEncoder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONArray
@@ -18,66 +20,121 @@ internal object NitroWidgetStore {
   private const val ACTIONS = "nitro-ui.widgets.actions"
   private const val MAX_QUEUED_ACTIONS = 50
 
-  @Volatile var onUpdateRequest: Callback<(kind: String) -> Unit>? = null
-  @Volatile var onAction: Callback<(json: String) -> Unit>? = null
+  private var onUpdateRequest: Callback<(kind: String) -> Unit>? = null
+  private var onAction: Callback<(json: String) -> Unit>? = null
 
   private val lock = Any()
   private val timelines = HashMap<String, NitroTimelines>()
 
-  /** Changes whenever a timeline is stored, so running Glance sessions read it again. */
+  /** Changes whenever a timeline is stored or an update broadcast arrives, so running Glance sessions recompose. */
   val revision = MutableStateFlow(0L)
+
+  fun bumpRevision() {
+    revision.update { it + 1 }
+  }
 
   fun preferences(context: Context): SharedPreferences =
     context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
+  fun urlScheme(context: Context): String? {
+    val appContext = context.applicationContext
+    val id = appContext.resources.getIdentifier("nitro_ui_url_scheme", "string", appContext.packageName)
+    if (id == 0) return null
+    return appContext.getString(id).takeIf { it.isNotEmpty() }
+  }
+
   fun dataKey(kind: String) = "data.$kind"
 
-  private fun timelineKey(kind: String) = "timeline.$kind"
+  private fun timelineFile(context: Context, kind: String): File {
+    val dir = File(context.applicationContext.filesDir, "NitroWidgetTimelines")
+    val encoded = URLEncoder.encode(kind, "UTF-8").replace("+", "%20")
+    return File(dir, "$encoded.json")
+  }
 
   fun setTimelines(context: Context, kind: String, json: String) {
     val parsed = NitroTimelines.parse(json)
     synchronized(lock) { timelines[kind] = parsed }
-    preferences(context).edit().putString(timelineKey(kind), json).apply()
-    revision.update { it + 1 }
+    val destination = timelineFile(context, kind)
+    val directory = destination.parentFile
+    if (directory != null) {
+      directory.mkdirs()
+      val temporary = File.createTempFile(".timeline-", ".tmp", directory)
+      try {
+        temporary.writeText(json)
+        if (!temporary.renameTo(destination)) {
+          destination.delete()
+          temporary.renameTo(destination)
+        }
+      } catch (_: Throwable) {
+        temporary.delete()
+      }
+    }
+    bumpRevision()
   }
 
   fun timelines(context: Context, kind: String): NitroTimelines? {
     synchronized(lock) { timelines[kind]?.let { return it } }
-    val json = preferences(context).getString(timelineKey(kind), null) ?: return null
+    val file = timelineFile(context, kind)
+    val json = if (file.exists()) runCatching { file.readText() }.getOrNull() else null
+    if (json == null) return null
     val parsed = runCatching { NitroTimelines.parse(json) }.getOrNull() ?: return null
     synchronized(lock) { timelines[kind] = parsed }
     return parsed
   }
 
+  fun setOnUpdateRequest(listener: Callback<(kind: String) -> Unit>?) {
+    synchronized(lock) { onUpdateRequest = listener }
+  }
+
+  fun setOnActionAndDrain(context: Context, listener: Callback<(json: String) -> Unit>?): List<String> {
+    synchronized(lock) {
+      onAction = listener
+      if (listener == null) return emptyList()
+      return drainActionsLocked(context)
+    }
+  }
+
   /** Asks the app's runtime for a new timeline, when it is running. Otherwise the stored one shows. */
   fun requestUpdate(kind: String) {
-    onUpdateRequest?.invoke(kind)
+    val listener = synchronized(lock) { onUpdateRequest } ?: return
+    if (runCatching { listener(kind) }.isFailure) {
+      synchronized(lock) {
+        if (onUpdateRequest === listener) onUpdateRequest = null
+      }
+    }
   }
 
   /** Hands an action to the app, or keeps it until the app listens. */
   fun recordAction(context: Context, kind: String, action: String, value: Boolean?) {
     val event = JSONObject().put("kind", kind).put("action", action).put("value", value ?: JSONObject.NULL).toString()
-    val listener = onAction
-    if (listener != null) {
-      listener(event)
-      return
-    }
-    synchronized(lock) {
-      val preferences = preferences(context)
-      val queue = JSONArray(preferences.getString(ACTIONS, "[]"))
-      queue.put(event)
-      while (queue.length() > MAX_QUEUED_ACTIONS) queue.remove(0)
-      preferences.edit().putString(ACTIONS, queue.toString()).apply()
+    val listener = synchronized(lock) {
+      val current = onAction
+      if (current == null) {
+        enqueueActionLocked(context, event)
+      }
+      current
+    } ?: return
+    if (runCatching { listener(event) }.isFailure) {
+      synchronized(lock) {
+        if (onAction === listener) onAction = null
+        enqueueActionLocked(context, event)
+      }
     }
   }
 
-  fun drainActions(context: Context): List<String> {
-    synchronized(lock) {
-      val preferences = preferences(context)
-      val queue = JSONArray(preferences.getString(ACTIONS, "[]"))
-      preferences.edit().remove(ACTIONS).apply()
-      return List(queue.length()) { queue.getString(it) }
-    }
+  private fun enqueueActionLocked(context: Context, event: String) {
+    val preferences = preferences(context)
+    val queue = JSONArray(preferences.getString(ACTIONS, "[]"))
+    queue.put(event)
+    while (queue.length() > MAX_QUEUED_ACTIONS) queue.remove(0)
+    preferences.edit().putString(ACTIONS, queue.toString()).apply()
+  }
+
+  private fun drainActionsLocked(context: Context): List<String> {
+    val preferences = preferences(context)
+    val queue = JSONArray(preferences.getString(ACTIONS, "[]"))
+    preferences.edit().remove(ACTIONS).apply()
+    return List(queue.length()) { queue.getString(it) }
   }
 }
 

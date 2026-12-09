@@ -26,6 +26,8 @@ export declare class AndroidWidgets extends HybridObject {
   static removeData(kind: string): void
   /** The directory preloaded images go in. */
   static getImagesDirectory(): string
+  /** The app's URL scheme from app.json, if configured. */
+  static getURLScheme(): string | undefined
   static preloadImage(key: string, url: string, maxBytes: number): Promise<void>
   static removeImage(key: string): void
   static getPlacedWidgets(): AndroidPlacedWidget[]

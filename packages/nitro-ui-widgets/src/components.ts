@@ -425,13 +425,20 @@ export function Icon(props: IconProps): WidgetElement {
   })
 }
 
-// The app's bundler replaces `{ materialSymbol }` with the name of a vector drawable it packages.
+// The app's bundler replaces `{ materialSymbol }` with an ImageLoader carrying `resourceName`.
 function androidIcon(props: IconProps): WidgetElement {
   const source: unknown = props.image
-  if (typeof source !== 'string') {
+  let resourceName: string | undefined
+  if (typeof source === 'string') {
+    resourceName = source
+  } else if (typeof source === 'object' && source !== null) {
+    const candidate: unknown = Reflect.get(source, 'resourceName')
+    if (typeof candidate === 'string') resourceName = candidate
+  }
+  if (resourceName === undefined) {
     throw new Error('Android widgets draw Material Symbols. Pass { materialSymbol } on Android, for example with Platform.select, and add "nitro-ui-material-symbols/bundler" to bundler.plugins in app.json.')
   }
-  return SymbolImage({ ...layout(props), systemName: `android-drawable:${source}`, font: { size: props.size }, foregroundStyle: props.color })
+  return SymbolImage({ ...layout(props), systemName: `android-drawable:${resourceName}`, font: { size: props.size }, foregroundStyle: props.color })
 }
 
 export function Link(props: LinkProps): WidgetElement {

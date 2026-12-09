@@ -67,9 +67,9 @@ export const Widgets = {
    * renders their timelines whenever Android or the app asks. Call it once when the app starts,
    * with each widget's default export. iOS widgets run in their extension, so this does nothing there.
    */
-  register(widgets: ReadonlyArray<Widget>): void {
+  register(widgets: ReadonlyArray<Widget>, options: { scheme?: string } = {}): void {
     if (Platform.OS !== 'android') return
-    registerAndroidWidgets(widgets)
+    registerAndroidWidgets(widgets, options)
     renderAllAndroidWidgets().catch(logRenderError)
   },
   reloadTimelines(kind: string): void {
