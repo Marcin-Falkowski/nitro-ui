@@ -5,7 +5,7 @@ import { RootContext } from '../contexts/RootContext'
 export function useRootContext() {
   const context = useContext(RootContext)
   if (context === undefined) {
-    throw new Error('This hook must be used inside a NitroUI root created by renderRoot().')
+    throw new Error('This hook must be used inside a NitroUI root created by renderRoot() or RootProviders from nitro-ui-renderer/testing.')
   }
   return context
 }
