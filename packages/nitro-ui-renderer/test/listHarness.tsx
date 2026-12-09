@@ -1,6 +1,10 @@
 import { afterAll, beforeEach, mock } from 'bun:test'
 import type { ReactNode } from 'react'
-import type { RendererContextValue } from '../src/contexts/RendererContext'
+import type { RendererContextValue } from '../src/testing'
+import type { ViewController } from '../src/specs/ViewController.nitro'
+import type { ListenerSubscription } from '../src/specs/ListenerSubscription'
+import type { EdgeInsets } from '../src/specs/EdgeInsets'
+import type { Size } from '../src/specs/Size'
 import type { HybridObject } from 'nitro-core'
 import type { View as NativeView, CornerCurve } from '../src/specs/View.nitro'
 import type { Corner } from '../src/specs/Corner'
@@ -144,6 +148,19 @@ class FakeListView extends FakeView implements Pick<NativeListView, 'applySnapsh
   }
 }
 
+class FakeViewController implements ViewController {
+  readonly keyboardInset = 0
+  constructor(readonly view: FakeView) {}
+  addOnKeyboardInsetChangedListener(_listener: (inset: number) => void): ListenerSubscription { return { remove: () => {} } }
+  addOnSafeAreaInsetsChangedListener(_listener: (insets: EdgeInsets) => void): ListenerSubscription { return { remove: () => {} } }
+  addOnSizeChangedListener(_listener: (size: Size) => void): ListenerSubscription { return { remove: () => {} } }
+  present(_other: ViewController, _animated: boolean, completion: () => void) { completion() }
+  dismiss(_animated: boolean, completion: () => void) { completion() }
+  addOnKeyPressedListener(_key: string, _modifiers: string[], _onPress: () => void): ListenerSubscription { return { remove: () => {} } }
+  equals(other: HybridObject) { return other === this }
+  dispose() {}
+}
+
 function detachNode(pointer: number) {
   const child = nodeFor(pointer)
   if (child.owner === undefined) return
@@ -207,7 +224,7 @@ mock.module('../src/specs/ListView.nitro', () => ({ ListView: FakeListView }))
 // The renderer reads Platform for the iOS-only Text renderer hint. Loading the real module needs native Nitro Modules.
 mock.module('nitro-ui-core', () => ({ Platform: { OS: 'android' } }))
 const { createNitroRenderer } = await import('../src/NitroRendererHostConfig')
-const { RendererContext } = await import('../src/contexts/RendererContext')
+const { RootProviders } = await import('../src/testing')
 const { Text } = await import('../src/components/Text')
 const { List } = await import('../src/components/List/List')
 const { createListDataSource } = await import('../src/components/List/ListDataSource')
@@ -226,6 +243,7 @@ function mount() {
       return nitroRenderer.createPortal(children, container, key)
     },
   }
+  const viewController = new FakeViewController(root)
   const reconciler = nitroRenderer.reconciler
   const fail = (error: unknown) => { throw error }
   const fiber = reconciler.createContainer({ rootView: root }, 1, null, false, false, 'test', fail, fail, fail, () => {}, null)
@@ -234,7 +252,7 @@ function mount() {
     renderer: renderer,
     counts: counts,
     render(content: ReactNode) {
-      const element = <RendererContext value={renderer}>{content}</RendererContext>
+      const element = <RootProviders renderer={renderer} viewController={viewController}>{content}</RootProviders>
       reconciler.updateContainerSync(element, fiber, null, null)
       reconciler.flushSyncWork()
     },
