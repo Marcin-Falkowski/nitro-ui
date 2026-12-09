@@ -253,8 +253,8 @@ After the app changes what a control shows, call `Widgets.reloadControls(kind)`.
 
 ## Views
 
-| View | Props | iOS | Android (planned) |
-|------|-------|-----|-------------------|
+| View | Props | iOS | Android |
+|------|-------|-----|---------|
 | `Column` | `alignment` start, center or end; `justify` top, center or bottom; `spacing` | `VStack` | `Column` |
 | `Row` | `alignment` top, center or bottom; `justify` start, center or end; `spacing` | `HStack` | `Row` |
 | `Box` | `alignment` such as `topStart` or `bottomEnd` | `ZStack` | `Box` |
