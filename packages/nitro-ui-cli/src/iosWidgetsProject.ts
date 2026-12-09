@@ -91,6 +91,40 @@ export async function prepareAppGroup(root: string, config: AppConfig): Promise<
   ]
 }
 
+async function addURLScheme(path: string): Promise<void> {
+  let plist: string
+  try {
+    plist = await readFile(path, 'utf8')
+  } catch (error) {
+    if (isMissingFile(error)) return
+    throw error
+  }
+  // Extensions don't receive URLs, and a project that registers its own URL types keeps them.
+  if (plist.includes('<key>NSExtension</key>') || plist.includes('<key>CFBundleURLTypes</key>')) return
+  const end = plist.lastIndexOf('</dict>')
+  if (end === -1) throw new Error(`${path} has no top-level <dict>.`)
+  const entry = `\t<key>CFBundleURLTypes</key>
+\t<array>
+\t\t<dict>
+\t\t\t<key>CFBundleURLSchemes</key>
+\t\t\t<array>
+\t\t\t\t<string>$(NITRO_URL_SCHEME)</string>
+\t\t\t</array>
+\t\t</dict>
+\t</array>
+`
+  await writeFile(path, `${plist.slice(0, end)}${entry}${plist.slice(end)}`)
+}
+
+/** Registers `scheme` from app.json as the iOS app's URL scheme. */
+export async function prepareURLScheme(root: string, config: AppConfig): Promise<string[]> {
+  if (config.scheme === undefined) return []
+  const project = await readFile(projectFile(root, config), 'utf8')
+  const projectDirectory = dirname(resolve(root, config.ios.project))
+  for (const file of infoPlistFiles(project)) await addURLScheme(resolve(projectDirectory, file))
+  return [`NITRO_URL_SCHEME = ${config.scheme}`]
+}
+
 /**
  * Adds the widget extension target to an Xcode project made from the starter template. The patch adds the
  * target, embeds it in the app and links the generated `NitroUIAppWidgets` product.

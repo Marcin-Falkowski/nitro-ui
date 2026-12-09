@@ -10,9 +10,14 @@ final class HybridSwiftUITree: HybridSwiftUITreeSpec {
     #if NITRO_DEBUG
     // `flattenTree` appends children before their parent. Other orders point at a bug there.
     for (index, node) in nodes.enumerated() {
-      guard case .first(let stack) = node else { continue }
-      for child in stack.children {
-        assert(child >= 0 && Int(child) < index, "SwiftUI stack \(index) refers to child \(child), which is not before it")
+      let children: [Double]
+      switch node {
+      case .first(let stack): children = stack.children
+      case .sixth(let control): children = control.children
+      default: continue
+      }
+      for child in children {
+        assert(child >= 0 && Int(child) < index, "SwiftUI node \(index) refers to child \(child), which is not before it")
       }
     }
     assert(nodes.indices.contains(Int(root)), "The SwiftUI tree's root \(root) is not one of its \(nodes.count) nodes")
