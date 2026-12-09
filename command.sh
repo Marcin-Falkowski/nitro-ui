@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/nitro-networking && bun test ./test/xhr-lifecycle.test.ts --reporter=junit --reporter-outfile="$EVIDENCE_DIR/xhr-lifecycle.xml" > "$EVIDENCE_DIR/xhr-lifecycle.log" 2>&1; status=$?; tail -60 "$EVIDENCE_DIR/xhr-lifecycle.log"; exit $status
