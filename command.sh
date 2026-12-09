@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/nitro-ui-renderer && bun test --isolate test/on-layout-discarded.test.tsx > "$EVIDENCE_DIR/test.log" 2>&1; code=$?; grep -E 'control|discarded|pass|fail|expect|Expected|Received|error' "$EVIDENCE_DIR/test.log" | head -n 60; exit $code
