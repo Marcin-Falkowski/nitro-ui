@@ -42,11 +42,22 @@ function baseText(value: LocalizedString): string {
   return english?.[1] ?? Object.values(value)[0] ?? ''
 }
 
-/** `de` becomes `values-de`, and `pt-BR` becomes `values-pt-rBR`. */
+/**
+ * `de` becomes `values-de`, `pt-BR` becomes `values-pt-rBR`, and a locale with a script, such as
+ * `zh-Hans` or `zh-Hant-TW`, uses Android's BCP 47 form: `values-b+zh+Hans`, `values-b+zh+Hant+TW`.
+ */
 function valuesDirectory(locale: string): string {
-  const [language, region] = locale.split(/[-_]/)
+  const [language, ...rest] = locale.split(/[-_]/).filter((part) => part.length > 0)
   if (language === undefined) return 'values'
-  return region === undefined ? `values-${language.toLowerCase()}` : `values-${language.toLowerCase()}-r${region.toUpperCase()}`
+  const script = rest.find((part) => /^[A-Za-z]{4}$/.test(part))
+  const region = rest.find((part) => /^([A-Za-z]{2}|\d{3})$/.test(part))
+  if (script !== undefined) {
+    const parts = [language.toLowerCase(), script.charAt(0).toUpperCase() + script.slice(1).toLowerCase()]
+    if (region !== undefined) parts.push(region.toUpperCase())
+    return `values-b+${parts.join('+')}`
+  }
+  if (region === undefined) return `values-${language.toLowerCase()}`
+  return /^\d{3}$/.test(region) ? `values-b+${language.toLowerCase()}+${region}` : `values-${language.toLowerCase()}-r${region.toUpperCase()}`
 }
 
 /** Generates receivers, resources and manifest entries for the widgets Android can show. */

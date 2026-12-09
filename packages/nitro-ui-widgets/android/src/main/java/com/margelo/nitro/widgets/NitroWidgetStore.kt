@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.invoke
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,6 +24,9 @@ internal object NitroWidgetStore {
   private val lock = Any()
   private val timelines = HashMap<String, NitroTimelines>()
 
+  /** Changes whenever a timeline is stored, so running Glance sessions read it again. */
+  val revision = MutableStateFlow(0L)
+
   fun preferences(context: Context): SharedPreferences =
     context.applicationContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
@@ -33,6 +38,7 @@ internal object NitroWidgetStore {
     val parsed = NitroTimelines.parse(json)
     synchronized(lock) { timelines[kind] = parsed }
     preferences(context).edit().putString(timelineKey(kind), json).apply()
+    revision.update { it + 1 }
   }
 
   fun timelines(context: Context, kind: String): NitroTimelines? {
