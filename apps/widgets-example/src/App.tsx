@@ -4,15 +4,17 @@ import { TapGestureRecognizer, Text, useColorScheme, View } from 'nitro-ui-rende
 import { Widgets } from 'nitro-ui-widgets'
 import { focuses, nextFocus, storedFocus } from '../widgets/focus'
 
+const defaultFocus = focuses[0] ?? 'Ship widgets'
+
 export function App() {
   const colorScheme = useColorScheme()
   const [reloads, setReloads] = useState(0)
-  const [focus, setFocus] = useState(() => storedFocus() ?? focuses[0])
+  const [focus, setFocus] = useState(() => storedFocus() ?? defaultFocus)
   const [openedURL, setOpenedURL] = useState<string | undefined>(undefined)
   // A tapped widget opens the app with nitrowidgets://events/<title>.
   useEffect(() => Linking.addURLListener(setOpenedURL), [])
   // The Agenda widget's focus button changes the focus in the App Group, so read it again.
-  useEffect(() => Widgets.addActionListener(() => setFocus(storedFocus() ?? focuses[0])), [])
+  useEffect(() => Widgets.addActionListener(() => setFocus(storedFocus() ?? defaultFocus)), [])
   const changeFocus = useMemo(() => {
     const gesture = new TapGestureRecognizer()
     // Stored in the App Group, where the Agenda widget reads it. Setting data also reloads the widget.
@@ -28,6 +30,13 @@ export function App() {
     return [gesture]
   }, [])
   const foreground = colorScheme === 'dark' ? 'white' : 'black'
+  let status: string
+  if (reloads === 0) {
+    status = ' '
+  } else {
+    const unit = reloads === 1 ? 'time' : 'times'
+    status = `Asked WidgetKit to reload ${reloads} ${unit}`
+  }
   return (
     <View layout={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 }}>
       <Text fontSize={28} fontWeight="bold" color={foreground}>
@@ -43,7 +52,7 @@ export function App() {
         <Text color={foreground}>Focus: {focus}</Text>
       </View>
       <Text color={0x666666ff} layout={{ marginTop: 12 }}>
-        {reloads === 0 ? ' ' : `Asked WidgetKit to reload ${reloads} time${reloads === 1 ? '' : 's'}`}
+        {status}
       </Text>
     </View>
   )

@@ -1,6 +1,6 @@
 import { createSwiftUITree, type SwiftUITree } from 'nitro-ui-swiftui'
 import type { WidgetColor } from './components'
-import type {} from 'nitro-ui-runtime'
+import type {} from 'nitro-ui-runtime/headless'
 import type { JSXElement } from './jsx-runtime'
 import { decodeAction } from './actions'
 import { absoluteURL } from './urls'
@@ -108,8 +108,10 @@ function parameterValue(parameter: WidgetParameter, raw: string | undefined): st
   if (parameter.type === 'dynamic') return raw
   if (raw === undefined) return parameter.default
   if (parameter.type === 'number') {
+    if (raw.trim() === '') return parameter.default
     const value = Number(raw)
-    return Number.isFinite(value) ? value : parameter.default
+    if (Number.isFinite(value)) return value
+    return parameter.default
   }
   if (parameter.type === 'boolean') return raw === 'true'
   if (parameter.type === 'enum' && parameter.options.some((option) => option.value === raw) === false) return parameter.default
@@ -122,18 +124,36 @@ function configure<P extends ReadonlyArray<WidgetParameter>>(parameters: P | und
   for (const parameter of parameters ?? []) {
     configuration[parameter.name] = parameterValue(parameter, context.configuration[parameter.name])
   }
-  return { family: context.family, size: context.size, isPreview: context.isPreview, configuration: toConfiguration<P>(configuration) }
+  return { family: context.family, size: context.size, isPreview: context.isPreview, configuration: toConfiguration<P>(configuration, parameters) }
 }
 
-// The loop above sets exactly the declared names with values of the declared types, which TypeScript
-// can't follow through a mapped type, so this narrows through a type guard instead of a cast.
-function isConfiguration<P extends ReadonlyArray<WidgetParameter>>(_value: Record<string, unknown>): _value is WidgetConfiguration<P> {
+// Validates every declared parameter against its schema before narrowing to the mapped configuration type.
+function isConfiguration<P extends ReadonlyArray<WidgetParameter>>(
+  value: Record<string, unknown>,
+  parameters: P | undefined,
+): value is WidgetConfiguration<P> {
+  for (const parameter of parameters ?? []) {
+    const entry = value[parameter.name]
+    if (entry === undefined) continue
+    if (parameter.type === 'number') {
+      if (typeof entry !== 'number' || Number.isFinite(entry) === false) return false
+    } else if (parameter.type === 'boolean') {
+      if (typeof entry !== 'boolean') return false
+    } else if (parameter.type === 'enum') {
+      if (typeof entry !== 'string' || parameter.options.some((option) => option.value === entry) === false) return false
+    } else {
+      if (typeof entry !== 'string') return false
+    }
+  }
   return true
 }
 
-function toConfiguration<P extends ReadonlyArray<WidgetParameter>>(value: Record<string, unknown>): WidgetConfiguration<P> {
-  if (isConfiguration<P>(value)) return value
-  throw new Error('Unreachable')
+function toConfiguration<P extends ReadonlyArray<WidgetParameter>>(
+  value: Record<string, unknown>,
+  parameters: P | undefined,
+): WidgetConfiguration<P> {
+  if (isConfiguration<P>(value, parameters)) return value
+  throw new Error('Widget configuration did not match the declared parameter types.')
 }
 
 /** Declares a widget. `nitro-ui prepare` reads the metadata, and the extension's JavaScript serves it. */
@@ -161,11 +181,17 @@ export function defineWidget<T, const P extends ReadonlyArray<WidgetParameter> =
       if (__DEV__ && timeline.entries.length > maxRecommendedEntries) {
         console.warn(`The ${definition.kind} timeline has ${timeline.entries.length} entries. Each one is rendered ahead of time, so keep timelines under ${maxRecommendedEntries} entries and refresh more often instead.`)
       }
-      const entries = timeline.entries.map((entry) => ({
-        date: entry.date.getTime(),
-        view: render(definition.render(entry.data, context)),
-        url: entry.url === undefined ? undefined : absoluteURL(entry.url, `The ${definition.kind} timeline`),
-      }))
+      const entries = timeline.entries.map((entry) => {
+        let url: string | undefined
+        if (entry.url !== undefined) {
+          url = absoluteURL(entry.url, `The ${definition.kind} timeline`)
+        }
+        return {
+          date: entry.date.getTime(),
+          view: render(definition.render(entry.data, context)),
+          url: url,
+        }
+      })
       if (timeline.refresh instanceof Date) {
         return { entries: entries, reloadPolicy: 'after', reloadDate: timeline.refresh.getTime() }
       }

@@ -80,14 +80,19 @@ export function isSameSymbol(source: SymbolSource, other: SymbolSource): boolean
   return false
 }
 
+/** Throws a clear error when a Material Symbol source reaches runtime without bundler replacement. */
+export function throwUnbundledMaterialSymbol(source: MaterialSymbolSource): never {
+  throw new Error(`The build didn't include the Material Symbol "${source.materialSymbol}". Add "nitro-ui-material-symbols/bundler" to bundler.plugins in app.json, write the source as a literal such as { materialSymbol: 'star' }, and rebuild the app.`)
+}
+
 /**
- * Returns the native image for a symbol. Equal sources share one image, so
+ * Returns the native image for an SF Symbol. Equal sources share one image, so
  * re-rendering with a new object for the same symbol keeps the view's image.
- * @throws On Android for an SF Symbol, and for a Material Symbol the build didn't replace.
+ * @throws On Android, or if the source is not an SF Symbol.
  */
-export function loadSymbolImage(source: SymbolSource): Image {
-  if ('materialSymbol' in source) {
-    throw new Error(`The build didn't include the Material Symbol "${source.materialSymbol}". Add "nitro-ui-material-symbols/bundler" to bundler.plugins in app.json, write the source as a literal such as { materialSymbol: 'star' }, and rebuild the app.`)
+export function loadSymbolImage(source: SFSymbolSource): Image {
+  if (typeof source !== 'object' || source === null || !('sfSymbol' in source)) {
+    throw new Error('loadSymbolImage only accepts an SF Symbol source such as { sfSymbol: \'star.fill\' }.')
   }
   const key = sfSymbolKey(source)
   const cached = sfSymbolImages.get(key)

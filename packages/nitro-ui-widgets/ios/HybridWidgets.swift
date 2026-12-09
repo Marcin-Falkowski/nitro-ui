@@ -1,6 +1,6 @@
-import Foundation
-import UIKit
-import WidgetKit
+package import Foundation
+internal import UIKit
+package import WidgetKit
 internal import NitroModules
 
 final class HybridWidgets: HybridWidgetsSpec {
@@ -36,31 +36,49 @@ final class HybridWidgets: HybridWidgetsSpec {
   }
 
   static func preloadImage(key: String, url: String, maxBytes: Double) throws -> any Promise<Void> {
-    guard let source = URL(string: url) else {
-      throw AppGroupError(description: "\(url) is not a valid URL.")
+    guard maxBytes.isFinite, maxBytes > 0 else {
+      throw AppGroupError(description: "maxBytes must be a positive finite number.")
+    }
+    let limit = Int64(min(maxBytes, Double(Int64.max)))
+    guard let source = URL(string: url), let scheme = source.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+      throw AppGroupError(description: "\(url) must be a valid http or https URL.")
     }
     let destination = try AppGroup.imageURL(key)
     let promise: any Promise<Void> = .pending()
-    URLSession.shared.downloadTask(with: source) { location, response, error in
+    Task {
+      let manager = FileManager.default
+      let directory = destination.deletingLastPathComponent()
+      let tempURL = directory.appendingPathComponent(".tmp-\(UUID().uuidString)")
       do {
-        if let error { throw error }
-        guard let location else { throw AppGroupError(description: "Downloading \(url) returned no file.") }
-        if let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) == false {
+        let (bytes, response) = try await URLSession.shared.bytes(from: source)
+        guard let http = response as? HTTPURLResponse else {
+          throw AppGroupError(description: "Downloading \(url) did not return an HTTP response.")
+        }
+        guard (200..<300).contains(http.statusCode) else {
           throw AppGroupError(description: "Downloading \(url) failed with status \(http.statusCode).")
         }
-        let size = try location.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        if Double(size) > maxBytes {
-          throw AppGroupError(description: "The image at \(url) is \(size) bytes, over the limit of \(Int(maxBytes)). Widgets have little memory to decode images.")
+        if response.expectedContentLength > limit {
+          throw AppGroupError(description: "The image at \(url) is \(response.expectedContentLength) bytes, over the limit of \(limit). Widgets have little memory to decode images.")
         }
-        let manager = FileManager.default
-        try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        _ = try? manager.removeItem(at: destination)
-        try manager.moveItem(at: location, to: destination)
+        var data = Data()
+        if response.expectedContentLength > 0 {
+          data.reserveCapacity(Int(min(response.expectedContentLength, limit)))
+        }
+        for try await byte in bytes {
+          if Int64(data.count) >= limit {
+            throw AppGroupError(description: "The image at \(url) is over the limit of \(limit) bytes. Widgets have little memory to decode images.")
+          }
+          data.append(byte)
+        }
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: tempURL, options: .atomic)
+        _ = try manager.replaceItemAt(destination, withItemAt: tempURL)
         promise.resolve()
       } catch {
+        _ = try? manager.removeItem(at: tempURL)
         promise.reject(error: error)
       }
-    }.resume()
+    }
     return promise
   }
 
@@ -158,6 +176,8 @@ package enum AppGroup {
     guard let identifier else {
       throw AppGroupError(description: "Widget data needs an App Group. Set ios.appGroup in app.json, then run nitro-ui prepare and rebuild.")
     }
+    // UserDefaults(suiteName:) returns a non-nil detached store without the entitlement, so check the container too.
+    _ = try containerURL()
     guard let defaults = UserDefaults(suiteName: identifier) else {
       throw AppGroupError(description: "Could not open the App Group \(identifier). Check that both the app and the widget extension have the App Groups capability.")
     }
@@ -176,10 +196,20 @@ package enum AppGroup {
 
   /// Matches the path JavaScript builds for `<Image source={{ key }} />`.
   static func imageURL(_ key: String) throws -> URL {
+    guard !key.isEmpty, key != ".", key != ".." else {
+      throw AppGroupError(description: "Image key \"\(key)\" is not valid.")
+    }
     // The characters `encodeURIComponent` leaves alone.
     let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
-    let name = key.addingPercentEncoding(withAllowedCharacters: unreserved) ?? key
-    return try containerURL().appendingPathComponent("NitroWidgetImages", isDirectory: true).appendingPathComponent(name)
+    guard let name = key.addingPercentEncoding(withAllowedCharacters: unreserved), !name.isEmpty, name != ".", name != "..", name.utf8.count <= 255 else {
+      throw AppGroupError(description: "Image key \"\(key)\" is not valid.")
+    }
+    let directory = try containerURL().appendingPathComponent("NitroWidgetImages", isDirectory: true).standardizedFileURL
+    let url = directory.appendingPathComponent(name).standardizedFileURL
+    guard url.deletingLastPathComponent() == directory else {
+      throw AppGroupError(description: "Image key \"\(key)\" resolves outside NitroWidgetImages.")
+    }
+    return url
   }
 
   static func optionsKey(_ kind: String, _ parameter: String) -> String {
