@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { RendererContext, type RendererContextValue } from './contexts/RendererContext'
 import { RootContext } from './contexts/RootContext'
 import { RootLayoutContext } from './contexts/RootLayoutContext'
@@ -17,10 +17,13 @@ export interface RootProvidersProps {
  * {@linkcode renderRoot} wraps every root in it. Test renderers render their tree in it too.
  */
 export function RootProviders(props: RootProvidersProps): ReactNode {
+  const { renderer } = props
+  // Call through the renderer so a class-based test renderer keeps its `this`.
+  const requestLayout = useCallback(() => renderer.requestLayout(), [renderer])
   return (
     <RendererContext.Provider value={props.renderer}>
       <RootContext.Provider value={props.viewController}>
-        <RootLayoutContext.Provider value={props.renderer.requestLayout}>{props.children}</RootLayoutContext.Provider>
+        <RootLayoutContext.Provider value={requestLayout}>{props.children}</RootLayoutContext.Provider>
       </RootContext.Provider>
     </RendererContext.Provider>
   )
