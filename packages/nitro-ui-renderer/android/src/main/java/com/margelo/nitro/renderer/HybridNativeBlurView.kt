@@ -3,6 +3,7 @@ package com.margelo.nitro.renderer
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Matrix
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -69,6 +70,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
   private var observer: ViewTreeObserver? = null
   private val clip = Path()
   private val bounds = RectF()
+  private val outline = Outline()
   private val preDraw = ViewTreeObserver.OnPreDrawListener {
     prepare()
     true
@@ -266,13 +268,30 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
   private fun clipBackdrop(canvas: Canvas) {
     bounds.set(0f, 0f, width.toFloat(), height.toFloat())
     val state = tag as ViewState
-    if (state.clipsToBounds && state.cornerPixels.any { it > 0f }) {
+    if (state.clipsToBounds && state.cornerPixels.any { it > 0f } && !outlineClips()) {
       clip.rewind()
       clip.addRoundRect(bounds, state.cornerPixels, Path.Direction.CW)
       canvas.clipPath(clip)
     } else {
       canvas.clipRect(bounds)
     }
+  }
+
+  /**
+   * Whether the view's outline already clips everything it draws, the backdrop included. Rounded views with
+   * `overflow: hidden` clip to their outline (see `ViewState.updateClipping`), and HWUI clips a round-rect outline
+   * with an antialiased analytic shape. A `Canvas.clipPath` on top of that costs far more before Android 11, where
+   * it becomes a stencil mask drawn again for every blur view in every frame: Android 8 clips paths with the stencil
+   * buffer, and Android 9 and 10 hand the path to Skia without antialiasing, whose analytic round-rect clip takes
+   * only antialiased shapes. An outline that cannot clip, such as the path that different radii per corner make
+   * before Android 13, leaves the clip path to this view.
+   */
+  private fun outlineClips(): Boolean {
+    if (!clipToOutline) return false
+    val provider = outlineProvider ?: return false
+    outline.setEmpty()
+    provider.getOutline(this, outline)
+    return !outline.isEmpty && outline.canClip()
   }
 
   private fun findSource(): BlurTargetGroup? {
