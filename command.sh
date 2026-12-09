@@ -1,0 +1,1 @@
+export EVIDENCE_DIR=${EVIDENCE_DIR:-/tmp/evidence}; mkdir -p "$EVIDENCE_DIR"; set -o pipefail; cd packages/nitro-ui-cli && bun test ./test/widgetDeps.probe.test.ts --timeout 300000 2>&1 | tee "$EVIDENCE_DIR/probe.log" | grep -E '\[probe\]|\(pass\)|\(fail\)|error|Error|expect|Received|Expected| pass| fail' | head -80
