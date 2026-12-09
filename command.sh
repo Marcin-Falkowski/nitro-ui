@@ -1,0 +1,1 @@
+cd packages/nitro-ui-cli && bun test ./test/addWidgets.test.ts 2>&1 | tee "${EVIDENCE_DIR:-/tmp}/test.log" | tail -60; exit ${PIPESTATUS[0]}
