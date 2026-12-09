@@ -700,11 +700,17 @@ export function widgetsSwiftSource(declarations: WidgetDeclaration[], hasActivit
     legacy.push(`${typeName}Static`)
   }
   // Live Activities need iOS 16.2. The bundle that only runs on iOS 17 includes them directly.
-  const activity = 'NitroLiveActivityWidget(registerModules: NitroUIAppWidgets.registerModules)'
+  const activity = 'NitroLiveActivityWidget()'
   const withActivities = (widgets: string[], guarded: boolean) => {
-    if (hasActivities === false) return widgets.map((widget) => `    ${widget}()`)
-    const line = guarded ? `    if #available(iOS 16.2, *) {\n      ${activity}\n    }` : `    ${activity}`
-    return [...widgets.map((widget) => `    ${widget}()`), line]
+    const entries = widgets.map((widget) => `    ${widget}()`)
+    if (hasActivities === false) return entries
+    let line: string
+    if (guarded) {
+      line = `    if #available(iOS 16.2, *) {\n      ${activity}\n    }`
+    } else {
+      line = `    ${activity}`
+    }
+    return [...entries, line]
   }
   const bundle = (name: string, widgets: string[], header: string, guarded = true) => `${header}struct ${name}: WidgetBundle {
   init() {
@@ -751,9 +757,10 @@ import WidgetKit
 
 ${entry}
 
-/// Lets widget \`Button\`s and \`Toggle\`s run their actions, on iOS 17 and later.
+/// Configures the widget host and lets widget \`Button\`s and \`Toggle\`s run their actions on iOS 17+.
 @MainActor
 private func nitroInstallActions() {
+  NitroWidgetHost.configure(registerModules: NitroUIAppWidgets.registerModules)
   guard #available(iOS 17.0, *) else { return }
   NitroWidgetActions.install(
     registerModules: NitroUIAppWidgets.registerModules,
