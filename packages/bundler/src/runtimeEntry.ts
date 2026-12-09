@@ -9,13 +9,13 @@ const entryId = '\0nitro-ui-entry'
  * before the app bundle runs, so this is only needed for bundles that run on their own, such as Release bundles.
  * An entry that can't resolve the runtime is built as it is.
  */
-export function runtimeFirst(entry: string): { input: string; plugin: Plugin } {
+export function runtimeEntry(entry: string): { input: string; plugin: Plugin } {
   // A relative entry resolves from the working directory, as it does when it is the input itself.
   const entryPath = resolve(entry)
   return {
     input: entryId,
     plugin: {
-      name: 'nitro-ui-runtime-first',
+      name: 'nitro-ui-runtime-entry',
       async resolveId(source, importer, options) {
         if (source === entryId) return entryId
         if (importer !== entryId) return null
