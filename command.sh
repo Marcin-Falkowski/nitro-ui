@@ -1,0 +1,1 @@
+cd apps/example/android && ./gradlew :runtime:testDebugUnitTest --tests '*SplashScreenTest*' --console=plain > "$EVIDENCE_DIR/gradle.log" 2>&1; rc=$?; tail -30 "$EVIDENCE_DIR/gradle.log"; find ../../.. -path '*test-results*SplashScreenTest*.xml' -exec cp {} "$EVIDENCE_DIR/" \; 2>/dev/null; exit $rc
