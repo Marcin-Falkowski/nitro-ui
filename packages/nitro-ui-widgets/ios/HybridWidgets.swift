@@ -1,5 +1,5 @@
-import Foundation
-import WidgetKit
+package import Foundation
+package import WidgetKit
 internal import NitroModules
 
 final class HybridWidgets: HybridWidgetsSpec {
@@ -97,6 +97,8 @@ package enum AppGroup {
     guard let identifier else {
       throw AppGroupError(description: "Widget data needs an App Group. Set ios.appGroup in app.json, then run nitro-ui prepare and rebuild.")
     }
+    // UserDefaults(suiteName:) returns a non-nil detached store without the entitlement, so check the container too.
+    _ = try containerURL()
     guard let defaults = UserDefaults(suiteName: identifier) else {
       throw AppGroupError(description: "Could not open the App Group \(identifier). Check that both the app and the widget extension have the App Groups capability.")
     }

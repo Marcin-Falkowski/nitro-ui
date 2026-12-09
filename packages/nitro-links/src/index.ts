@@ -27,9 +27,9 @@ export const Linking = {
    * removes the listener.
    */
   addURLListener(listener: (url: string) => void): () => void {
+    const wasEmpty = listeners.size === 0
     listeners.add(listener)
-    if (listeners.size === 1) NativeLinking.setOnURL(deliver)
-    else if (lastURL !== undefined) listener(lastURL)
+    if (wasEmpty) NativeLinking.setOnURL(deliver)
     return () => {
       listeners.delete(listener)
       if (listeners.size === 0) NativeLinking.setOnURL(undefined)

@@ -79,6 +79,9 @@ export async function prepareAppGroup(root: string, config: AppConfig): Promise<
   if (appGroup === undefined) return []
   const path = projectFile(root, config)
   const project = await readFile(path, 'utf8')
+  if (/CODE_SIGN_ENTITLEMENTS\s*=/.test(project)) {
+    throw new Error(`The Xcode project already sets CODE_SIGN_ENTITLEMENTS, which would override nitro-ui's generated App Group entitlements. Add "${appGroup}" to com.apple.security.application-groups in your existing entitlements files, or remove CODE_SIGN_ENTITLEMENTS from ${config.ios.project}.`)
+  }
   const directory = join(root, '.nitro/ios')
   for (const target of nativeTargetNames(project)) {
     await writeChanged(join(directory, `${target}.entitlements`), entitlements(appGroup))
@@ -91,19 +94,7 @@ export async function prepareAppGroup(root: string, config: AppConfig): Promise<
   ]
 }
 
-async function addURLScheme(path: string): Promise<void> {
-  let plist: string
-  try {
-    plist = await readFile(path, 'utf8')
-  } catch (error) {
-    if (isMissingFile(error)) return
-    throw error
-  }
-  // Extensions don't receive URLs, and a project that registers its own URL types keeps them.
-  if (plist.includes('<key>NSExtension</key>') || plist.includes('<key>CFBundleURLTypes</key>')) return
-  const end = plist.lastIndexOf('</dict>')
-  if (end === -1) throw new Error(`${path} has no top-level <dict>.`)
-  const entry = `\t<key>CFBundleURLTypes</key>
+const managedURLTypesBlock = `\t<key>CFBundleURLTypes</key>
 \t<array>
 \t\t<dict>
 \t\t\t<key>CFBundleURLSchemes</key>
@@ -113,15 +104,40 @@ async function addURLScheme(path: string): Promise<void> {
 \t\t</dict>
 \t</array>
 `
-  await writeFile(path, `${plist.slice(0, end)}${entry}${plist.slice(end)}`)
+
+async function syncURLScheme(path: string, scheme: string | undefined): Promise<void> {
+  let plist: string
+  try {
+    plist = await readFile(path, 'utf8')
+  } catch (error) {
+    if (isMissingFile(error)) return
+    throw error
+  }
+  // Extensions don't receive URLs.
+  if (plist.includes('<key>NSExtension</key>')) return
+  if (scheme === undefined) {
+    if (plist.includes(managedURLTypesBlock)) {
+      await writeFile(path, plist.replace(managedURLTypesBlock, ''))
+    }
+    return
+  }
+  if (plist.includes('<key>CFBundleURLTypes</key>')) {
+    if (plist.includes('<string>$(NITRO_URL_SCHEME)</string>') === false && plist.includes(`<string>${scheme}</string>`) === false) {
+      console.warn(`Warning: ${path} already defines CFBundleURLTypes without "${scheme}". Add "${scheme}" to CFBundleURLSchemes so iOS routes deep links to the app.`)
+    }
+    return
+  }
+  const end = plist.lastIndexOf('</dict>')
+  if (end === -1) throw new Error(`${path} has no top-level <dict>.`)
+  await writeFile(path, `${plist.slice(0, end)}${managedURLTypesBlock}${plist.slice(end)}`)
 }
 
 /** Registers `scheme` from app.json as the iOS app's URL scheme. */
 export async function prepareURLScheme(root: string, config: AppConfig): Promise<string[]> {
-  if (config.scheme === undefined) return []
   const project = await readFile(projectFile(root, config), 'utf8')
   const projectDirectory = dirname(resolve(root, config.ios.project))
-  for (const file of infoPlistFiles(project)) await addURLScheme(resolve(projectDirectory, file))
+  for (const file of infoPlistFiles(project)) await syncURLScheme(resolve(projectDirectory, file), config.scheme)
+  if (config.scheme === undefined) return []
   return [`NITRO_URL_SCHEME = ${config.scheme}`]
 }
 
@@ -171,10 +187,11 @@ export async function addWidgetExtension(root: string): Promise<void> {
   }
   const templates = resolve(import.meta.dir, '../ios-widgets')
   const patchTemplate = await readFile(join(templates, 'project.pbxproj.patch'), 'utf8')
-  const patch = patchTemplate.replaceAll('__BUNDLE_IDENTIFIER__', appBundleIdentifier(project))
+  const bundleId = appBundleIdentifier(project)
+  const patch = patchTemplate.replaceAll('__BUNDLE_IDENTIFIER__', () => bundleId)
   const projectDirectory = dirname(resolve(root, config.ios.project))
   const projectName = resolve(root, config.ios.project).slice(projectDirectory.length + 1)
-  const relocated = patch.replaceAll('NitroUI.xcodeproj/', `${projectName}/`)
+  const relocated = patch.replaceAll('NitroUI.xcodeproj/', () => `${projectName}/`)
   const child = Bun.spawn(['git', 'apply', '--recount', '-'], { cwd: projectDirectory, stdin: new Blob([relocated]), stderr: 'pipe' })
   const status = await child.exited
   if (status !== 0) {

@@ -8,7 +8,7 @@
 namespace margelo::nitro::storage {
 namespace {
 
-  MMKVStore& openStore(const std::string& id, const std::optional<std::string>& appGroup) {
+  MMKVStore& openStore(const std::string& id, [[maybe_unused]] const std::optional<std::string>& appGroup) {
     if (id.empty()) {
       throw std::invalid_argument("MMKV ID must be a nonempty string.");
     }

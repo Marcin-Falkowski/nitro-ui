@@ -8,7 +8,7 @@ public struct SwiftUITreeView: View {
 
   public init(tree: any HybridSwiftUITreeSpec) {
     self.nodes = tree.nodes
-    self.root = Int(tree.root)
+    self.root = Int(exactly: tree.root) ?? -1
   }
 
   public var body: some View {
@@ -29,7 +29,10 @@ struct SwiftUINodeView: View {
         Text(text.text)
           .font(Font(text.font))
           .strikethrough(text.strikethrough)
-          .lineLimit(text.lineLimit.map { Int($0) })
+          .lineLimit(text.lineLimit.flatMap { value in
+            guard value.isFinite, value >= 0, value <= Double(Int.max) else { return nil }
+            return Int(value)
+          })
           .nitroModifiers(text.modifiers)
       case .third(let date):
         Text(Date(milliseconds: date.date), style: Text.DateStyle(date.dateStyle))
@@ -79,7 +82,7 @@ struct SwiftUINodeView: View {
 
   private func children(_ indices: [Double]) -> some View {
     ForEach(Array(indices.enumerated()), id: \.offset) { _, child in
-      SwiftUINodeView(nodes: nodes, index: Int(child))
+      SwiftUINodeView(nodes: nodes, index: Int(exactly: child) ?? -1)
     }
   }
 
