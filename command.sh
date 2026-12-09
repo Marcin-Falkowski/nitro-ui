@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/nitro-ui-widgets && bun test test/defineWidget.pr.test.ts --reporter=junit --reporter-outfile="$EVIDENCE_DIR/defineWidget.xml" 2>&1 | tee "$EVIDENCE_DIR/bun-test.log" | tail -40; exit ${PIPESTATUS[0]}
