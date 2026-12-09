@@ -1,0 +1,1 @@
+set -o pipefail; cd apps/widgets-example && bun test ./test/focus.test.ts 2>&1 | tee "$EVIDENCE_DIR/focus.log"
