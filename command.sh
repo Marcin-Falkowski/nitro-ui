@@ -1,0 +1,1 @@
+cd packages/bundler && bun test test/androidResources.test.ts > "$EVIDENCE_DIR/test.log" 2>&1; status=$?; grep -E '(✓|✗|\(pass\)|\(fail\)|outputs:|after second|out dir:|error:|Expected|Received| pass| fail|Ran )' "$EVIDENCE_DIR/test.log" | head -80; echo exit $status
