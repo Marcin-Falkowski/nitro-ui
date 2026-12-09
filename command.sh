@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/nitro-ui-renderer; bun test test/text-interaction.test.tsx > "$EVIDENCE_DIR/log.txt" 2>&1; rc=$?; grep -E '^\(pass\)|^\(fail\)|pass$|fail$|Expected|Received|error' "$EVIDENCE_DIR/log.txt" | head -60; echo exit=$rc; exit 0
