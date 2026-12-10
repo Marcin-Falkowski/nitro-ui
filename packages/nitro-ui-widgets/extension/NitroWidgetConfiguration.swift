@@ -121,8 +121,14 @@ struct NitroTimelineProvider: TimelineProvider {
   func placeholder(in context: Context) -> NitroWidgetEntry {
     let widgetContext = WidgetContext(context, configuration: [:])
     if Thread.isMainThread {
-      let tree = MainActor.assumeIsolated { renderPlaceholder(kind: kind, context: widgetContext) }
-      return NitroWidgetEntry(date: .now, content: tree.map { .tree($0) } ?? .placeholder(nil))
+      let content: NitroWidgetEntry.Content = MainActor.assumeIsolated {
+        do {
+          return .tree(try loadPlaceholder(kind: kind, context: widgetContext))
+        } catch {
+          return placeholderFailure(error, kind: kind)
+        }
+      }
+      return NitroWidgetEntry(date: .now, content: content)
     }
     if let tree = PlaceholderCache.shared.tree(kind: kind, family: widgetContext.family) {
       return NitroWidgetEntry(date: .now, content: .tree(tree))
@@ -199,18 +205,35 @@ private func loadTimeline(kind: String, context: WidgetContext, deadline: Durati
 /// Renders the placeholder once per kind and family, and caches it for threads that can't wait for JavaScript.
 @MainActor
 private func renderPlaceholder(kind: String, context: WidgetContext) -> (any HybridSwiftUITreeSpec)? {
-  if let tree = PlaceholderCache.shared.tree(kind: kind, family: context.family) {
-    return tree
-  }
   do {
-    try WidgetHost.shared.loadIfNeeded()
-    let tree = try WidgetProviders.placeholder(kind: kind, context: context)
-    PlaceholderCache.shared.store(tree, kind: kind, family: context.family)
-    return tree
+    return try loadPlaceholder(kind: kind, context: context)
   } catch {
     widgetLogger.error("The \(kind, privacy: .public) placeholder failed to render: \(String(describing: error), privacy: .public)")
     return nil
   }
+}
+
+@MainActor
+private func loadPlaceholder(kind: String, context: WidgetContext) throws -> any HybridSwiftUITreeSpec {
+  if let tree = PlaceholderCache.shared.tree(kind: kind, family: context.family) {
+    return tree
+  }
+  try WidgetHost.shared.loadIfNeeded()
+  let tree = try WidgetProviders.placeholder(kind: kind, context: context)
+  PlaceholderCache.shared.store(tree, kind: kind, family: context.family)
+  return tree
+}
+
+/// Like `failure(_:kind:context:)` for a placeholder that failed: Debug builds show the error,
+/// Release builds show an empty redacted placeholder.
+@MainActor
+private func placeholderFailure(_ error: any Error, kind: String) -> NitroWidgetEntry.Content {
+  widgetLogger.error("The \(kind, privacy: .public) placeholder failed to render: \(String(describing: error), privacy: .public)")
+  #if DEBUG
+  return .error(String(describing: error))
+  #else
+  return .placeholder(nil)
+  #endif
 }
 
 /// Debug builds show the error on the widget. Release builds log it and show the redacted placeholder,
