@@ -1,0 +1,1 @@
+mkdir -p "${EVIDENCE_DIR:-/tmp/evidence}"; bun test ./packages/nitro-ui-cli/test/urlScheme.test.ts ./packages/nitro-ui-widgets/test/urls.test.ts 2>&1 | tee "${EVIDENCE_DIR:-/tmp/evidence}/bun-test.txt"; exit ${PIPESTATUS[0]}
