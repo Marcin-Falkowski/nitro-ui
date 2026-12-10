@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/nitro-ui-widgets && bun test test/defineWidgetURL.test.ts --reporter=junit --reporter-outfile="$EVIDENCE_DIR/junit.xml" > "$EVIDENCE_DIR/bun-test.log" 2>&1; rc=$?; tail -40 "$EVIDENCE_DIR/bun-test.log"; echo "exit=$rc"; exit $rc
