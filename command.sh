@@ -1,0 +1,1 @@
+mkdir -p "${EVIDENCE_DIR:-/tmp/evidence}" && cd packages/nitro-ui-cli && bun test test/androidWidgetsReview.test.ts --timeout 180000 > "${EVIDENCE_DIR:-/tmp/evidence}/bun-test.log" 2>&1; status=$?; tail -80 "${EVIDENCE_DIR:-/tmp/evidence}/bun-test.log"; exit $status

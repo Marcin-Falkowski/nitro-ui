@@ -1,0 +1,1 @@
+bun install --frozen-lockfile --ignore-scripts > "${EVIDENCE_DIR:-/tmp/evidence}/install.log" 2>&1 || (mkdir -p "${EVIDENCE_DIR:-/tmp/evidence}" && bun install --ignore-scripts 2>&1 | tail -30)
