@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; grep -rn "report.py\|needs review\|Still allows" .github/workflows > "$EVIDENCE_DIR/workflow_usage.txt" 2>&1; head -c 1500 "$EVIDENCE_DIR/workflow_usage.txt"; echo; python3 perf_harness/check_report.py; echo "harness exit=$?"
