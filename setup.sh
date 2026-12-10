@@ -1,0 +1,1 @@
+bash insets-probe/setup.sh
