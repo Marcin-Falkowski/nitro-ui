@@ -16,6 +16,10 @@ class HybridAndroidWidgets : HybridAndroidWidgetsSpec() {
   companion object : HybridAndroidWidgetsSpec.Companion {
     @Volatile private var cachedContext: Context? = null
 
+    internal fun initialize(context: Context) {
+      cachedContext = context.applicationContext
+    }
+
     private val context: Context
       get() = cachedContext ?: AndroidHost.context.applicationContext.also { cachedContext = it }
 
@@ -23,6 +27,19 @@ class HybridAndroidWidgets : HybridAndroidWidgetsSpec() {
       NitroWidgetStore.setTimelines(context, kind, json)
       NitroGlanceWidgets.update(context, kind)
     }
+
+    override fun setWidgetTimelines(kind: String, widgetId: Double, json: String) {
+      val id = widgetId.toInt()
+      NitroWidgetStore.setWidgetTimelines(context, kind, id, json)
+      NitroGlanceWidgets.updateWidget(context, kind, id)
+    }
+
+    override fun setParameterOptions(kind: String, parameter: String, json: String) {
+      NitroWidgetStore.setParameterOptions(context, kind, parameter, json)
+    }
+
+    override fun getWidgetConfiguration(kind: String, widgetId: Double): String? =
+      NitroWidgetStore.getWidgetConfiguration(context, kind, widgetId.toInt())
 
     override fun setOnUpdateRequest(listener: Callback<(kind: String) -> Unit>) {
       NitroWidgetStore.setOnUpdateRequest(listener)
@@ -111,7 +128,7 @@ class HybridAndroidWidgets : HybridAndroidWidgetsSpec() {
           val options = manager.getAppWidgetOptions(id)
           val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toDouble()
           val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toDouble()
-          AndroidPlacedWidget(kind, width, height)
+          AndroidPlacedWidget(id.toDouble(), kind, width, height)
         }
       }.toTypedArray()
     }

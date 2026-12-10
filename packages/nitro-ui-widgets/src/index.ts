@@ -204,11 +204,16 @@ export const Widgets = {
   },
   /**
    * Sets the choices of a widget's `dynamic` parameter, such as the user's lists or teams, and reloads
-   * its timelines. Edit Widget lists them in this order, and the first is the default.
+   * its timelines. Edit Widget (iOS) and the widget configuration screen (Android) list them in this order.
    */
   setParameterOptions(kind: string, parameter: string, options: ReadonlyArray<{ value: string; title: string }>): void {
-    if (Platform.OS !== 'ios') return
     const json = JSON.stringify(options.map((option) => ({ value: option.value, title: option.title })))
+    if (Platform.OS === 'android') {
+      AndroidWidgets.setParameterOptions(kind, parameter, json)
+      renderAndroidWidget(kind).catch(logRenderError)
+      return
+    }
+    if (Platform.OS !== 'ios') return
     NativeWidgets.setParameterOptions(kind, parameter, json)
   },
   /**
