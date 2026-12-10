@@ -1,0 +1,1 @@
+set -o pipefail; mkdir -p "$EVIDENCE_DIR"; cd packages/nitro-ui-renderer && bun test --isolate test/window-size.test.tsx 2>&1 | tee "$EVIDENCE_DIR/window-size.log" | tail -n 60; status=$?; bun test --isolate > "$EVIDENCE_DIR/full-suite.log" 2>&1; echo "full suite exit=$?"; tail -n 5 "$EVIDENCE_DIR/full-suite.log"; exit $status
