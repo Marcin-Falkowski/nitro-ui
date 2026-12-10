@@ -3,11 +3,28 @@ internal import NitroModules
 internal import UIKit
 
 final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate {
+  private struct ScrollTarget {
+    enum Phase {
+      case initial
+      case animating
+      case aligning
+      case checkingStability
+    }
+
+    let id: String
+    let alignment: CGFloat
+    let animated: Bool
+    var phase = Phase.initial
+  }
+
   private let flowLayout: UICollectionViewFlowLayout
   private var diffableDataSource: UICollectionViewDiffableDataSource<Int, String>!
   private var anchorId: String?
   private var anchorAlignment: CGFloat = 0
-  private var animatedScrollTarget: (id: String, alignment: CGFloat)?
+  private var scrollTarget: ScrollTarget?
+  private lazy var scrollTouchObserver = ListScrollTouchObserver { [weak self] in
+    self?.scrollTarget = nil
+  }
   private var snapshot: NativeListSnapshot?
   // UIKit can request outgoing identifiers until an animated snapshot finishes.
   private var itemsById: [String: ListItemDescriptor] = [:]
@@ -50,22 +67,22 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
   }
 
   func setAnchorItemId(_ id: String?, alignment: CGFloat) {
+    if id != nil {
+      scrollTarget = nil
+    }
     anchorAlignment = alignment
     anchorId = id
     setNeedsLayout()
   }
 
   func scrollToItemId(_ id: String, alignment: CGFloat, animated: Bool) {
-    guard let offset = alignedOffset(for: id, alignment: alignment) else { return }
+    guard diffableDataSource.indexPath(for: id) != nil else { return }
     anchorId = nil
-    animatedScrollTarget = nil
-    if animated && offset != contentOffset {
-      animatedScrollTarget = (id: id, alignment: alignment)
-      setContentOffset(offset, animated: true)
-    } else {
-      setContentOffset(offset, animated: false)
-      finishScrolling(to: id, alignment: alignment)
+    if scrollTouchObserver.view == nil {
+      addGestureRecognizer(scrollTouchObserver)
     }
+    scrollTarget = ScrollTarget(id: id, alignment: alignment, animated: animated)
+    alignScrollTarget()
   }
 
   func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -75,26 +92,47 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
 
   func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
     anchorId = nil
-    animatedScrollTarget = nil
+    scrollTarget = nil
   }
 
   func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
     anchorId = nil
-    animatedScrollTarget = nil
+    scrollTarget = nil
     return true
   }
 
   func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-    guard let target = animatedScrollTarget else { return }
-    animatedScrollTarget = nil
-    finishScrolling(to: target.id, alignment: target.alignment)
+    guard scrollTarget?.phase == .animating else { return }
+    scrollTarget?.phase = .aligning
+    setNeedsLayout()
   }
 
-  private func finishScrolling(to id: String, alignment: CGFloat) {
-    // Offscreen self-sizing rows can still have estimated frames at the start of the scroll.
-    layoutIfNeeded()
-    if let offset = alignedOffset(for: id, alignment: alignment) {
-      setContentOffset(offset, animated: false)
+  private func alignScrollTarget() {
+    guard var target = scrollTarget, target.phase != .animating else { return }
+    guard let indexPath = diffableDataSource.indexPath(for: target.id) else {
+      scrollTarget = nil
+      return
+    }
+    guard let offset = alignedOffset(for: indexPath, alignment: target.alignment) else { return }
+    if needsAlignment(offset) {
+      // Estimated frames can move while rows are measured. Keep animating an offscreen target
+      // until it is reached, then align it against its measured frame.
+      let animate = target.animated &&
+        (target.phase == .initial || indexPathsForVisibleItems.contains(indexPath) == false)
+      target.phase = animate ? .animating : .aligning
+      scrollTarget = target
+      setContentOffset(offset, animated: animate)
+    } else if hasScheduledLayoutInvalidation {
+      scrollTarget?.phase = .aligning
+    } else if target.phase == .checkingStability {
+      scrollTarget = nil
+    } else {
+      scrollTarget?.phase = .checkingStability
+      // Give invalidations from the newly visible cells another layout pass before releasing the target.
+      DispatchQueue.main.async { [weak self] in
+        guard self?.scrollTarget?.phase == .checkingStability else { return }
+        self?.setNeedsLayout()
+      }
     }
   }
 
@@ -103,15 +141,21 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
   // the cells so the anchor stays aligned through those later size changes.
   override func layoutSubviews() {
     super.layoutSubviews()
-    guard let anchorId, let offset = alignedOffset(for: anchorId, alignment: anchorAlignment) else { return }
-    let difference = isHorizontal ? abs(offset.x - contentOffset.x) : abs(offset.y - contentOffset.y)
-    guard difference >= 1 / traitCollection.displayScale else { return }
-    contentOffset = offset
+    if let anchorId, let indexPath = diffableDataSource.indexPath(for: anchorId),
+       let offset = alignedOffset(for: indexPath, alignment: anchorAlignment), needsAlignment(offset) {
+      contentOffset = offset
+    } else {
+      alignScrollTarget()
+    }
   }
 
-  private func alignedOffset(for id: String, alignment: CGFloat) -> CGPoint? {
+  private func needsAlignment(_ offset: CGPoint) -> Bool {
+    let difference = isHorizontal ? abs(offset.x - contentOffset.x) : abs(offset.y - contentOffset.y)
+    return difference >= 1 / traitCollection.displayScale
+  }
+
+  private func alignedOffset(for indexPath: IndexPath, alignment: CGFloat) -> CGPoint? {
     guard bounds.isEmpty == false,
-          let indexPath = diffableDataSource.indexPath(for: id),
           let attributes = flowLayout.layoutAttributesForItem(at: indexPath) else { return nil }
     let insets = flowLayout.sectionInset
     let extent: CGFloat
@@ -145,7 +189,7 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
 
   func disconnectRenderer() {
     anchorId = nil
-    animatedScrollTarget = nil
+    scrollTarget = nil
     applyGeneration += 1
     cellRenderer = nil
     onApplied = nil
@@ -242,6 +286,12 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
     guard bindingCell !== cell else { return }
     let mainAxisChanged = isHorizontal ? size.width != previousSize.width : size.height != previousSize.height
     guard mainAxisChanged else { return }
+    if LayoutRequests.shared.isRunning {
+      // A native view resized the cell outside a React commit. The row has to get its new size in the commit that
+      // draws the cell's new content. UIKit sizes the cells in its next layout, after this pass.
+      flowLayout.invalidateLayout()
+      return
+    }
     guard hasScheduledLayoutInvalidation == false else { return }
     hasScheduledLayoutInvalidation = true
     // UIKit sizes cells after the React commit updates their bounds.
@@ -307,5 +357,20 @@ final class NativeListCollectionView: UICollectionView, UICollectionViewDelegate
     } catch {
       UIErrorHandler.report(error)
     }
+  }
+}
+
+private final class ListScrollTouchObserver: UIGestureRecognizer {
+  private let onTouch: () -> Void
+
+  init(onTouch: @escaping () -> Void) {
+    self.onTouch = onTouch
+    super.init(target: nil, action: nil)
+    cancelsTouchesInView = false
+  }
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    onTouch()
+    state = .failed
   }
 }

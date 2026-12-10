@@ -15,8 +15,12 @@ import kotlin.math.abs
  * into a `HorizontalScrollView`, this view's only direct child. A drag scrolls along one axis at a time.
  */
 class NitroScrollView(context: Context) : ScrollView(context), GestureHost {
+  private data class ScrollRequest(val x: Int?, val y: Int?, val animated: Boolean)
+
   override var observeTouch: ((MotionEvent) -> Unit)? = null
   private var programmaticScroller: OverScroller? = null
+  private var pendingScroll: ScrollRequest? = null
+  private var applyingScrollOffset = false
 
   /** Called with the content offset in pixels when either axis scrolls. */
   var onContentOffsetChange: ((x: Int, y: Int) -> Unit)? = null
@@ -48,14 +52,23 @@ class NitroScrollView(context: Context) : ScrollView(context), GestureHost {
 
   override fun dispatchTouchEvent(event: MotionEvent): Boolean {
     if (!isEnabled) return false
-    if (event.actionMasked == MotionEvent.ACTION_DOWN) programmaticScroller?.forceFinished(true)
+    if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+      pendingScroll = null
+      programmaticScroller?.forceFinished(true)
+    }
     observeTouch?.invoke(event)
     val handled = super.dispatchTouchEvent(event)
     return handled || observeTouch != null
   }
 
   fun scrollToOffset(x: Int?, y: Int?, animated: Boolean) {
-    val content = horizontal.getChildAt(0) ?: return
+    val content = horizontal.getChildAt(0)
+    if (content == null || !content.isLaidOut || width == 0 || height == 0 ||
+        horizontal.width == 0 || horizontal.height < content.height) {
+      pendingScroll = ScrollRequest(x, y, animated)
+      return
+    }
+    pendingScroll = null
     val maxX = (content.width - horizontal.width + horizontal.paddingLeft + horizontal.paddingRight).coerceAtLeast(0)
     val maxY = (horizontal.height - height + paddingTop + paddingBottom).coerceAtLeast(0)
     val startX = horizontal.scrollX
@@ -63,6 +76,7 @@ class NitroScrollView(context: Context) : ScrollView(context), GestureHost {
     val targetX = x?.coerceIn(0, maxX) ?: startX
     val targetY = y?.coerceIn(0, maxY) ?: startY
     programmaticScroller?.forceFinished(true)
+    stopNativeFlings()
     if (targetX == startX && targetY == startY) return
     if (!animated) {
       applyScrollOffset(targetX, targetY)
@@ -74,9 +88,31 @@ class NitroScrollView(context: Context) : ScrollView(context), GestureHost {
     postInvalidateOnAnimation()
   }
 
+  private fun stopNativeFlings() {
+    // Let each zero-velocity fling finish at its current position before writing the new offset.
+    fling(0)
+    super.computeScroll()
+    horizontal.fling(0)
+    horizontal.computeScroll()
+  }
+
   private fun applyScrollOffset(x: Int, y: Int) {
-    horizontal.scrollTo(x, 0)
-    scrollTo(0, y)
+    val previousX = horizontal.scrollX
+    val previousY = scrollY
+    applyingScrollOffset = true
+    try {
+      horizontal.scrollTo(x, 0)
+      scrollTo(0, y)
+    } finally {
+      applyingScrollOffset = false
+    }
+    if (previousX != horizontal.scrollX || previousY != scrollY) reportContentOffset()
+  }
+
+  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+    super.onLayout(changed, l, t, r, b)
+    val request = pendingScroll ?: return
+    scrollToOffset(request.x, request.y, request.animated)
   }
 
   override fun computeScroll() {
@@ -90,6 +126,7 @@ class NitroScrollView(context: Context) : ScrollView(context), GestureHost {
   }
 
   override fun onDetachedFromWindow() {
+    pendingScroll = null
     programmaticScroller?.forceFinished(true)
     super.onDetachedFromWindow()
   }
@@ -125,6 +162,7 @@ class NitroScrollView(context: Context) : ScrollView(context), GestureHost {
 
   // The horizontal offset lives on the content scroller, the vertical one on this view.
   private fun reportContentOffset() {
+    if (applyingScrollOffset) return
     onContentOffsetChange?.invoke(horizontal.scrollX, scrollY)
   }
 

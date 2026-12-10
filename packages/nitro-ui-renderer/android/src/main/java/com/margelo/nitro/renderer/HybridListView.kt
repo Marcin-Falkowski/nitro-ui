@@ -40,6 +40,7 @@ class HybridListView private constructor(
   private var anchorAlignment = 0.0
   private var anchorPosition = RecyclerView.NO_POSITION
   private var pendingScroll: ScrollRequest? = null
+  private var animatedScroll: AnimatedScroll? = null
   private var pendingSnapshot: PendingSnapshot? = null
   private var snapshotCompletion: Callback<() -> Unit>? = null
   private var snapshotGeneration = 0L
@@ -62,6 +63,7 @@ class HybridListView private constructor(
     recyclerView.layoutManager = layoutManager
     recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
       override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+        if (newState != RecyclerView.SCROLL_STATE_SETTLING) animatedScroll = null
         if (newState == RecyclerView.SCROLL_STATE_IDLE) return
         anchorId = null
         anchorPosition = RecyclerView.NO_POSITION
@@ -266,12 +268,21 @@ class HybridListView private constructor(
     }
   }
 
-  private fun smoothScrollToItem(position: Int, alignment: Double) {
+  private fun smoothScrollToItem(position: Int, request: ScrollRequest) {
+    val target = AnimatedScroll(request, position)
     val scroller = object : LinearSmoothScroller(recyclerView.context) {
       override fun calculateDtToFit(
         viewStart: Int, viewEnd: Int, boxStart: Int, boxEnd: Int, snapPreference: Int,
-      ): Int = -distanceToAlignment(viewStart, viewEnd, boxStart, boxEnd, alignment)
+      ): Int = -distanceToAlignment(viewStart, viewEnd, boxStart, boxEnd, request.alignment)
+
+      override fun onStop() {
+        super.onStop()
+        if (animatedScroll === target && recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE) {
+          animatedScroll = null
+        }
+      }
     }
+    animatedScroll = target
     scroller.targetPosition = position
     layoutManager.startSmoothScroll(scroller)
   }
@@ -308,6 +319,7 @@ class HybridListView private constructor(
     snapshotCompletion = null
     cellRenderer = null
     pendingScroll = null
+    animatedScroll = null
     anchorId = null
     anchorPosition = RecyclerView.NO_POSITION
     needsClearDataSource = true
@@ -393,7 +405,7 @@ class HybridListView private constructor(
       // Take in what the layout moved before aligning a row, which scrolls from there.
       updateScrollOffset(0, 0)
       if (request != null && targetPosition != RecyclerView.NO_POSITION) {
-        if (request.animated) smoothScrollToItem(targetPosition, request.alignment)
+        if (request.animated) smoothScrollToItem(targetPosition, request)
         else positionMeasuredItem(targetPosition, request.alignment)
       } else if (hasViewport && anchorPosition != RecyclerView.NO_POSITION) {
         positionMeasuredItem(anchorPosition, anchorAlignment)
@@ -434,6 +446,13 @@ class HybridListView private constructor(
       val stableId = previousItem?.stableId ?: nextItemId++
       val viewType = viewTypes.getOrPut(descriptor.type) { viewTypes.size }
       CellItem(descriptor, stableId, viewType)
+    }
+    val scroll = animatedScroll
+    if (scroll != null && next.getOrNull(scroll.position)?.descriptor?.id != scroll.request.id) {
+      // LinearSmoothScroller follows a position. Resolve the same ID in the new snapshot.
+      animatedScroll = null
+      recyclerView.stopScroll()
+      if (pendingScroll == null) pendingScroll = scroll.request
     }
     val difference = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
       override fun getOldListSize(): Int = previous.size
@@ -555,6 +574,7 @@ class HybridListView private constructor(
   )
 
   private data class ScrollRequest(val id: String, val alignment: Double, val animated: Boolean)
+  private data class AnimatedScroll(val request: ScrollRequest, val position: Int)
 
   private class CellHolder(
     view: CellView,

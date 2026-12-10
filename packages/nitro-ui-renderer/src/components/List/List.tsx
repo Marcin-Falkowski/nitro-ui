@@ -1,8 +1,7 @@
-import { useCallback, useContext, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from 'react'
+import { useCallback, useContext, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { useOnScroll } from '../../hooks/useOnScroll'
 import type { ScrollEvent } from '../../specs/ScrollEvent'
 import { RendererContext } from '../../contexts/RendererContext'
-import { RootLayoutContext } from '../../contexts/RootLayoutContext'
 import type { RefreshControl } from '../RefreshControl'
 import type { EdgeInsets } from '../../specs/EdgeInsets'
 import type { ListItemDescriptor, ListView } from '../../specs/ListView.nitro'
@@ -16,7 +15,6 @@ type CellSlot<Types> = {
   entry: ListDataSourceEntry<Types>
   index: number
   container: ReactRoot
-  requestLayout: () => void
 }
 
 /** Renderers for {@linkcode List}. Component state belongs to the recycled cell. */
@@ -118,6 +116,7 @@ function ListInstance<Types>(props: ListProps<Types>) {
   'use no memo'
   const { dataSource, renderers, anchorItem, horizontal = false, onScroll, layout, ref, ...viewProps } = props
   const listRef = useOnScroll<ListView>(onScroll)
+  const requestScroll = useRef<ListView['scrollToItemId'] | null>(null)
   const contextRenderer = useContext(RendererContext)
   if (contextRenderer === undefined) {
     throw new Error('List must be used inside a NitroUI root.')
@@ -139,14 +138,22 @@ function ListInstance<Types>(props: ListProps<Types>) {
     let applying = false
     let appliedEntries: readonly ListDataSourceEntry<Types>[] | undefined
     let pending: ListDataSourceSnapshot<Types> | undefined
+    let receivedRevision = 0
+    let appliedRevision = 0
+    let pendingScroll: { revision: number; id: string; alignment: number; animated: boolean } | undefined
     // Payloads from an equivalent replacement that native never received.
     let refreshedEntries: readonly ListDataSourceEntry<Types>[] | undefined
 
-    function apply(snapshot: ListDataSourceSnapshot<Types>) {
-      if (applying) {
-        pending = snapshot
-        return
+    function finishRevision(revision: number) {
+      appliedRevision = revision
+      if (pendingScroll !== undefined && pendingScroll.revision <= appliedRevision) {
+        const { id, alignment, animated } = pendingScroll
+        pendingScroll = undefined
+        list.scrollToItemId(id, alignment, animated)
       }
+    }
+
+    function apply(snapshot: ListDataSourceSnapshot<Types>, revision: number) {
       const previous = appliedEntries
       const incoming = snapshot.entries
       if (previous !== undefined && previous.length === incoming.length) {
@@ -165,6 +172,7 @@ function ListInstance<Types>(props: ListProps<Types>) {
           // reads the new payloads by index for cells that bind later.
           appliedEntries = snapshot.entries
           refreshedEntries = snapshot.entries
+          finishRevision(revision)
           return
         }
       }
@@ -222,7 +230,6 @@ function ListInstance<Types>(props: ListProps<Types>) {
               entry: entry,
               index: index,
               container: container,
-              requestLayout: () => renderer.requestPortalLayout(container),
             }
             slots.set(cellId, slot)
           } else {
@@ -262,22 +269,41 @@ function ListInstance<Types>(props: ListProps<Types>) {
           setRevision((revision) => revision + 1)
         }
         applying = false
+        finishRevision(revision)
         const next = pending
         pending = undefined
         if (next !== undefined) {
-          apply(next)
+          apply(next, receivedRevision)
         }
       })
     }
 
-    const unsubscribe = dataSource.subscribe(apply)
-    const snapshot = dataSource.getSnapshot()
-    apply(snapshot)
+    function receive(snapshot: ListDataSourceSnapshot<Types>) {
+      receivedRevision += 1
+      if (applying) {
+        pending = snapshot
+      } else {
+        apply(snapshot, receivedRevision)
+      }
+    }
+
+    requestScroll.current = (id, alignment, animated) => {
+      if (appliedRevision === receivedRevision) {
+        list.scrollToItemId(id, alignment, animated)
+      } else {
+        // A newer command supersedes any scroll waiting for native to receive its rows.
+        pendingScroll = { revision: receivedRevision, id: id, alignment: alignment, animated: animated }
+      }
+    }
+    const unsubscribe = dataSource.subscribe(receive)
+    receive(dataSource.getSnapshot())
     return () => {
       listRef.current = null
+      requestScroll.current = null
       connected = false
       unsubscribe()
       pending = undefined
+      pendingScroll = undefined
       list.clearRefreshControl()
       list.clearDataSource()
       slots.clear()
@@ -287,17 +313,13 @@ function ListInstance<Types>(props: ListProps<Types>) {
   useImperativeHandle(ref, (): ListRef<Types> => ({
     scrollToItem({ type, key, alignment = 0, animated = false }) {
       validateListAlignment(alignment)
-      listRef.current?.scrollToItemId(listItemId(type, key), alignment, animated)
+      requestScroll.current?.(listItemId(type, key), alignment, animated)
     },
-  }), [listRef])
+  }), [])
 
   const portals: ReactNode[] = []
   for (const slot of slots.values()) {
-    const content = (
-      <RootLayoutContext.Provider value={slot.requestLayout}>
-        <ListCell entry={slot.entry} index={slot.index} renderers={renderers} />
-      </RootLayoutContext.Provider>
-    )
+    const content = <ListCell entry={slot.entry} index={slot.index} renderers={renderers} />
     const key = slot.id.toString()
     const portal = renderer.createPortal(content, slot.container, key)
     portals.push(portal)
