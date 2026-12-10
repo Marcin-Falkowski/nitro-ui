@@ -2,6 +2,7 @@ import { ThreadBenchmark } from '@callstack/nitro-performance-analytics'
 import { it } from 'nitro-ui-harness'
 import { post } from '../workloads'
 import { prepareAndroidViewLayout } from './androidViewLayout'
+import { prepareBottomTabBarHeight } from './bottomTabBarHeight'
 import { prepareBoxShadowMount } from './boxShadowMount'
 import { prepareImageCacheRebind } from './imageCache'
 import { prepareScroll, prepareSelfSizingInput, prepareTextInput } from './interactions'
@@ -26,6 +27,7 @@ export function registerSuite(nonce: string) {
     ['scroll-view-content-update', () => prepareScrollViewContentUpdate(async (contentHeight) => {
       await post('/verify-scroll-content', { nonce: nonce, height: contentHeight })
     })],
+    ['bottom-tab-bar-height', prepareBottomTabBarHeight],
   ] as const
   for (const [name, prepare] of measuredScenarios) {
     it(name, async () => {
