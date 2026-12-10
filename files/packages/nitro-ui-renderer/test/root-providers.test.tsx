@@ -1,0 +1,67 @@
+import { expect, mock, test } from 'bun:test'
+import { FakeView, Text, mount, texts } from './listHarness'
+
+class FakeTextInput extends FakeView {
+  placeholder?: string
+  constructor() { super('textinput') }
+  setText(value: string) { this.text = value }
+  addOnTextChangedListener(_cb: unknown) { return { remove() {} } }
+  addOnSelectionChangedListener(_cb: unknown) { return { remove() {} } }
+  setOnBeforeTextChange(_cb: unknown) {}
+}
+const inputs: FakeTextInput[] = []
+mock.module('../src/hybrids', () => ({
+  Application: {
+    createView: () => new FakeView('view'),
+    createTextInput: (_multiline: boolean) => { const v = new FakeTextInput(); inputs.push(v); return v },
+  },
+  Label: class extends FakeView { constructor() { super('text') } },
+}))
+const { RootProviders } = await import('../src/testing')
+const { useSafeAreaInsets } = await import('../src/hooks/useSafeAreaInsets')
+const { TextInput } = await import('../src/components/TextInput/TextInput')
+
+function Insets() {
+  const i = useSafeAreaInsets()
+  return <Text>{`${i.top},${i.right},${i.bottom},${i.left}`}</Text>
+}
+
+function quietly(fn: () => void): unknown {
+  const orig = console.error
+  console.error = () => {}
+  try { fn(); return undefined } catch (e) { return e } finally { console.error = orig }
+}
+
+test('useSafeAreaInsets without viewController throws the missing-root error', () => {
+  const app = mount()
+  const caught = quietly(() => app.render(<Insets />))
+  console.log('RESULT no-vc error:', caught instanceof Error ? caught.message : String(caught))
+  expect(caught).toBeInstanceOf(Error)
+  expect((caught as Error).message).toContain('NitroUI root created by renderRoot()')
+})
+
+test('useSafeAreaInsets reads the viewController passed to RootProviders', () => {
+  const app = mount()
+  let subscribed = 0
+  const vc = {
+    view: { safeAreaInsets: { top: 11, right: 2, bottom: 33, left: 4 } },
+    addOnSafeAreaInsetsChangedListener: (_cb: () => void) => { subscribed += 1; return { remove() {} } },
+  }
+  const caught = quietly(() => app.render(
+    <RootProviders renderer={app.renderer} viewController={vc as never}><Insets /></RootProviders>,
+  ))
+  const out = texts(app.root)
+  console.log('RESULT with-vc output:', JSON.stringify(out), 'subscribed:', subscribed, 'caught:', caught instanceof Error ? caught.message : String(caught))
+  expect(caught).toBeUndefined()
+  expect(out).toEqual(['11,2,33,4'])
+  expect(subscribed).toBe(1)
+  app.unmount()
+})
+
+test('PR claim: TextInput through RootProviders alone throws its missing-root error', () => {
+  inputs.length = 0
+  const app = mount()
+  const caught = quietly(() => app.render(<TextInput defaultValue='hi' placeholder='p' />))
+  console.log('RESULT textinput caught:', caught instanceof Error ? caught.message : String(caught), '| native inputs created:', inputs.length, '| root texts:', JSON.stringify(texts(app.root)))
+  expect(caught).toBeInstanceOf(Error)
+})
