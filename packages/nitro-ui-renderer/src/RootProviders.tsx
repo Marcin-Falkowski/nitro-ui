@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { RendererContext, type RendererContextValue } from './contexts/RendererContext'
-import { RootContext } from './contexts/RootContext'
-import type { ViewController } from './specs/ViewController.nitro'
+import { RootContext, type RootViewController } from './contexts/RootContext'
 
 export interface RootProvidersProps {
   /** The renderer that owns this React root and its portals. */
@@ -10,7 +9,7 @@ export interface RootProvidersProps {
    * The view controller hosting this React root.
    * Leave it out when the tree doesn't read the view controller, for example through `useSafeAreaInsets`.
    */
-  viewController?: ViewController
+  viewController?: RootViewController
   children: ReactNode
 }
 
