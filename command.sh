@@ -1,0 +1,1 @@
+cd apps/widgets-example && if [ ! -f widgets/focus.ts ]; then echo 'BASE: widgets/focus.ts does not exist; base App.tsx cycles index 0 -> 1 on first tap'; exit 0; fi; bun test widgets/focus.probe.test.ts 2>&1 | tee "$EVIDENCE_DIR/focus-test.log"; exit ${PIPESTATUS[0]}
