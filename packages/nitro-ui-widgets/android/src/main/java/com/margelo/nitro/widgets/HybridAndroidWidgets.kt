@@ -152,6 +152,55 @@ class HybridAndroidWidgets : HybridAndroidWidgetsSpec() {
       }
     )
 
+    override fun setControlState(kind: String, json: String) {
+      NitroWidgetStore.setControlState(context, kind, json)
+      NitroTileServices.requestUpdate(context, kind)
+    }
+
+    override fun setOnControlRequest(listener: Callback<(kind: String) -> Unit>) {
+      NitroWidgetStore.setOnControlRequest(listener)
+    }
+
+    override fun setOnControlPerform(listener: Callback<(json: String) -> Unit>) {
+      val queued = NitroWidgetStore.setOnControlPerformAndDrain(context, listener)
+      for (event in queued) {
+        runCatching { listener(event) }
+      }
+    }
+
+    override fun areLiveActivitiesEnabled(): Boolean = NitroLiveUpdateManager.areEnabled(context)
+
+    override fun startLiveActivity(
+      kind: String,
+      title: String,
+      subtitle: String,
+      progress: Double,
+      maxProgress: Double,
+      accentColor: String?,
+      url: String?,
+      attributesJson: String,
+      stateJson: String,
+    ): String = NitroLiveUpdateManager.start(context, kind, title, subtitle, progress, maxProgress, accentColor, url, attributesJson, stateJson)
+
+    override fun updateLiveActivity(
+      id: String,
+      title: String,
+      subtitle: String,
+      progress: Double,
+      maxProgress: Double,
+      stateJson: String,
+      alertTitle: String?,
+      alertBody: String?,
+    ) {
+      NitroLiveUpdateManager.update(context, id, title, subtitle, progress, maxProgress, stateJson, alertTitle, alertBody)
+    }
+
+    override fun endLiveActivity(id: String, stateJson: String?, immediate: Boolean) {
+      NitroLiveUpdateManager.end(context, id, stateJson, immediate)
+    }
+
+    override fun listLiveActivities(): Array<AndroidLiveActivityRecord> = NitroLiveUpdateManager.list(context)
+
     private fun imagesDirectory(context: Context) = File(context.filesDir, "NitroWidgetImages")
 
     // Matches encodeURIComponent, which the JavaScript side uses for the same file name.
