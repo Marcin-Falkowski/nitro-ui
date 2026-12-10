@@ -1,0 +1,1 @@
+cd packages/nitro-ui-cli && bun test src/widgetsExtension.test.ts --timeout 180000 --reporter=junit --reporter-outfile="$EVIDENCE_DIR/junit.xml" > "$EVIDENCE_DIR/test.log" 2>&1; code=$?; grep -E '^\[|\(pass\)|\(fail\)|error:|Expected|Received| pass| fail' "$EVIDENCE_DIR/test.log" | head -80; exit $code
