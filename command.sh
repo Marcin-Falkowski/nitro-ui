@@ -1,0 +1,1 @@
+set -o pipefail; mkdir -p "$EVIDENCE_DIR"; git --version; cd packages/nitro-ui-cli && bun test test/addWidgets.test.ts 2>&1 | tee "$EVIDENCE_DIR/addWidgets-test.log"

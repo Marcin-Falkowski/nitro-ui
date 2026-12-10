@@ -1,0 +1,1 @@
+bun install --ignore-scripts > /tmp/install.log 2>&1 || (tail -40 /tmp/install.log; exit 1)
