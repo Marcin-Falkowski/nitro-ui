@@ -1,10 +1,10 @@
 import { createSwiftUITree, type SwiftUITree } from 'nitro-ui-swiftui'
-import type { WidgetColor } from './components'
+import type { WidgetColor, WidgetGradient } from './components'
 import type {} from 'nitro-ui-runtime/headless'
 import type { JSXElement } from './jsx-runtime'
 import { decodeAction } from './actions'
 import { absoluteURL } from './urls'
-import type { WidgetContext, WidgetFamily, WidgetTimeline } from './specs/WidgetProvider.nitro'
+import type { WidgetContext, WidgetEntryRelevance, WidgetFamily, WidgetTimeline } from './specs/WidgetProvider.nitro'
 
 export interface TimelineEntry<T> {
   date: Date
@@ -14,6 +14,8 @@ export interface TimelineEntry<T> {
    * or a path such as `/events/42` when app.json sets `scheme`. Without one, a tap opens the app.
    */
   url?: string
+  /** Hints to Smart Stacks how relevant this entry is and for how long (in seconds). */
+  relevance?: WidgetEntryRelevance
 }
 
 export interface Timeline<T> {
@@ -39,7 +41,10 @@ export type WidgetParameter<Name extends string = string> =
   | (ParameterBase<Name> & { type: 'string'; default?: string })
   | (ParameterBase<Name> & { type: 'number'; default?: number })
   | (ParameterBase<Name> & { type: 'boolean'; default?: boolean })
+  | (ParameterBase<Name> & { type: 'date'; default?: string })
+  | (ParameterBase<Name> & { type: 'url'; default?: string })
   | (ParameterBase<Name> & { type: 'enum'; options: ReadonlyArray<{ value: string; title: LocalizedString }>; default?: string })
+  | (ParameterBase<Name> & { type: 'enumArray'; options: ReadonlyArray<{ value: string; title: LocalizedString }>; default?: ReadonlyArray<string> })
   /** Choices the app sets at run time with `Widgets.setParameterOptions`. */
   | (ParameterBase<Name> & { type: 'dynamic' })
 
@@ -47,13 +52,25 @@ type ParameterValue<P> = P extends { type: 'number' }
   ? number
   : P extends { type: 'boolean' }
     ? boolean
-    : P extends { type: 'enum'; options: ReadonlyArray<{ value: infer V }> }
-      ? V
-      : string
+    : P extends { type: 'date' }
+      ? Date
+      : P extends { type: 'enum'; options: ReadonlyArray<{ value: infer V }> }
+        ? V
+        : P extends { type: 'enumArray'; options: ReadonlyArray<{ value: infer V }> }
+          ? ReadonlyArray<V>
+          : string
 
 /** The values of a widget's parameters. A parameter without a default may be unset. */
 export type WidgetConfiguration<P extends ReadonlyArray<WidgetParameter>> = {
-  [Parameter in P[number] as Parameter['name']]: Parameter extends { default: string | number | boolean } ? ParameterValue<Parameter> : ParameterValue<Parameter> | undefined
+  [Parameter in P[number] as Parameter['name']]: Parameter extends { default: string | number | boolean | ReadonlyArray<string> }
+    ? ParameterValue<Parameter>
+    : ParameterValue<Parameter> | undefined
+}
+
+/** A suggested configuration shown in the iOS 17+ Smart Stack recommendation picker. */
+export interface WidgetRecommendation {
+  description: LocalizedString
+  configuration: Readonly<Record<string, string | number | boolean | ReadonlyArray<string>>>
 }
 
 /** The context a widget renders in, with its configuration typed from its parameters. */
@@ -68,8 +85,18 @@ export interface WidgetDefinition<T, P extends ReadonlyArray<WidgetParameter> = 
   description: LocalizedString
   families: ReadonlyArray<WidgetFamily>
   background?: WidgetColor
+  /** Gradient container background rendered behind the widget content. */
+  backgroundGradient?: WidgetGradient
+  /** Opts out of default WidgetKit content margins on iOS 17+ for full-bleed layouts. */
+  contentMarginsDisabled?: boolean
+  /** Set `false` to keep the container background in StandBy and tinted/vibrant contexts (iOS 17+). */
+  containerBackgroundRemovable?: boolean
+  /** Enables iOS 26+ WidgetKit push token updates for this widget. */
+  push?: boolean
   /** Settings the user edits with Edit Widget, on iOS 17 and later. Earlier versions use the defaults. */
   parameters?: P
+  /** Pre-configured suggestions shown by iOS 17+ Smart Stacks. */
+  recommendations?: ReadonlyArray<WidgetRecommendation>
   /** Data for the redacted placeholder and the gallery. Must not need I/O. */
   placeholder: T
   timeline(context: WidgetRenderContext<P>): Timeline<T> | Promise<Timeline<T>>
@@ -91,6 +118,10 @@ export interface Widget {
   description: LocalizedString
   families: ReadonlyArray<WidgetFamily>
   background: WidgetColor | undefined
+  backgroundGradient: WidgetGradient | undefined
+  contentMarginsDisabled: boolean
+  containerBackgroundRemovable: boolean
+  parameters: ReadonlyArray<WidgetParameter>
   placeholder(context: WidgetContext): SwiftUITree
   timeline(context: WidgetContext): Promise<WidgetTimeline>
   /** The timeline as elements, before a platform turns them into native views. Android renders these. */
@@ -103,7 +134,7 @@ export interface Widget {
 
 /** A timeline whose entries are still elements. */
 export interface DescribedTimeline {
-  entries: Array<{ date: number; element: JSXElement; url: string | undefined }>
+  entries: Array<{ date: number; element: JSXElement; url: string | undefined; relevance: WidgetEntryRelevance | undefined }>
   reloadPolicy: WidgetTimeline['reloadPolicy']
   reloadDate: number | undefined
 }
@@ -114,8 +145,42 @@ function render(element: JSXElement): SwiftUITree {
 
 const maxRecommendedEntries = 30
 
-function parameterValue(parameter: WidgetParameter, raw: string | undefined): string | number | boolean | undefined {
+function parseDateValue(raw: string | undefined): Date | undefined {
+  if (raw === undefined || raw.trim() === '') return undefined
+  const parsed = new Date(raw)
+  if (Number.isNaN(parsed.getTime())) return undefined
+  return parsed
+}
+
+function parseEnumArray(raw: string | undefined, valid: ReadonlyArray<{ value: string }>): ReadonlyArray<string> | undefined {
+  if (raw === undefined || raw.trim() === '') return undefined
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return undefined
+  }
+  if (Array.isArray(parsed) === false) return undefined
+  const allowed = new Set(valid.map((option) => option.value))
+  const items: string[] = []
+  for (const item of parsed) {
+    if (typeof item === 'string' && allowed.has(item)) items.push(item)
+  }
+  return items
+}
+
+function parameterValue(parameter: WidgetParameter, raw: string | undefined): string | number | boolean | Date | ReadonlyArray<string> | undefined {
   if (parameter.type === 'dynamic') return raw
+  if (parameter.type === 'date') {
+    const parsed = parseDateValue(raw)
+    if (parsed !== undefined) return parsed
+    return parseDateValue(parameter.default)
+  }
+  if (parameter.type === 'enumArray') {
+    const parsed = parseEnumArray(raw, parameter.options)
+    if (parsed !== undefined) return parsed
+    return parameter.default
+  }
   if (raw === undefined) return parameter.default
   if (parameter.type === 'number') {
     if (raw.trim() === '') return parameter.default
@@ -130,11 +195,18 @@ function parameterValue(parameter: WidgetParameter, raw: string | undefined): st
 
 /** Converts the strings WidgetKit passes into the declared types, filling in defaults. */
 function configure<P extends ReadonlyArray<WidgetParameter>>(parameters: P | undefined, context: WidgetContext): WidgetRenderContext<P> {
-  const configuration: Record<string, string | number | boolean | undefined> = {}
+  const configuration: Record<string, string | number | boolean | Date | ReadonlyArray<string> | undefined> = {}
   for (const parameter of parameters ?? []) {
     configuration[parameter.name] = parameterValue(parameter, context.configuration[parameter.name])
   }
-  return { family: context.family, size: context.size, isPreview: context.isPreview, configuration: toConfiguration<P>(configuration, parameters) }
+  return {
+    family: context.family,
+    size: context.size,
+    isPreview: context.isPreview,
+    colorScheme: context.colorScheme,
+    locale: context.locale,
+    configuration: toConfiguration<P>(configuration, parameters),
+  }
 }
 
 // Validates every declared parameter against its schema before narrowing to the mapped configuration type.
@@ -149,8 +221,16 @@ function isConfiguration<P extends ReadonlyArray<WidgetParameter>>(
       if (typeof entry !== 'number' || Number.isFinite(entry) === false) return false
     } else if (parameter.type === 'boolean') {
       if (typeof entry !== 'boolean') return false
+    } else if (parameter.type === 'date') {
+      if ((entry instanceof Date) === false || Number.isNaN(entry.getTime())) return false
     } else if (parameter.type === 'enum') {
       if (typeof entry !== 'string' || parameter.options.some((option) => option.value === entry) === false) return false
+    } else if (parameter.type === 'enumArray') {
+      if (Array.isArray(entry) === false) return false
+      const allowed = new Set(parameter.options.map((option) => option.value))
+      for (const item of entry) {
+        if (typeof item !== 'string' || allowed.has(item) === false) return false
+      }
     } else {
       if (typeof entry !== 'string') return false
     }
@@ -174,6 +254,10 @@ export function defineWidget<T, const P extends ReadonlyArray<WidgetParameter> =
     description: definition.description,
     families: definition.families,
     background: definition.background,
+    backgroundGradient: definition.backgroundGradient,
+    contentMarginsDisabled: definition.contentMarginsDisabled ?? false,
+    containerBackgroundRemovable: definition.containerBackgroundRemovable ?? true,
+    parameters: definition.parameters ?? [],
     async perform(json, value) {
       const action = decodeAction(json)
       const handler = definition.actions?.[action.name]
@@ -203,6 +287,7 @@ export function defineWidget<T, const P extends ReadonlyArray<WidgetParameter> =
           date: entry.date.getTime(),
           element: definition.render(entry.data, context),
           url: url,
+          relevance: entry.relevance,
         }
       })
       if (timeline.refresh instanceof Date) {
@@ -212,7 +297,12 @@ export function defineWidget<T, const P extends ReadonlyArray<WidgetParameter> =
     },
     async timeline(widgetContext) {
       const described = await this.describe(widgetContext)
-      const entries = described.entries.map((entry) => ({ date: entry.date, view: render(entry.element), url: entry.url }))
+      const entries = described.entries.map((entry) => ({
+        date: entry.date,
+        view: render(entry.element),
+        url: entry.url,
+        relevance: entry.relevance,
+      }))
       return { entries: entries, reloadPolicy: described.reloadPolicy, reloadDate: described.reloadDate }
     },
   }
