@@ -1,0 +1,1 @@
+cd evidence_harness && (bun server.ts > "$EVIDENCE_DIR/server.log" 2>&1 &) && sleep 2 && curl -s http://127.0.0.1:8787/ && echo && ./harness 2>&1 | tee "$EVIDENCE_DIR/harness.log"; status=${PIPESTATUS[0]}; pkill -f 'bun server.ts'; exit $status

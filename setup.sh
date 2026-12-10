@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd evidence_harness && swiftc -O main.swift -o harness 2>&1 | tail -20
