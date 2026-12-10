@@ -7,10 +7,10 @@ import com.margelo.nitroui.runtime.NitroActivityInitializer
 object LinksModule : NitroActivityInitializer {
   override fun onCreate(activity: NitroActivity) {
     HybridLinking.initialize(activity)
-    HybridLinking.receive(activity.intent, launching = true)
+    HybridLinking.receive(activity.intent)
   }
 
   override fun onNewIntent(activity: NitroActivity, intent: Intent) {
-    HybridLinking.receive(intent, launching = false)
+    HybridLinking.receive(intent)
   }
 }
