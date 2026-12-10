@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && bun test ./nitro-pr-tests/preview.test.ts 2>&1 | tee "$EVIDENCE_DIR/bun-test.log"; exit ${PIPESTATUS[0]}

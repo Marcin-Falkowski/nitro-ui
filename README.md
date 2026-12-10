@@ -1,58 +1,11 @@
-<p align="center">
-  <a href="https://nitro-ui.com">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-banner-dark.png">
-      <img alt="NitroUI: the native React we always wanted." src=".github/assets/readme-banner-light.png">
-    </picture>
-  </a>
-</p>
+# Reproduce the review experiment
 
-<p align="center">
-  <a href="https://nitro-ui.com/docs"><img alt="Docs" src=".github/assets/readme-link-docs.svg"></a><!--
-  --><img alt="" src=".github/assets/readme-link-dot.svg"><!--
-  --><a href="https://nitro-ui.com/docs/installation"><img alt="Installation" src=".github/assets/readme-link-installation.svg"></a><!--
-  --><img alt="" src=".github/assets/readme-link-dot.svg"><!--
-  --><a href="https://nitro-ui.com/docs/native-modules"><img alt="Native modules" src=".github/assets/readme-link-native-modules.svg"></a><!--
-  --><img alt="" src=".github/assets/readme-link-dot.svg"><!--
-  --><a href="CONTRIBUTING.md"><img alt="Contributing" src=".github/assets/readme-link-contributing.svg"></a>
-</p>
-
-**NitroUI** builds native iOS and Android apps with React and TypeScript.
-
-- 📱 Renders real UIKit and Android views, synchronously on the main thread
-- 🔌 Calls Swift and Kotlin through typed bindings that [Nitro](https://nitro.margelo.com/) generates from your TypeScript spec
-- 📐 Lays out with Lynx Starlight by default, or Yoga
-- 🧱 Pre-compiles core packages to Static Hermes Units/FFI
-
-## Example
-
-```tsx
-import { Text, View } from 'nitro-ui-renderer'
-
-export function App() {
-  return (
-    <View layout={{ flex: 1, justifyContent: 'center', paddingHorizontal: 24 }}>
-      <Text fontSize={28} fontWeight="bold">
-        Field notes
-      </Text>
-      <Text>A notebook for your next walk.</Text>
-    </View>
-  )
-}
-```
-
-## Quick start
+The reviewer ran the same files and commands against base `b48d3b734479a59991e2e5deeff7c418d1e5eb23` and head `36dd7e24e10d8e993467e3b6f8377d8cd4fcc82e`.
+In a disposable checkout with the same toolchain as the [test jobs](https://github.com/margelo/nitro-ui/actions/runs/48571001276), run:
 
 ```sh
-bunx create-nitro-ui@latest MyApp
-cd MyApp
-bun run start
+git worktree add --detach ../test-head 36dd7e24e10d8e993467e3b6f8377d8cd4fcc82e
+python3 experiment.py experiment.json ../test-head 36dd7e24e10d8e993467e3b6f8377d8cd4fcc82e 7766cd5ed6bcafd685af64620a892609f0155baf21d627a464ad88321c601da3 head.json
+git worktree add --detach ../test-base b48d3b734479a59991e2e5deeff7c418d1e5eb23
+python3 experiment.py experiment.json ../test-base b48d3b734479a59991e2e5deeff7c418d1e5eb23 7766cd5ed6bcafd685af64620a892609f0155baf21d627a464ad88321c601da3 base.json
 ```
-
-Press `i` for iOS or `a` for Android. iOS needs an Apple Silicon Mac with Xcode 27, and Android builds on a Mac, x86-64 Linux or x86-64 Windows. The [installation guide](https://nitro-ui.com/docs/installation) covers the full setup.
-
-Coming from React Native or Expo? Give your coding agent the [migration skill](packages/nitro-ui-cli/skills/nitro-ui-migrate-react-native/SKILL.md).
-
-## License
-
-NitroUI is built by [Margelo](https://margelo.com) and released under the [MIT license](LICENSE).

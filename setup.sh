@@ -1,0 +1,1 @@
+bun install --frozen-lockfile --ignore-scripts > /tmp/bun-install.log 2>&1; echo "bun install exit=$?"; tail -5 /tmp/bun-install.log; echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
