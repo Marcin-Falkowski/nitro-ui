@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/bundler && bun test test/widgetSourcesProbe.test.ts 2>&1 | tee "$EVIDENCE_DIR/probe.log" | grep -E '^\[probe\]|^  |\(pass\)|\(fail\)|error|Expected|Received| pass| fail' | head -80; exit ${PIPESTATUS[0]}
