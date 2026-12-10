@@ -1,0 +1,1 @@
+./build-harness/harness 2>&1 | tee "$EVIDENCE_DIR/harness.txt"; exit ${PIPESTATUS[0]}
