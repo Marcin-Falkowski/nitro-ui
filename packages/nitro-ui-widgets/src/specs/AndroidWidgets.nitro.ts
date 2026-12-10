@@ -31,4 +31,8 @@ export declare class AndroidWidgets extends HybridObject {
   static preloadImage(key: string, url: string, maxBytes: number): Promise<void>
   static removeImage(key: string): void
   static getPlacedWidgets(): AndroidPlacedWidget[]
+  /** Whether the active launcher supports pinning widgets from inside the app. */
+  static isPinSupported(): boolean
+  /** Prompts the launcher to pin the widget of `kind` onto the Home Screen. */
+  static requestPin(kind: string): Promise<boolean>
 }

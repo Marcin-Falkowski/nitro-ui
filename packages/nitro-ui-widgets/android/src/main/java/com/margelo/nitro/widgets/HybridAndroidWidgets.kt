@@ -116,6 +116,25 @@ class HybridAndroidWidgets : HybridAndroidWidgetsSpec() {
       }.toTypedArray()
     }
 
+    override fun isPinSupported(): Boolean {
+      if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return false
+      return AppWidgetManager.getInstance(context).isRequestPinAppWidgetSupported
+    }
+
+    override fun requestPin(kind: String): Promise<Boolean> = Promise.resolved(
+      if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) {
+        false
+      } else {
+        val manager = AppWidgetManager.getInstance(context)
+        val component = NitroGlanceWidgets.receivers(context).firstOrNull { it.first == kind }?.second
+        if (component == null || !manager.isRequestPinAppWidgetSupported) {
+          false
+        } else {
+          manager.requestPinAppWidget(component, null, null)
+        }
+      }
+    )
+
     private fun imagesDirectory(context: Context) = File(context.filesDir, "NitroWidgetImages")
 
     // Matches encodeURIComponent, which the JavaScript side uses for the same file name.

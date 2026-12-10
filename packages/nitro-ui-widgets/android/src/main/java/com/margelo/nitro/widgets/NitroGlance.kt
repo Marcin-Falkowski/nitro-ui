@@ -70,7 +70,13 @@ class NitroGlanceWidget(private val kind: String) : GlanceAppWidget() {
     val size = LocalSize.current
     val family = timelines?.family(size.width.value, size.height.value)
     val entry = family?.entry(now)
-    NitroWidgetContent(kind, entry, timelines?.background)
+    NitroWidgetContent(
+      kind = kind,
+      entry = entry,
+      background = timelines?.background,
+      backgroundGradient = timelines?.backgroundGradient,
+      contentMarginsDisabled = timelines?.contentMarginsDisabled == true,
+    )
   }
 }
 
