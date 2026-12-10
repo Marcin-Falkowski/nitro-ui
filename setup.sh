@@ -1,0 +1,1 @@
+bash .bench966/setup.sh
