@@ -1,0 +1,1 @@
+bash scaffold_check.sh 2>&1 | tee "${EVIDENCE_DIR:-/tmp}/summary.txt"
