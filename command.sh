@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/nitro-ui-cli && timeout 500 bun test ./test/widgetsHotReloadProbe.test.ts 2>&1 | tee "$EVIDENCE_DIR/probe.log" | grep -E '^\[probe\]|\(pass\)|\(fail\)|error|Expected|Received|timed out| pass| fail' | head -60; status=${PIPESTATUS[0]}; echo '--- dev server log tail'; tail -25 "$EVIDENCE_DIR/dev-server.log" 2>/dev/null; exit $status
