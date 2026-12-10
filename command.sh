@@ -1,0 +1,1 @@
+mkdir -p "${EVIDENCE_DIR:-/tmp/evidence}"; export EVIDENCE_DIR="${EVIDENCE_DIR:-/tmp/evidence}"; cd packages/bundler && bun test test/widgetSourcesProbe.test.ts > "$EVIDENCE_DIR/test.log" 2>&1; code=$?; grep -E 'runtime imports|\(pass\)|\(fail\)|error:|Expected|Received|^ *[0-9]+ (pass|fail)' "$EVIDENCE_DIR/test.log" | head -60; echo "exit=$code"
