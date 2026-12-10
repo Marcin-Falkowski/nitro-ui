@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; bun test ./packages/nitro-ui-widgets/test/links.test.ts ./packages/nitro-links/test/listeners.test.ts ./packages/nitro-ui-cli/test/urlScheme.test.ts > "$EVIDENCE_DIR/test.log" 2>&1; code=$?; grep -E '^\(pass\)|^\(fail\)|OBSERVED|error:|Expected|Received| pass| fail|Ran ' "$EVIDENCE_DIR/test.log" | head -80; echo exit=$code
