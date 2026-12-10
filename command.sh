@@ -1,0 +1,1 @@
+set -o pipefail; mkdir -p "$EVIDENCE_DIR"; git config --global init.defaultBranch main >/dev/null 2>&1; cd packages/nitro-ui-cli && bun test test/addWidgetsLayouts.test.ts 2>&1 | tee "$EVIDENCE_DIR/addWidgetsLayouts.log"
