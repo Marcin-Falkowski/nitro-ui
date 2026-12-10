@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/nitro-ui-widgets && EVIDENCE_DIR="$EVIDENCE_DIR" bun test test/androidConfig.test.ts 2>&1 | tee "$EVIDENCE_DIR/test.log" | tail -80; exit ${PIPESTATUS[0]}
