@@ -16,7 +16,7 @@ namespace margelo::nitro {
 
   jni::local_ref<margelo::nitro::navigation::JStackTransitionInput> JSIConverter<jni::local_ref<margelo::nitro::navigation::JStackTransitionInput>>::fromJSI(jsi::Runtime& runtime, const jsi::Value& value) {
     auto object = value.asObject(runtime);
-    return margelo::nitro::navigation::JStackTransitionInput::create(JSIConverter<jni::local_ref<margelo::nitro::navigation::JStackTransitionOperation>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "operation"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "width"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "height"))), JSIConverter<jboolean>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "isRTL"))), JSIConverter<jboolean>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "isAndroid"))));
+    return margelo::nitro::navigation::JStackTransitionInput::create(JSIConverter<jni::local_ref<margelo::nitro::navigation::JStackTransitionOperation>>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "operation"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "width"))), JSIConverter<jdouble>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "height"))), JSIConverter<jboolean>::fromJSI(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "isRTL"))));
   }
 
   jsi::Value JSIConverter<jni::local_ref<margelo::nitro::navigation::JStackTransitionInput>>::toJSI(jsi::Runtime& runtime, jni::alias_ref<margelo::nitro::navigation::JStackTransitionInput> value) {
@@ -26,7 +26,6 @@ namespace margelo::nitro {
     object.setProperty(runtime, PropNameIDCache::get(runtime, "width"), JSIConverter<jdouble>::toJSI(runtime, value->getWidth()));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "height"), JSIConverter<jdouble>::toJSI(runtime, value->getHeight()));
     object.setProperty(runtime, PropNameIDCache::get(runtime, "isRTL"), JSIConverter<jboolean>::toJSI(runtime, value->getIsRTL()));
-    object.setProperty(runtime, PropNameIDCache::get(runtime, "isAndroid"), JSIConverter<jboolean>::toJSI(runtime, value->getIsAndroid()));
     return object;
   }
 
@@ -34,7 +33,7 @@ namespace margelo::nitro {
     if (!value.isObject()) return false;
     auto object = value.getObject(runtime);
     if (!isPlainObject(runtime, object)) return false;
-    return JSIConverter<jni::local_ref<margelo::nitro::navigation::JStackTransitionOperation>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "operation"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "width"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "height"))) && JSIConverter<jboolean>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "isRTL"))) && JSIConverter<jboolean>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "isAndroid")));
+    return JSIConverter<jni::local_ref<margelo::nitro::navigation::JStackTransitionOperation>>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "operation"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "progress"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "width"))) && JSIConverter<jdouble>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "height"))) && JSIConverter<jboolean>::canConvert(runtime, object.getProperty(runtime, PropNameIDCache::get(runtime, "isRTL")));
   }
 
 } // namespace margelo::nitro

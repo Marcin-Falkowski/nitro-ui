@@ -87,7 +87,7 @@ final class StackTransitionAnimator: NSObject, UIViewControllerAnimatedTransitio
     do {
       return try interpolate.callSync(StackTransitionInput(operation: operation, progress: progress,
                                                           width: size.width, height: size.height,
-                                                          isRTL: isRTL, isAndroid: false))
+                                                          isRTL: isRTL))
     } catch {
       failed = true
       UIErrorHandler.report(error)

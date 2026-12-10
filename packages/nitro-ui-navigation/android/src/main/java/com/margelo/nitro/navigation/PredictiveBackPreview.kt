@@ -152,10 +152,10 @@ internal class PredictiveBackPreview(
       it.cancel()
     }
     animator = null
+    outgoingSurface.view.translationZ = outgoingTranslationZ
     when (transition) {
       is Transition.Gesture -> {
         container.background = background
-        outgoingSurface.view.translationZ = outgoingTranslationZ
         outgoingSurface.apply(null, density)
         incomingSurface.apply(null, density)
       }

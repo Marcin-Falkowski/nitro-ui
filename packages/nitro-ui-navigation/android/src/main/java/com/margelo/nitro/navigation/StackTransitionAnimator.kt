@@ -32,7 +32,7 @@ internal class StackTransitionFrames(
     if (progress == lastProgress) return lastFrame
     lastProgress = progress
     lastFrame = try {
-      interpolate.callSync(StackTransitionInput(operation, progress, width, height, isRTL, true))
+      interpolate.callSync(StackTransitionInput(operation, progress, width, height, isRTL))
     } catch (error: Throwable) {
       failed = true
       GlobalErrorHandler.reportError(ErrorSource.NATIVE_CALLBACK, error)

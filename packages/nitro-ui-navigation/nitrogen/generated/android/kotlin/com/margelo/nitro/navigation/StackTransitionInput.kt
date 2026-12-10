@@ -31,10 +31,7 @@ data class StackTransitionInput(
   val height: Double,
   @DoNotStrip
   @Keep
-  val isRTL: Boolean,
-  @DoNotStrip
-  @Keep
-  val isAndroid: Boolean
+  val isRTL: Boolean
 ) {
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
@@ -44,7 +41,6 @@ data class StackTransitionInput(
       && this.width.toBits() == other.width.toBits()
       && this.height.toBits() == other.height.toBits()
       && this.isRTL == other.isRTL
-      && this.isAndroid == other.isAndroid
   }
 
   override fun hashCode(): Int {
@@ -53,7 +49,6 @@ data class StackTransitionInput(
     result = 31 * result + this.width.hashCode()
     result = 31 * result + this.height.hashCode()
     result = 31 * result + this.isRTL.hashCode()
-    result = 31 * result + this.isAndroid.hashCode()
     return result
   }
 
@@ -65,8 +60,8 @@ data class StackTransitionInput(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(operation: StackTransitionOperation, progress: Double, width: Double, height: Double, isRTL: Boolean, isAndroid: Boolean): StackTransitionInput {
-      return StackTransitionInput(operation, progress, width, height, isRTL, isAndroid)
+    private fun fromCpp(operation: StackTransitionOperation, progress: Double, width: Double, height: Double, isRTL: Boolean): StackTransitionInput {
+      return StackTransitionInput(operation, progress, width, height, isRTL)
     }
   }
 }

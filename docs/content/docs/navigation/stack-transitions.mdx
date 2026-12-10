@@ -5,7 +5,7 @@ description: Choose a preset or write an interpolator for stack pushes and pops 
 
 Set `transition` in the navigator's `screenOptions` to choose a transition for the stack. Override it in a screen's `options`. On a push, the destination route supplies the transition. On a pop, the route being removed supplies it.
 
-When `transition` is omitted, Android fades between screens and iOS uses the standard navigation controller animation. Set `StackTransitions.system` on Android to use the activity open and close animations from the app's theme.
+When `transition` is omitted, Android fades between screens and iOS uses the standard navigation controller animation. Set `StackTransitions.system` on Android to use the platform's default activity open and close animations.
 
 ```tsx
 import { StackTransitions } from 'nitro-ui-navigation'
@@ -47,7 +47,7 @@ const slideByLayoutDirection: StackTransitionInterpolator = (input) => {
 
 ## Write a custom preset
 
-A `StackTransitionInterpolator` is a synchronous function called on the UI thread. It receives the operation (`push` or `pop`), `progress` from `0` to `1`, the container's `width` and `height` in points or dp, and the `isRTL` and `isAndroid` flags. Keep the function focused on calculating styles.
+A `StackTransitionInterpolator` is a synchronous function called on the UI thread. It receives the operation (`push` or `pop`), `progress` from `0` to `1`, the container's `width` and `height` in points or dp, and the `isRTL` flag. Use `Platform.OS` from `nitro-ui-core` for platform-specific motion. Keep the function focused on calculating styles.
 
 Return a `StackTransitionFrame` with `incoming` for the screen appearing and `outgoing` for the screen leaving. Each style and each property is optional. Omitted properties keep their resting values. Start the `outgoing` screen at rest at progress `0` and end the `incoming` screen at rest at progress `1` for a continuous transition. Return `undefined` at progress `0` to skip the animation for that operation.
 
@@ -88,6 +88,8 @@ const slideAndFade: StackTransitionInterpolator = ({ operation, progress, width,
 | `clipLeft`, `clipRight`, `clipTop`, `clipBottom` | Insets as fractions of the screen width or height, from `0` to `1`. |
 
 ## Back gestures and shared elements
+
+On iOS, swiping back uses UIKit's interactive transition. The screen's `transition` still applies to pushes and to non-interactive pops, such as tapping the Back button.
 
 On Android 14 and later, a `transition` interpolator also drives predictive back. The gesture supplies the progress for the `pop` operation. Releasing to finish advances the same transition to `1`, and cancelling takes it back to `0`. Set `androidBackTransition` to override the gesture with a preset or your own interpolator. [Android predictive back](/docs/navigation/android-predictive-back)
 
