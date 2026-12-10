@@ -1,0 +1,1 @@
+bun install --frozen-lockfile --ignore-scripts > /tmp/bun-install.log 2>&1 || (tail -n 30 /tmp/bun-install.log; bun install --ignore-scripts > /tmp/bun-install2.log 2>&1; tail -n 5 /tmp/bun-install2.log)
