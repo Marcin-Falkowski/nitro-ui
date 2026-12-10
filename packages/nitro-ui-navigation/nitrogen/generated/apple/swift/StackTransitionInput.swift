@@ -15,20 +15,18 @@ public struct StackTransitionInput: Equatable, Hashable, Sendable {
   public let width: Double
   public let height: Double
   public let isRTL: Bool
-  public let isAndroid: Bool
 
-  public init(operation: StackTransitionOperation, progress: Double, width: Double, height: Double, isRTL: Bool, isAndroid: Bool) {
+  public init(operation: StackTransitionOperation, progress: Double, width: Double, height: Double, isRTL: Bool) {
     self.operation = operation
     self.progress = progress
     self.width = width
     self.height = height
     self.isRTL = isRTL
-    self.isAndroid = isAndroid
   }
 
   @_spi(NitroCxx)
-  public static func init_cxx(_ operation: StackTransitionOperation, _ progress: Double, _ width: Double, _ height: Double, _ isRTL: Bool, _ isAndroid: Bool) -> Self {
-    return Self(operation: operation, progress: progress, width: width, height: height, isRTL: isRTL, isAndroid: isAndroid)
+  public static func init_cxx(_ operation: StackTransitionOperation, _ progress: Double, _ width: Double, _ height: Double, _ isRTL: Bool) -> Self {
+    return Self(operation: operation, progress: progress, width: width, height: height, isRTL: isRTL)
   }
 
   @_spi(NitroCxx)
@@ -54,10 +52,5 @@ public struct StackTransitionInput: Equatable, Hashable, Sendable {
   @_spi(NitroCxx)
   public borrowing func getIsRTL_cxx() -> Bool {
     return self.isRTL
-  }
-
-  @_spi(NitroCxx)
-  public borrowing func getIsAndroid_cxx() -> Bool {
-    return self.isAndroid
   }
 }

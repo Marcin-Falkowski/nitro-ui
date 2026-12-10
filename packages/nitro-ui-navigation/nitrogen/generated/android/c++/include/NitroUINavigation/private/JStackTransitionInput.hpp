@@ -21,10 +21,10 @@ namespace margelo::nitro::navigation {
   struct JStackTransitionInput final : public jni::JavaClass<JStackTransitionInput> {
     static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/navigation/StackTransitionInput;";
 
-    static jni::local_ref<JStackTransitionInput> create(jni::alias_ref<JStackTransitionOperation> operation, jdouble progress, jdouble width, jdouble height, jboolean isRTL, jboolean isAndroid) {
+    static jni::local_ref<JStackTransitionInput> create(jni::alias_ref<JStackTransitionOperation> operation, jdouble progress, jdouble width, jdouble height, jboolean isRTL) {
       static const auto clazz = javaClassStatic();
-      static const auto create = clazz->getStaticMethod<JStackTransitionInput(jni::alias_ref<JStackTransitionOperation>, jdouble, jdouble, jdouble, jboolean, jboolean)>("fromCpp");
-      return create(clazz, operation, progress, width, height, isRTL, isAndroid);
+      static const auto create = clazz->getStaticMethod<JStackTransitionInput(jni::alias_ref<JStackTransitionOperation>, jdouble, jdouble, jdouble, jboolean)>("fromCpp");
+      return create(clazz, operation, progress, width, height, isRTL);
     }
 
     jni::local_ref<JStackTransitionOperation> getOperation() const {
@@ -49,11 +49,6 @@ namespace margelo::nitro::navigation {
 
     jboolean getIsRTL() const {
       static const auto field = javaClassStatic()->getField<jboolean>("isRTL");
-      return getFieldValue(field);
-    }
-
-    jboolean getIsAndroid() const {
-      static const auto field = javaClassStatic()->getField<jboolean>("isAndroid");
       return getFieldValue(field);
     }
   };

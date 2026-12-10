@@ -8,7 +8,6 @@ export interface StackTransitionInput {
   width: number
   height: number
   isRTL: boolean
-  isAndroid: boolean
 }
 
 export interface StackTransitionStyle {
