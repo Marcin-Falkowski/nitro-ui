@@ -17,8 +17,8 @@ export interface RootProvidersProps {
  */
 export function RootProviders(props: RootProvidersProps): ReactNode {
   return (
-    <RendererContext.Provider value={props.renderer}>
-      <RootContext.Provider value={props.viewController}>{props.children}</RootContext.Provider>
-    </RendererContext.Provider>
+    <RendererContext value={props.renderer}>
+      <RootContext value={props.viewController}>{props.children}</RootContext>
+    </RendererContext>
   )
 }
