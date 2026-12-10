@@ -1,0 +1,1 @@
+bash packages/nitro-ui-cli/tmp-swiftcheck/run.sh
