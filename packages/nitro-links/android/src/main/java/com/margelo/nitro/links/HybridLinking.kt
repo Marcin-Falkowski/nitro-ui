@@ -24,7 +24,7 @@ class HybridLinking : HybridLinkingSpec() {
       if (intent.getBooleanExtra(DELIVERED, false)) return
       // Reopening from Recents replays the task's base Intent in a fresh copy without the mark.
       // That link was already handled when it was tapped, so don't navigate to it again.
-      if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+      if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
       intent.putExtra(DELIVERED, true)
       val listener = onURL
       if (listener != null) {
