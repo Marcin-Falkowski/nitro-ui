@@ -221,6 +221,9 @@ export async function addWidgetExtension(root: string): Promise<void> {
     const output = await new Response(child.stderr).text()
     throw new Error(`Could not add the widget extension, because the Xcode project differs from the starter template:\n${output}\nAdd the target by hand as the nitro-ui-widgets README describes.`)
   }
+  if (nativeTargetNames(await readFile(path, 'utf8')).includes(widgetTargetName) === false) {
+    throw new Error(`git apply did not change ${config.ios.project}. Add the ${widgetTargetName} target by hand as the nitro-ui-widgets README describes.`)
+  }
   await cp(join(templates, widgetTargetName), join(projectDirectory, widgetTargetName), { recursive: true, force: false, errorOnExist: false })
   console.log(`Added the ${widgetTargetName} target. Run nitro-ui prepare, then build the app.`)
 }
