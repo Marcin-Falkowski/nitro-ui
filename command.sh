@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/nitro-ui-renderer && bun test --isolate test/list-scroll.test.tsx 2>&1 | tee "$EVIDENCE_DIR/list-scroll.log"; s1=${PIPESTATUS[0]}; bun test --isolate > "$EVIDENCE_DIR/full-suite.log" 2>&1; s2=$?; tail -6 "$EVIDENCE_DIR/full-suite.log"; echo "scroll-test-exit=$s1 full-suite-exit=$s2"; exit $s1
