@@ -1,0 +1,1 @@
+set -o pipefail; EV=${EVIDENCE_DIR:-/tmp/evidence}; mkdir -p "$EV"; cp /tmp/install.log "$EV/" 2>/dev/null; cd packages/nitro-ui-cli && bun test test/androidControls.test.ts --reporter=junit --reporter-outfile="$EV/junit.xml" 2>&1 | tee "$EV/test.log" | tail -120
