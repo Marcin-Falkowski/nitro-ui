@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/bundler && bun test ./test/widgetsHotReload.test.ts > "$EVIDENCE_DIR/test.log" 2>&1; code=$?; tail -40 "$EVIDENCE_DIR/test.log"; echo '--- dev server stderr (tail) ---'; tail -20 "$EVIDENCE_DIR/dev-server.err.log" 2>/dev/null; echo '--- dev server stdout (tail) ---'; tail -10 "$EVIDENCE_DIR/dev-server.out.log" 2>/dev/null; exit $code
