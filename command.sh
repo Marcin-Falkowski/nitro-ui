@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/bottom-tab-bar-height.test.tsx --reporter=junit --reporter-outfile="$EVIDENCE_DIR/junit.xml" 2>&1 | tee "$EVIDENCE_DIR/test.log" | tail -40; exit ${PIPESTATUS[0]}
