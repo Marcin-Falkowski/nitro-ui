@@ -1,0 +1,1 @@
+ED="${EVIDENCE_DIR:-/tmp/evidence}"; mkdir -p "$ED"; cd packages/nitro-ui-renderer || exit 2; bun test --isolate ./test/root-providers.test.tsx 2>&1 | tee "$ED/rp.log" | grep -E 'RESULT|\(pass\)|\(fail\)|rror|Expected|Received|Cannot|not found| pass$| fail$' | head -n 40; t=${PIPESTATUS[0]}; echo "bun test exit=$t"; echo '--- tail ---'; tail -n 20 "$ED/rp.log"; exit $t
