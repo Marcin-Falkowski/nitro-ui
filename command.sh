@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/bundler && bun test ./test/widgetSourcesProbe.test.ts 2>&1 | tee "$EVIDENCE_DIR/test.log" | tail -80; exit ${PIPESTATUS[0]}
