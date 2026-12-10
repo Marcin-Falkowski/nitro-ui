@@ -1,0 +1,1 @@
+cd apps/widgets-example && ls widgets/focus.ts 2>&1; bun test test/focus.test.ts --reporter=junit --reporter-outfile="$EVIDENCE_DIR/focus-junit.xml" > "$EVIDENCE_DIR/focus.log" 2>&1; code=$?; tail -n 40 "$EVIDENCE_DIR/focus.log"; echo exit=$code
