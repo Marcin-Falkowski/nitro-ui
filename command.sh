@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR" && cd packages/bundler && bun test test/widgetSources.pr.test.ts 2>&1 | tee "$EVIDENCE_DIR/test.log" | tail -60
