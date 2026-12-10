@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; cd packages/nitro-ui-cli && bun test test/widgetsFeatures.test.ts 2>&1 | tee "$EVIDENCE_DIR/bun-test.log" | tail -70
