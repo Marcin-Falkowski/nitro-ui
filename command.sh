@@ -1,0 +1,1 @@
+set -o pipefail; export EVIDENCE_DIR=${EVIDENCE_DIR:-/tmp/evidence}; mkdir -p "$EVIDENCE_DIR"; git --version; bun test ./packages/nitro-ui-cli/test/addWidgets.functional.test.ts 2>&1 | tee "$EVIDENCE_DIR/test.log"
