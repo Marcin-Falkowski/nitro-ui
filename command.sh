@@ -1,0 +1,1 @@
+cd packages/bundler && bun test test/macosPlatform.test.ts test/inlinePlatform.test.ts --reporter=junit --reporter-outfile="$EVIDENCE_DIR/junit.xml" 2>&1 | tee "$EVIDENCE_DIR/test.log" | tail -80; exit ${PIPESTATUS[0]}
