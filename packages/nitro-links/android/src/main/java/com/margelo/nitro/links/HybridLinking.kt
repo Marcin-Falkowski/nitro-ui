@@ -12,16 +12,17 @@ class HybridLinking : HybridLinkingSpec() {
   companion object : HybridLinkingSpec.Companion {
     private lateinit var context: Context
     private var onURL: Callback<(url: String) -> Unit>? = null
-    private var lastIntentURL: String? = null
+    private const val DELIVERED = "com.margelo.nitro.links.DELIVERED"
     private var pendingURL: String? = null
 
     /** Receives a deep link from the Activity's Intent, on launch and while running. */
-    internal fun receive(intent: Intent?, launching: Boolean) {
+    internal fun receive(intent: Intent?) {
       if (intent == null || intent.action != Intent.ACTION_VIEW) return
       val url = intent.dataString ?: return
-      // A recreated Activity, such as after a rotation, carries the last Intent set on it.
-      if (launching && lastIntentURL == url) return
-      lastIntentURL = url
+      // An Activity recreated in the same process, such as after a rotation, gets back the same
+      // Intent object, so the mark survives. A new launch, even of the same URL, has a fresh Intent.
+      if (intent.getBooleanExtra(DELIVERED, false)) return
+      intent.putExtra(DELIVERED, true)
       val listener = onURL
       if (listener != null) {
         pendingURL = null
