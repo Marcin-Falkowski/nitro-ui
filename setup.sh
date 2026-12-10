@@ -1,0 +1,1 @@
+cd bench-labelbg && xcodebuild -version && xcrun simctl list devices available | head -40
