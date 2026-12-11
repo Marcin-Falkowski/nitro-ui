@@ -1,5 +1,5 @@
 // The app: ordinary untyped JavaScript, compiled to bytecode in every configuration.
-import { jsx, createRoot, render, useState, useMemo, countFibers } from '#reconciler'
+import { jsx, createRoot, render, useState, useMemo, countFibers, releaseRoot } from '#reconciler'
 
 // --- Host configs ---------------------------------------------------------------------------------------
 // Timing host: constant-time operations, so the measurement is the reconciler and not the host.
@@ -44,7 +44,7 @@ function serialize(node) {
 const STYLE = { padding: 8 }
 let setTick = null
 let setItems = null
-const itemSetters = {}
+const itemSetters = []
 
 function Item(props) {
   const [selected, setSelected] = useState(false)
@@ -121,12 +121,24 @@ function check() {
 
 // --- Benchmarks -----------------------------------------------------------------------------------------
 const N = 1000
+// With --global=GC_STATS=1 the host's gcStats() is read around each scenario.
+const gcStats = typeof globalThis.GC_STATS === 'string' ? globalThis.gcStats : null
 function time(name, rounds, run) {
   for (let i = 0; i < rounds / 10; i++) run(i)
   ops = 0
-  const start = Date.now()
+  const before = gcStats === null ? null : gcStats()
+  const start = threadCpuTime()
   for (let i = 0; i < rounds; i++) run(i)
-  print(name + '\t' + (Date.now() - start) + '\t' + ops)
+  const elapsed = Math.round(threadCpuTime() - start)
+  print(name + '\t' + elapsed + '\t' + ops)
+  if (before !== null) {
+    const after = gcStats()
+    const per = (key, divisor = 1) => ((after[key] - before[key]) / rounds / divisor).toFixed(1)
+    print('  gc\t' + name + '\tallocated KB/round ' + per('hermes_totalAllocatedBytes', 1024) +
+      '\tyoung collections/round ' + per('hermes_yg_numCollections') + '\tfull collections/round ' + per('hermes_full_numCollections') +
+      '\tyoung gc ms/round ' + per('hermes_yg_gcCPUTime') + '\tfull gc ms/round ' + per('hermes_full_gcCPUTime') +
+      '\theap MB ' + (after.hermes_heapSize / 1048576).toFixed(0) + '\tcpu ms/round ' + (elapsed / rounds).toFixed(2))
+  }
 }
 
 check()
@@ -137,6 +149,11 @@ const items = makeItems(N)
 
 if (only === null || only === 'mount') {
   time('mount', 60 * scale, () => { render(createRoot(container, countingHost), jsx(App, { items: items })) })
+}
+if (only === null || only === 'remount') {
+  // Like mount, but the previous tree is released first, so the heap stops growing.
+  const reused = createRoot(container, countingHost)
+  time('remount', 60 * scale, () => { releaseRoot(reused); render(reused, jsx(App, { items: items })) })
 }
 const root = createRoot(container, countingHost)
 render(root, jsx(App, { items: items }))

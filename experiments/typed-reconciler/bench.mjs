@@ -2,21 +2,34 @@
 // Static Hermes unit, the app as untyped bytecode, both in one Hermes runtime.
 //
 //   HERMES_BUILD=<cmake build dir> node bench.mjs [--variants 00,01] [--configs untyped,typed] [--runs 5] [--scale 1]
+//                                                  [--device android] [--cpus c0]
 //
-// Configs: `untyped` and `typed` compile the reconciler with shermes to C. The suffixes `+inline-loads` and
-// `+inline-number-stores` rewrite the generated C to stand in for Hermes backend changes. `bytecode-untyped` and `bytecode-typed` compile
-// the reconciler with hermesc instead.
+// --device android cross-compiles with the NDK, pushes the binaries to the connected device with adb and
+// runs them there, pinned to the cores in the --cpus mask (taskset syntax, default c0: cores 6 and 7).
+//
+// A config is a base and optional flags, joined by `+`:
+//   untyped, typed                     the reconciler compiled by shermes to C, without or with types
+//   bytecode-untyped, bytecode-typed   the reconciler compiled by hermesc instead
+//   +patched                           compile and link against the patched Hermes (HERMES_PATCHED_BUILD)
+//   +native-app                        compile the app with shermes as well, instead of to bytecode
+//   +plain-exports                     export the reconciler's functions as plain properties instead of getters
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hermesTypes } from './hermesTypes.mjs'
 import { build } from './rolldown.mjs'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
+function required(name) {
+  const value = process.env[name]
+  if (value === undefined) throw new Error(`Set ${name}. See README.md.`)
+  return value
+}
+// The compilers run on this machine and always come from the stock build: the patches change the VM and
+// its C header, not the compilers.
+const compilers = required('HERMES_BUILD')
 const hermesSource = process.env.HERMES_SRC ?? join(here, '../../packages/nitro-hermes/hermes')
-const hermesBuild = process.env.HERMES_BUILD
-if (hermesBuild === undefined) throw new Error('Set HERMES_BUILD to a Hermes CMake build directory. See README.md.')
 
 function option(name, fallback) {
   const at = process.argv.indexOf(`--${name}`)
@@ -35,16 +48,53 @@ const scale = option('scale', '1')
 // Same flags as packages/bundler/src/release.ts.
 const compilerFlags = ['-O', '-g0', '-Xes6-block-scoping', '-Xasync-generators']
 const typedFlags = ['-typed', '-parse-flow']
-const includes = [`-I${join(hermesBuild, 'lib/config')}`, `-I${join(hermesSource, 'include')}`]
-const hostIncludes = [`-I${join(hermesSource, 'API')}`, `-I${join(hermesSource, 'API/jsi')}`, `-I${join(hermesSource, 'public')}`, ...includes]
-const vmLibraries = [join(hermesBuild, 'lib/libhermesvm_a.a'), join(hermesBuild, 'jsi/libjsi.a'), '-framework', 'CoreFoundation', '-framework', 'Foundation']
+const hermesc = join(compilers, 'bin/hermesc')
+const shermes = join(compilers, 'bin/shermes')
+
+const android = option('device', 'mac') === 'android'
+const cpus = option('cpus', 'c0')
+const deviceDirectory = '/data/local/tmp/typed-reconciler'
+const ndkBin = android ? join(required('ANDROID_NDK_HOME'), 'toolchains/llvm/prebuilt/darwin-x86_64/bin') : undefined
+
+/** Where the VM library and headers for a config come from: build-hermes.sh puts a patched source next to its build. */
+function hermes(isPatched) {
+  const build = required(`HERMES${android ? '_ANDROID' : ''}${isPatched ? '_PATCHED' : ''}_BUILD`)
+  return { build: build, source: isPatched ? (process.env.HERMES_PATCHED_SRC ?? join(build, 'source')) : hermesSource }
+}
+
+function toolchain({ build, source }) {
+  const includes = [`-I${join(build, 'lib/config')}`, `-I${join(source, 'include')}`]
+  const target = android ? ['--target=aarch64-linux-android26'] : []
+  return {
+    cc: android ? join(ndkBin, 'clang') : 'cc',
+    cxx: android ? join(ndkBin, 'clang++') : 'clang++',
+    unitFlags: [...target, '-c', '-O2', ...includes, '-DNDEBUG', '-fno-strict-aliasing', '-fno-strict-overflow'],
+    hostFlags: [...target, '-std=c++17', '-O2', `-I${join(source, 'API')}`, `-I${join(source, 'API/jsi')}`, `-I${join(source, 'public')}`, ...includes, join(here, 'host.cpp')],
+    libraries: [
+      join(build, 'lib/libhermesvm_a.a'),
+      join(build, 'jsi/libjsi.a'),
+      // -no_deduplicate keeps every function's name, so profiles stay readable.
+      ...(android ? ['-static-libstdc++', '-llog'] : ['-framework', 'CoreFoundation', '-framework', 'Foundation', '-Wl,-no_deduplicate']),
+    ],
+  }
+}
 
 function run(command, args) {
-  return execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 })
+  const execute = () => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 26 })
+  if (command !== 'adb') return execute()
+  // The USB connection can drop for a moment, for example when another process restarts the adb server.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return execute()
+    } catch (error) {
+      if (attempt === 5 || !String(error.stderr).includes('no devices')) throw error
+      execFileSync('adb', ['wait-for-device'], { timeout: 60000 })
+    }
+  }
 }
 
 /** Bundle the app with one reconciler variant: the reconciler in its own chunk, like the static framework. */
-async function bundle(variant, typed, directory) {
+async function bundle(variant, typed, plainExports, directory) {
   const reconciler = join(here, 'variants', variant, 'index.ts')
   const result = await build({
     input: join(here, 'app/main.js'),
@@ -65,7 +115,17 @@ async function bundle(variant, typed, directory) {
   })
   const chunks = result.output.filter((output) => output.type === 'chunk')
   const factory = (chunk) => `${JSON.stringify(`./${chunk.fileName}`)}: function (require, module, exports) {\n${chunk.code}\n}`
-  const reconcilerChunks = chunks.filter((chunk) => !chunk.isEntry)
+  const reconcilerChunks = chunks.filter((chunk) => !chunk.isEntry).map((chunk) => ({ fileName: chunk.fileName, code: chunk.code, exports: chunk.exports }))
+  if (plainExports) {
+    // Rolldown exports every binding of a CommonJS chunk through a getter, so each `reconciler.jsx(...)` in
+    // the app is an uncached property lookup plus a call of the getter. These exports are never reassigned.
+    const getter = /(?:globalThis\.)?Object\.defineProperty\(exports, "(\w+)", \{\s*enumerable: true,\s*get: function\s*\(\) \{\s*return ([\w$]+);\s*\}\s*\}\);/g
+    for (const chunk of reconcilerChunks) {
+      const exported = chunk.code.match(getter)
+      if (exported === null || exported.length !== chunk.exports.length) throw new Error('Could not rewrite every export getter')
+      chunk.code = chunk.code.replace(getter, 'exports.$1 = $2;')
+    }
+  }
   const appChunks = chunks.filter((chunk) => chunk.isEntry)
   writeFileSync(join(directory, 'reconciler.js'), `globalThis.__reconcilerChunks = {${reconcilerChunks.map(factory).join(',\n')}};\n`)
   writeFileSync(join(directory, 'app.js'), `(function () {
@@ -83,59 +143,49 @@ async function bundle(variant, typed, directory) {
 
 /** Build one configuration and return the command that runs it. */
 async function prepare(variant, config) {
-  const [base, ...patches] = config.split('+')
+  const [base, ...flags] = config.split('+')
+  const unknown = flags.find((flag) => !['patched', 'native-app', 'plain-exports'].includes(flag))
+  if (unknown !== undefined) throw new Error(`Unknown flag ${unknown} in ${config}`)
   const bytecode = base.startsWith('bytecode-')
   const typed = base.endsWith('typed') && !base.endsWith('untyped')
+  const nativeApp = flags.includes('native-app')
+  const { cc, cxx, unitFlags, hostFlags, libraries } = toolchain(hermes(flags.includes('patched')))
   const directory = join(here, 'out', variant, config)
   mkdirSync(directory, { recursive: true })
-  await bundle(variant, typed, directory)
-  const hermesc = join(hermesBuild, 'bin/hermesc')
-  const shermes = join(hermesBuild, 'bin/shermes')
-  const unitFlags = typed ? [...compilerFlags, ...typedFlags] : compilerFlags
-  run(hermesc, [...compilerFlags, '-emit-binary', '-out', join(directory, 'app.hbc'), join(directory, 'app.js')])
-  const host = join(directory, 'host')
-  const hostFlags = ['-std=c++17', '-O2', ...hostIncludes, join(here, 'host.cpp')]
+  await bundle(variant, typed, flags.includes('plain-exports'), directory)
+  const reconcilerFlags = typed ? [...compilerFlags, ...typedFlags] : compilerFlags
+  const objects = []
+  const defines = []
+  const files = []
+  const compileUnit = (name, flags, define) => {
+    const source = join(directory, `${name}.c`)
+    const object = join(directory, `${name}.o`)
+    const exportedName = name === 'reconciler' ? 'recon' : name
+    run(shermes, [...flags, '-w', '-emit-c', `-exported-unit=${exportedName}`, '-o', source, join(directory, `${name}.js`)])
+    run(cc, [source, ...unitFlags, '-o', object])
+    objects.push(object)
+    defines.push(define)
+  }
   if (bytecode) {
-    run(hermesc, [...unitFlags, '-w', '-emit-binary', '-out', join(directory, 'reconciler.hbc'), join(directory, 'reconciler.js')])
-    run('clang++', [...hostFlags, ...vmLibraries, '-o', host])
-    return [host, `--global=SCALE=${scale}`, join(directory, 'reconciler.hbc'), join(directory, 'app.hbc')]
-  }
-  const unit = join(directory, 'reconciler.c')
-  run(shermes, [...unitFlags, '-w', '-emit-c', '-exported-unit=recon', '-o', unit, join(directory, 'reconciler.js')])
-  let code = readFileSync(unit, 'utf8')
-  for (const patch of patches) {
-    if (patch === 'inline-loads') {
-      // Hermes ships `_sh_prload_inline`, which reads indirect slots without a call, but its C backend emits
-      // `_sh_prload`. This stands in for changing that line in lib/BCGen/SH/SH.cpp.
-      code = code.replaceAll('_sh_prload(shr,', '_sh_prload_inline(shr,')
-    } else if (patch === 'inline-number-stores') {
-      // Hermes stores a number or boolean into one of the six direct slots inline, and calls
-      // `_sh_prstore_indirect` for the rest. A slot typed as a number never holds a pointer, so it needs no
-      // write barrier and the indirect store can be inline too. Only valid without HERMESVM_BOXED_DOUBLES.
-      code = code.replaceAll('_sh_prstore_number(shr,', '_nitro_prstore_primitive(shr,').replaceAll('_sh_prstore_bool(shr,', '_nitro_prstore_primitive(shr,')
-      code = `#include "hermes/VM/static_h.h"
-#ifdef HERMESVM_BOXED_DOUBLES
-#error "inline-number-stores needs unboxed doubles"
-#endif
-static inline void _nitro_prstore_primitive(SHRuntime *shr, SHLegacyValue *target, uint32_t propIndex, SHLegacyValue *value) {
-  if (propIndex < HERMESVM_DIRECT_PROPERTY_SLOTS) {
-    ((SHJSObjectAndDirectProps *)_sh_ljs_get_pointer(*target))->directProps[propIndex] = *value;
+    run(hermesc, [...reconcilerFlags, '-w', '-emit-binary', '-out', join(directory, 'reconciler.hbc'), join(directory, 'reconciler.js')])
+    files.push(join(directory, 'reconciler.hbc'))
   } else {
-    SHCompressedPointer propStoragePtr = {.raw = ((SHJSObject *)_sh_ljs_get_pointer(*target))->propStorage};
-    SHArrayStorageSmall *propStorage = (SHArrayStorageSmall *)_sh_cp_decode_non_null(shr, propStoragePtr);
-    propStorage->storage[propIndex - HERMESVM_DIRECT_PROPERTY_SLOTS] = *value;
+    compileUnit('reconciler', reconcilerFlags, '-DNATIVE_UNIT')
   }
-}
-${code}`
-    } else {
-      throw new Error(`Unknown patch ${patch}`)
-    }
+  if (nativeApp) {
+    compileUnit('app', compilerFlags, '-DNATIVE_APP')
+  } else {
+    run(hermesc, [...compilerFlags, '-emit-binary', '-out', join(directory, 'app.hbc'), join(directory, 'app.js')])
+    files.push(join(directory, 'app.hbc'))
   }
-  writeFileSync(unit, code)
-  const object = join(directory, 'reconciler.o')
-  run('cc', [unit, '-c', '-O2', ...includes, '-DNDEBUG', '-fno-strict-aliasing', '-fno-strict-overflow', '-o', object])
-  run('clang++', [...hostFlags, '-DNATIVE_UNIT', object, ...vmLibraries, '-o', host])
-  return [host, `--global=SCALE=${scale}`, join(directory, 'app.hbc')]
+  const host = join(directory, 'host')
+  run(cxx, [...hostFlags, ...defines, ...objects, ...libraries, '-o', host])
+  if (!android) return [host, `--global=SCALE=${scale}`, ...files]
+  const remote = `${deviceDirectory}/${variant}/${config.replaceAll('+', '_')}`
+  run('adb', ['shell', `mkdir -p ${remote}`])
+  run('adb', ['push', host, ...files, remote])
+  const names = files.map((file) => file.slice(directory.length + 1))
+  return ['adb', 'shell', `cd ${remote} && taskset ${cpus} ./host --global=SCALE=${scale} ${names.join(' ')}`]
 }
 
 function median(values) {

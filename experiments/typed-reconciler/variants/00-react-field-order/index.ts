@@ -964,3 +964,11 @@ export function countFibers(rootId: number): number {
   }
   return count
 }
+
+/** Drop a root's tree so the garbage collector can reclaim it. */
+export function releaseRoot(rootId: number): void {
+  const root = roots[rootId]
+  const uninitializedFiber = new Fiber(HostRoot, null, null, 0)
+  uninitializedFiber.stateNode = root
+  root.current = uninitializedFiber
+}
