@@ -24,11 +24,15 @@ the reconciler as a native unit, the app as untyped bytecode, both in one Hermes
 git submodule update --init packages/nitro-hermes/hermes
 bun install
 ./experiments/typed-reconciler/build-hermes.sh /tmp/hermes-typed-build
-HERMES_BUILD=/tmp/hermes-typed-build node experiments/typed-reconciler/bench.mjs --configs untyped,typed,typed+inline-loads
+HERMES_BUILD=/tmp/hermes-typed-build node experiments/typed-reconciler/bench.mjs --configs untyped,typed,typed+inline-loads+inline-number-stores
 ```
 
-`untyped` is what ships today. `typed` adds `-typed -parse-flow`. `+inline-loads` rewrites the generated C
-to call `_sh_prload_inline`, which Hermes ships but its C backend does not emit.
+`untyped` is what ships today. `typed` adds `-typed -parse-flow`. Two suffixes rewrite the generated C to
+stand in for changes to Hermes' C backend:
+
+- `+inline-loads` calls `_sh_prload_inline`, which Hermes ships but its backend does not emit.
+- `+inline-number-stores` stores numbers and booleans into indirect slots without a call. Those slots never
+  hold a pointer, so they need no write barrier.
 
 ## Notes
 

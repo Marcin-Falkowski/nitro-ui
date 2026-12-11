@@ -3,8 +3,8 @@
 //
 //   HERMES_BUILD=<cmake build dir> node bench.mjs [--variants 00,01] [--configs untyped,typed] [--runs 5] [--scale 1]
 //
-// Configs: `untyped` and `typed` compile the reconciler with shermes to C. A `+inline-loads` suffix rewrites
-// the generated C to use Hermes' inline typed field load. `bytecode-untyped` and `bytecode-typed` compile
+// Configs: `untyped` and `typed` compile the reconciler with shermes to C. The suffixes `+inline-loads` and
+// `+inline-number-stores` rewrite the generated C to stand in for Hermes backend changes. `bytecode-untyped` and `bytecode-typed` compile
 // the reconciler with hermesc instead.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -102,12 +102,36 @@ async function prepare(variant, config) {
   }
   const unit = join(directory, 'reconciler.c')
   run(shermes, [...unitFlags, '-w', '-emit-c', '-exported-unit=recon', '-o', unit, join(directory, 'reconciler.js')])
+  let code = readFileSync(unit, 'utf8')
   for (const patch of patches) {
-    if (patch !== 'inline-loads') throw new Error(`Unknown patch ${patch}`)
-    // Hermes ships `_sh_prload_inline`, which reads indirect slots without a call, but its C backend emits
-    // `_sh_prload`. This stands in for changing that line in lib/BCGen/SH/SH.cpp.
-    writeFileSync(unit, readFileSync(unit, 'utf8').replaceAll('_sh_prload(shr,', '_sh_prload_inline(shr,'))
+    if (patch === 'inline-loads') {
+      // Hermes ships `_sh_prload_inline`, which reads indirect slots without a call, but its C backend emits
+      // `_sh_prload`. This stands in for changing that line in lib/BCGen/SH/SH.cpp.
+      code = code.replaceAll('_sh_prload(shr,', '_sh_prload_inline(shr,')
+    } else if (patch === 'inline-number-stores') {
+      // Hermes stores a number or boolean into one of the six direct slots inline, and calls
+      // `_sh_prstore_indirect` for the rest. A slot typed as a number never holds a pointer, so it needs no
+      // write barrier and the indirect store can be inline too. Only valid without HERMESVM_BOXED_DOUBLES.
+      code = code.replaceAll('_sh_prstore_number(shr,', '_nitro_prstore_primitive(shr,').replaceAll('_sh_prstore_bool(shr,', '_nitro_prstore_primitive(shr,')
+      code = `#include "hermes/VM/static_h.h"
+#ifdef HERMESVM_BOXED_DOUBLES
+#error "inline-number-stores needs unboxed doubles"
+#endif
+static inline void _nitro_prstore_primitive(SHRuntime *shr, SHLegacyValue *target, uint32_t propIndex, SHLegacyValue *value) {
+  if (propIndex < HERMESVM_DIRECT_PROPERTY_SLOTS) {
+    ((SHJSObjectAndDirectProps *)_sh_ljs_get_pointer(*target))->directProps[propIndex] = *value;
+  } else {
+    SHCompressedPointer propStoragePtr = {.raw = ((SHJSObject *)_sh_ljs_get_pointer(*target))->propStorage};
+    SHArrayStorageSmall *propStorage = (SHArrayStorageSmall *)_sh_cp_decode_non_null(shr, propStoragePtr);
+    propStorage->storage[propIndex - HERMESVM_DIRECT_PROPERTY_SLOTS] = *value;
   }
+}
+${code}`
+    } else {
+      throw new Error(`Unknown patch ${patch}`)
+    }
+  }
+  writeFileSync(unit, code)
   const object = join(directory, 'reconciler.o')
   run('cc', [unit, '-c', '-O2', ...includes, '-DNDEBUG', '-fno-strict-aliasing', '-fno-strict-overflow', '-o', object])
   run('clang++', [...hostFlags, '-DNATIVE_UNIT', object, ...vmLibraries, '-o', host])
