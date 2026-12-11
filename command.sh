@@ -1,0 +1,1 @@
+cd packages/nitro-ui-cli && bun test test/widgetsPr.test.ts 2>&1 | tee "$EVIDENCE_DIR/test.log" | tail -60
