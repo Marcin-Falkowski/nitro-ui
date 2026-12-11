@@ -1,0 +1,1 @@
+set -o pipefail; mkdir -p "$EVIDENCE_DIR"; cd packages/nitro-ui-renderer && bun test test/window-size.test.tsx 2>&1 | tee "$EVIDENCE_DIR/window-size.log" | grep -vE '^\s*$' | tail -n 60
