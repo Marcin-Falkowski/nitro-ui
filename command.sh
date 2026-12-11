@@ -1,0 +1,1 @@
+cd packages/nitro-ui-renderer && bun test --isolate test/list-scroll.test.tsx 2>&1 | tee "$EVIDENCE_DIR/list-scroll.log" | tail -n 60; exit ${PIPESTATUS[0]}
