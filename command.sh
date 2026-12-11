@@ -1,0 +1,1 @@
+mkdir -p "$EVIDENCE_DIR"; python3 -I review-tools/check_mmkv_product.py /tmp/mmkv-src/MMKV "$EVIDENCE_DIR"; s=$?; (cd packages/nitro-mmkv && timeout 600 swift package resolve > "$EVIDENCE_DIR/resolve.log" 2>&1; echo "nitro-mmkv swift package resolve exit=$?"; tail -5 "$EVIDENCE_DIR/resolve.log"); exit $s

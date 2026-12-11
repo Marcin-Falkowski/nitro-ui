@@ -1,0 +1,1 @@
+mkdir -p /tmp/mmkv-src && (git clone -q --depth 1 --branch v2.4.2 https://github.com/Tencent/MMKV.git /tmp/mmkv-src/MMKV || git clone -q --depth 1 --branch 2.4.2 https://github.com/Tencent/MMKV.git /tmp/mmkv-src/MMKV)
