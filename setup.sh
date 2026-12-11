@@ -1,0 +1,1 @@
+xcodebuild -version | head -n 2; xcrun swiftc --version 2>&1 | head -n 1; uname -m
