@@ -1,0 +1,1 @@
+cd apps/example && (bunx tsc --noEmit > "$EVIDENCE_DIR/tsc-example.log" 2>&1; echo tsc_example_exit=$?); grep -n 'ScrollCommandsScreen\|App.tsx' "$EVIDENCE_DIR/tsc-example.log" | head -40; echo '--- total error lines:'; grep -c 'error' "$EVIDENCE_DIR/tsc-example.log"; head -30 "$EVIDENCE_DIR/tsc-example.log"
