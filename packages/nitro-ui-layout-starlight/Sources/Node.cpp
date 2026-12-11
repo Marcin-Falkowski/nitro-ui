@@ -45,9 +45,6 @@ FloatSize measureView(void* context, const sl::Constraints& constraints, bool) {
   return {size.width, size.height};
 }
 
-// Starlight rounds each edge to the pixel grid on its own. A view that starts on a half pixel can lose
-// a pixel of its solved size to float error, and text then wraps its last glyph onto a line it can't show.
-// Keep measured views at least as large as their solved size, rounded up to the next pixel.
 float atLeastSolved(float rounded, float solved, float pixelsPerPoint) {
   constexpr float tolerance = 0.01f;
   const float solvedPixels = solved * pixelsPerPoint - tolerance;
