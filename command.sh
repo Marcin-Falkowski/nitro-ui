@@ -1,0 +1,1 @@
+set -o pipefail; E=${EVIDENCE_DIR:-/tmp/evidence}; mkdir -p "$E"; cd packages/nitro-ui-renderer && (grep -q '__DEV__' test/window-size.test.tsx || true) && bun test --isolate --preload ./test/setup.ts test/window-size.test.tsx 2>&1 | tee "$E/window-size.txt" | tail -n 60; rc=$?; echo "window-size exit=$rc"; bun test --isolate 2>&1 | tail -n 15 | tee "$E/full-suite.txt"; exit $rc
