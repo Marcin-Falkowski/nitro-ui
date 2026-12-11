@@ -39,16 +39,25 @@ const messageRenderers: ListRenderers<MessageTypes> = {
   ),
 }
 
+const pressedBackground = 'rgba(30, 110, 255, 0.6)'
+const idleBackground = 'rgba(120, 120, 128, 0.16)'
+
+/** Flashes when tapped, so a screen recording shows which button was used. */
 function Button({ title, onPress }: { title: string; onPress: () => void }) {
+  const [pressed, setPressed] = useState(false)
   const gestures = useMemo(() => {
     const gesture = new TapGestureRecognizer()
-    gesture.onTap = onPress
+    gesture.onTap = () => {
+      setPressed(true)
+      setTimeout(() => setPressed(false), 600)
+      onPress()
+    }
     return [gesture]
   }, [onPress])
   return (
     <Text
       layout={{ paddingHorizontal: 10, paddingVertical: 8 }}
-      style={{ background: 'rgba(120, 120, 128, 0.16)', cornerRadius: 6 }}
+      style={{ background: pressed ? pressedBackground : idleBackground, cornerRadius: 6 }}
       gestureRecognizers={gestures}
     >
       {title}
@@ -69,15 +78,18 @@ export function ListScrollToNewItemScreen() {
     return source
   })
   const [animatedScroll, setAnimatedScroll] = useState(true)
-  const [result, setResult] = useState('Tap a button to append a message and scroll to it.')
-  const commandTime = useRef<number | undefined>(undefined)
+  const [results, setResults] = useState<readonly string[]>([])
+  const command = useRef<{ label: string; time: number } | undefined>(undefined)
+  const commandCount = useRef(0)
 
   const onScroll = useCallback((_event: ScrollEvent) => {
-    const start = commandTime.current
-    if (start === undefined) return
-    commandTime.current = undefined
-    const elapsed = performance.now() - start
-    setResult(`The list started scrolling ${elapsed.toFixed(0)} ms after scrollToItem.`)
+    const pending = command.current
+    if (pending === undefined) return
+    command.current = undefined
+    const elapsed = performance.now() - pending.time
+    const result = `${pending.label}: ${elapsed.toFixed(0)} ms`
+    // Keep the last few results on screen so a recording can be compared without pausing.
+    setResults(previous => [...previous, result].slice(-4))
   }, [])
 
   const appendAndScroll = useCallback((animatedInsert: boolean) => {
@@ -88,8 +100,10 @@ export function ListScrollToNewItemScreen() {
       const items = Array.from({ length: dataSource.itemCount }, (_, index) => dataSource.getItem(index))
       dataSource.replaceData([...items, item], false)
     }
-    commandTime.current = performance.now()
-    setResult('Waiting for the list to scroll.')
+    commandCount.current += 1
+    const insertLabel = animatedInsert ? 'animated insert' : 'plain insert'
+    const scrollLabel = animatedScroll ? 'animated scroll' : 'immediate scroll'
+    command.current = { label: `${commandCount.current}. ${insertLabel}, ${scrollLabel}`, time: performance.now() }
     listRef.current?.scrollToItem({ type: 'message', key: item.key, alignment: 1, animated: animatedScroll })
   }, [dataSource, animatedScroll])
   const appendAnimated = useCallback(() => appendAndScroll(true), [appendAndScroll])
@@ -110,7 +124,10 @@ export function ListScrollToNewItemScreen() {
           <Button title={animatedScroll ? 'Scroll: animated' : 'Scroll: immediate'} onPress={toggleAnimatedScroll} />
           <Button title="Jump to first" onPress={scrollToFirst} />
         </View>
-        <Text fontSize={14}>{result}</Text>
+        <View layout={{ height: 100, overflow: 'hidden' }}>
+          <Text fontSize={13}>Time from scrollToItem until the list starts scrolling:</Text>
+          {results.map((result) => <Text key={result} fontSize={13} numberOfLines={1}>{result}</Text>)}
+        </View>
       </View>
       <List
         ref={listRef}
