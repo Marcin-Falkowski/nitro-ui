@@ -126,15 +126,24 @@ async function expectedHapticFeedback(rounds: number) {
 
 let hapticsBefore: Set<string> | undefined
 
+/**
+ * The vibrator service records a vibration when it ends, and a newer one ends the one playing, so the history keeps
+ * neither the call order nor the last calls until they finish. Compares sorted constants until every call is there.
+ */
 async function verifyHaptics(rounds: number) {
   if (hapticsBefore === undefined) throw new Error('Missing the vibration history from before the haptics scenario')
   const before = hapticsBefore
-  const added = (await hapticFeedbackHistory()).filter((line) => !before.has(line))
-  const played = added.map((line) => Number(/performHapticFeedback\(constant=(\d+)\)/.exec(line)?.[1]))
-  const expected = await expectedHapticFeedback(rounds)
-  if (played.join(',') !== expected.join(',')) {
-    throw new Error(`Expected the vibrator to record haptic feedback ${expected.join(',')}, it recorded ${played.join(',')}`)
+  const expected = (await expectedHapticFeedback(rounds)).sort((a, b) => a - b).join(',')
+  let played = ''
+  const deadline = performance.now() + 8_000
+  while (performance.now() < deadline) {
+    const added = (await hapticFeedbackHistory()).filter((line) => !before.has(line))
+    const constants = added.map((line) => Number(/performHapticFeedback\(constant=(\d+)\)/.exec(line)?.[1]))
+    played = constants.sort((a, b) => a - b).join(',')
+    if (played === expected) return
+    await Bun.sleep(16)
   }
+  throw new Error(`Expected the vibrator to record haptic feedback ${expected}, it recorded ${played}`)
 }
 
 async function snapshotAtOrAfter(timestamp: number) {
