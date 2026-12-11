@@ -67,6 +67,7 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
     height: Int,
     parameters: BackdropParameters,
     maximumLayerSize: Int,
+    targets: List<BlurTarget>? = null,
   ): Result {
     val downscale = backdropDownscale(parameters.maximumRadius)
     val startSigma = backdropSigma(parameters.start, downscale)
@@ -84,6 +85,8 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
     var vertical: LayerAxis?
     // Android 8 reads texels that nothing drew past a layer's top and right edges. There the capture reaches past the
     // source's edges by the blur's reach and fills that margin itself, see [CaptureLayer].
+    // TODO: Remove the margins once minSdk is 28. Android 8 rounds layer textures up to 64 pixels (computeIdealDimension):
+    // https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-8.1.0_r1/libs/hwui/renderstate/OffscreenBufferPool.cpp
     val margins = Build.VERSION.SDK_INT < 28
     while (true) {
       plan = LayerPlan.create(startSigma, endSigma, scale)
@@ -107,7 +110,8 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
       chain = current
       changed = true
     }
-    if (current.place(source, areaX, areaY, areaY + sourceBounds.top, areaX + sourceBounds.right, horizontal, vertical, width, height, parameters.axis, startSigma, endSigma)) changed = true
+    if (current.place(source, areaX, areaY, areaY + sourceBounds.top, areaX + sourceBounds.right, horizontal, vertical, width, height, parameters.axis, startSigma, endSigma, targets == null)) changed = true
+    if (targets != null) current.placeTargets(targets, areaX, areaY, horizontal, vertical)
 
     // Before Android 12, HWUI damages a layer only the first time it meets a changed node in a frame, and the
     // window meets the source first. Re-recording the capture, a single drawRenderNode op, damages the chain.
@@ -126,6 +130,8 @@ internal class LayerBackdropRenderer(private val host: ViewGroup) {
       current.redrawMagnified()
       // Android 8 does not bring the overlay's display lists up to date when they change. Re-recording the
       // blur view draws the chain through drawChild, which does.
+      // TODO: Remove once minSdk is 28. Android 8 does not sync the display lists of an overlay's views on their own:
+      // https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-8.1.0_r1/core/java/android/view/ViewOverlay.java
       if (Build.VERSION.SDK_INT < 28) changed = true
       // Before Android 12 only the first blur view that meets a shared chain in a frame is damaged. All of them
       // re-record, so that the others' areas are drawn again too.
@@ -362,9 +368,11 @@ private class LayerChain(
     axis: BlurAxis,
     startSigma: Float,
     endSigma: Float,
+    gradientMasks: Boolean = true,
   ): Boolean {
     // Android 8 brings the overlay's display lists up to date only when the blur view draws again, so a capture that
     // moved with the blur view would keep its old origin.
+    // TODO: Remove the API check below once minSdk is 28, for the overlay defect described in update().
     val captureMoved = capture.update(
       source,
       areaX + horizontal.origin,
@@ -384,7 +392,7 @@ private class LayerChain(
     topY = nextY
     top.scaleX = scaleX
     top.scaleY = scaleY
-    if (masks.isNotEmpty()) {
+    if (masks.isNotEmpty() && gradientMasks) {
       val alongY = axis == BlurAxis.VERTICAL
       val axis = if (alongY) vertical else horizontal
       val extent = if (alongY) height else width
@@ -399,6 +407,48 @@ private class LayerChain(
       }
     }
     return changed
+  }
+
+  /**
+   * Gives each mask the shapes of `targets`: the alpha that each target's own sigma, or sigma gradient, sets for that
+   * level, over the target's area. The levels of the chain then show every target at its own strength.
+   */
+  fun placeTargets(targets: List<BlurTarget>, areaX: Float, areaY: Float, horizontal: LayerAxis, vertical: LayerAxis) {
+    val originX = areaX + horizontal.origin + origin * horizontal.texel
+    val originY = areaY + vertical.origin + origin * vertical.texel
+    for (mask in masks) {
+      val texelX = mask.texel * horizontal.texel
+      val texelY = mask.texel * vertical.texel
+      val shapes = mask.layer.maskShapes(targets.size)
+      for ((index, target) in targets.withIndex()) {
+        // Three texels around the area, or on a side that faces another target half the way to it, so that the
+        // magnification of the coarser levels at the area's edge reads this target's alpha and not a neighbor's, nor the
+        // full alpha that the layer keeps outside every shape.
+        val shape = shapes[index]
+        shape.rect.set(
+          (target.area.left - min(MASK_REACH * texelX, target.margins.left) - originX) / texelX,
+          (target.area.top - min(MASK_REACH * texelY, target.margins.top) - originY) / texelY,
+          (target.area.right + min(MASK_REACH * texelX, target.margins.right) - originX) / texelX,
+          (target.area.bottom + min(MASK_REACH * texelY, target.margins.bottom) - originY) / texelY,
+        )
+        if (target.startSigma == target.endSigma) {
+          shape.setAlpha(((target.startSigma - mask.from) / max(mask.to - mask.from, 0.01f)).coerceIn(0f, 1f))
+        } else {
+          // Texel coordinate in the masked layer where the target's sigma equals `value`.
+          val alongY = target.axis == BlurAxis.VERTICAL
+          val start = if (alongY) target.area.top else target.area.left
+          val extent = if (alongY) target.area.height() else target.area.width()
+          val gridOrigin = if (alongY) originY else originX
+          val texel = if (alongY) texelY else texelX
+          fun position(value: Float) = (start + extent * (value - target.startSigma) / (target.endSigma - target.startSigma) - gridOrigin) / texel
+          val first = position(mask.from)
+          var second = position(mask.to)
+          if (abs(second - first) < 0.01f) second = first + 0.01f
+          shape.setGradient(alongY, first, second)
+        }
+      }
+      mask.layer.setMaskShapes(targets.size)
+    }
   }
 
   companion object {
@@ -583,6 +633,8 @@ private const val HALF = 0.49f
  * down and right at its inverse. Both scale around the layer's origin. The chain undoes what is left where it
  * draws its last layer, so that a large chain stays registered with the content.
  */
+// TODO: Draw at exactly 1 once minSdk is 28. Android 8 samples a translated layer with GL_NEAREST
+// (setModelViewOffsetRectSnap): https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-8.1.0_r1/libs/hwui/GlopBuilder.cpp
 private const val UNIT = 1f + 1f / 8192f
 
 /**
@@ -631,6 +683,7 @@ private abstract class ChainLayer(context: Context, val fixedWidth: Int, val fix
   /** Multiplies this layer's alpha by a gradient from 0 at `start` to 1 at `end`, in texels along one axis. */
   fun setMask(vertical: Boolean, start: Float, end: Float) {
     if (mask != null && maskVertical == vertical && maskStart == start && maskEnd == end) return
+    shapeCount = -1
     maskVertical = vertical
     maskStart = start
     maskEnd = end
@@ -652,14 +705,39 @@ private abstract class ChainLayer(context: Context, val fixedWidth: Int, val fix
    * leaves the last column and row out, and the next layer reads them as transparent. Drawing an opaque rectangle
    * with DST_IN over them changes no pixel but covers them.
    */
+  // TODO: Remove once minSdk is 28. Android 8 composites a layer over the whole pixels of its dirty area (dirty):
+  // https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-8.1.0_r1/libs/hwui/renderstate/OffscreenBufferPool.cpp
   protected fun coverLastTexels(canvas: Canvas) {
     if (Build.VERSION.SDK_INT >= 28) return
     canvas.drawRect(fixedWidth - 1f, 0f, fixedWidth.toFloat(), fixedHeight.toFloat(), keepPaint)
     canvas.drawRect(0f, fixedHeight - 1f, fixedWidth.toFloat(), fixedHeight.toFloat(), keepPaint)
   }
 
+  private val shapes = ArrayList<MaskShape>()
+  private var shapeCount = -1
+  private val shownShapes = ArrayList<MaskShape>()
+
+  /** At least `count` shapes to fill in for [setMaskShapes]. */
+  fun maskShapes(count: Int): List<MaskShape> {
+    while (shapes.size < count) shapes += MaskShape()
+    return shapes
+  }
+
+  /** Masks this layer with the first `count` shapes from [maskShapes], each over its own area only. */
+  fun setMaskShapes(count: Int) {
+    var same = count == shapeCount
+    if (same) for (index in 0 until count) if (!shapes[index].sameAs(shownShapes[index])) same = false
+    if (same) return
+    while (shownShapes.size < count) shownShapes += MaskShape()
+    for (index in 0 until count) shownShapes[index].copyFrom(shapes[index])
+    shapeCount = count
+    mask = null
+    invalidate()
+  }
+
   protected fun drawMask(canvas: Canvas) {
     mask?.let { canvas.drawRect(0f, 0f, fixedWidth.toFloat(), fixedHeight.toFloat(), it) }
+    for (index in 0 until shapeCount) shownShapes[index].draw(canvas)
   }
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -721,6 +799,7 @@ private class CaptureLayer(context: Context, width: Int, height: Int) : ChainLay
     canvas.scale(scaleX, scaleY)
     canvas.translate(-originX, -originY)
     drawChild(canvas, source, drawingTime)
+    // TODO: Remove once minSdk is 28, with the margins for Android 8's rounded-up layer textures, see update().
     if (Build.VERSION.SDK_INT < 28) {
       val right = originX + fixedWidth / scaleX
       val bottom = originY + fixedHeight / scaleY
@@ -831,3 +910,94 @@ private class MixLayer(
     drawMask(canvas)
   }
 }
+
+/** How many of a level's texels a shared chain's mask reaches past a target's area where no other target is near. */
+private const val MASK_REACH = 3f
+
+/**
+ * An area that a shared chain shows at its own strength, in the host's coordinates: one uniform sigma, or a gradient
+ * from `startSigma` to `endSigma` along `axis`. `margins` are how far its masks may reach past each side of the area
+ * without reaching another target's.
+ */
+internal class BlurTarget {
+  val area = RectF()
+  var startSigma = 0f
+  var endSigma = 0f
+  var axis = BlurAxis.VERTICAL
+  val margins = RectF()
+}
+
+/** One target's share of a layer's mask: a constant alpha or a gradient, applied with DST_IN over `rect` only. */
+internal class MaskShape {
+  val rect = RectF()
+  private var alpha = 1f
+  private var gradient = false
+  private var vertical = true
+  private var start = 0f
+  private var end = 0f
+
+  /** Set up on the shape that draws, and kept from frame to frame: a moving target changes only its fields. */
+  private var paint: Paint? = null
+  private var shader: LinearGradient? = null
+  private var shaderVertical = true
+  private var shaderStart = Float.NaN
+  private var shaderEnd = Float.NaN
+  private val shaderMatrix = Matrix()
+
+  fun setAlpha(value: Float) {
+    gradient = false
+    alpha = value
+  }
+
+  fun setGradient(alongY: Boolean, first: Float, second: Float) {
+    gradient = true
+    vertical = alongY
+    start = first
+    end = second
+  }
+
+  fun sameAs(other: MaskShape): Boolean =
+    rect == other.rect && gradient == other.gradient && if (gradient) vertical == other.vertical && start == other.start && end == other.end else alpha == other.alpha
+
+  fun copyFrom(other: MaskShape) {
+    rect.set(other.rect)
+    alpha = other.alpha
+    gradient = other.gradient
+    vertical = other.vertical
+    start = other.start
+    end = other.end
+  }
+
+  fun draw(canvas: Canvas) {
+    val level = Math.round(alpha * 255f)
+    if (!gradient && level >= 255) return
+    val current = paint ?: Paint().also { paint = it }
+    if (gradient) {
+      var unit = shader
+      if (unit == null || shaderVertical != vertical) {
+        // From 0 to 1 along the axis, placed by the local matrix.
+        unit = LinearGradient(0f, 0f, if (vertical) 0f else 1f, if (vertical) 1f else 0f, 0x00000000, 0xff000000.toInt(), Shader.TileMode.CLAMP)
+        shader = unit
+        shaderVertical = vertical
+        shaderStart = Float.NaN
+      }
+      if (shaderStart != start || shaderEnd != end) {
+        shaderStart = start
+        shaderEnd = end
+        if (vertical) shaderMatrix.setScale(1f, end - start) else shaderMatrix.setScale(end - start, 1f)
+        if (vertical) shaderMatrix.postTranslate(0f, start) else shaderMatrix.postTranslate(start, 0f)
+        unit.setLocalMatrix(shaderMatrix)
+      }
+      current.shader = unit
+      current.color = 0xff000000.toInt()
+      current.xfermode = keepBelowAlpha
+    } else {
+      current.shader = null
+      current.color = level shl 24
+      current.xfermode = keepBelowAlpha
+    }
+    canvas.drawRect(rect, current)
+  }
+}
+
+private val keepBelowAlpha = PorterDuffXfermode(PorterDuff.Mode.DST_IN)

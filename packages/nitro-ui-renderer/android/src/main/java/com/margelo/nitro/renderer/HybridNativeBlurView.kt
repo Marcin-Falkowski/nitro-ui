@@ -62,6 +62,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
   private var effect: EffectBackdropRenderer? = null
   private var layers: LayerBackdropRenderer? = null
   private var shared: SharedBackdrop? = null
+  private var multi: MultiBackdrop? = null
   private var sharedCpu: SharedCpuBackdrop? = null
   private var cpu: CpuBackdropRenderer? = null
   /** Where this view last drew a shared output, relative to the shared area. A translation does not record it again. */
@@ -82,9 +83,25 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
 
   fun setBlur(source: BlurTargetGroup?, options: BlurRadii?) {
     if (target?.get() === source && radii == options) return
+    val previous = target?.get()
+    if (previous !== source) previous?.reportLayerKind(this, false)
     target = source?.let { WeakReference(it) }
     radii = options
-    release()
+    // New radii over the same source keep the shared chain of several radii; the next update moves this view to the
+    // chains and CPU blurs of its new radius. No blur at all, or a radius of 0, stops the updates, so it leaves them now.
+    val blurs = options != null && (options.startRadius > 0.0 || options.endRadius > 0.0)
+    if (previous !== source || !blurs) release()
+    // Report the chain this view will likely need now, so that the first frame decides with every view. Its first
+    // update corrects it, and the source leaves out views that cannot take the layer path in that frame.
+    if (source != null && options != null && blurs) {
+      val density = (tag as ViewState).density
+      val start = (options.startRadius * density).coerceIn(0.0, MAXIMUM_RADIUS).toFloat()
+      val end = (options.endRadius * density).coerceIn(0.0, MAXIMUM_RADIUS).toFloat()
+      val layers = !AndroidHost.disableLayerBlur && (Build.VERSION.SDK_INT < 31 || Build.VERSION.SDK_INT < 33 && start != end)
+      source.reportLayerKind(this, layers, start, start != end, max(start, end))
+    } else {
+      source?.reportLayerKind(this, false)
+    }
     updateObserver()
     invalidate()
   }
@@ -96,6 +113,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
 
   override fun onDetachedFromWindow() {
     stopObserving()
+    target?.get()?.reportLayerKind(this, false)
     release()
     super.onDetachedFromWindow()
   }
@@ -109,6 +127,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
     val options = parameters()
     val source = if (options != null) findSource() else null
     if (source == null || options == null || !isShown) {
+      target?.get()?.reportLayerKind(this, false)
       if (release()) invalidate()
       return
     }
@@ -120,7 +139,27 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
       AndroidHost.disableLayerBlur || scaleX != 1f || scaleY != 1f || rotation != 0f || rotationX != 0f || rotationY != 0f -> BackdropPath.CPU
       else -> BackdropPath.LAYERS
     }
-    if (next == BackdropPath.LAYERS && options.isUniform) {
+    // Views that need more chains than the source keeps apart share one chain for all their radii instead.
+    source.reportLayerKind(this, next == BackdropPath.LAYERS, options.start, !options.isUniform, options.maximumRadius)
+    val many = next == BackdropPath.LAYERS && source.sharesLayerChain(this)
+    if (!many && leaveMulti()) invalidate()
+    if (many) {
+      if (leaveShared()) invalidate()
+      if (layers?.release() == true) invalidate()
+      val backdrop = source.multiBackdrop(parent as ViewGroup)
+      if (multi !== backdrop) {
+        leaveMulti()
+        multi = backdrop
+        invalidate()
+      }
+      backdrop.join(this, options)
+      if (!backdrop.update(source, maximumLayerSize)) {
+        next = BackdropPath.CPU
+        tooLarge = true
+      } else if (backdrop.offsetX(this) != drawnX || backdrop.offsetY(this) != drawnY) {
+        invalidate()
+      }
+    } else if (next == BackdropPath.LAYERS && options.isUniform) {
       // Uniform blur views over the same source with the same radius share one chain. findSource checked that
       // this view and the source have the same parent.
       val backdrop = source.sharedBackdrop(options.start, parent as ViewGroup)
@@ -149,6 +188,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
       }
     }
     if (next != BackdropPath.LAYERS && !tooLarge && leaveShared()) invalidate()
+    if (next != BackdropPath.LAYERS && !tooLarge && leaveMulti()) invalidate()
     // Uniform views whose own transform is a translation share one CPU blur. Others keep their own.
     val shareCpu = next == BackdropPath.CPU && options.isUniform && scaleX == 1f && scaleY == 1f && rotation == 0f &&
       rotationX == 0f && rotationY == 0f
@@ -200,7 +240,12 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
           BackdropPath.EFFECT -> if (Build.VERSION.SDK_INT >= 31) effect?.draw(canvas, source, options)
           BackdropPath.LAYERS -> {
             val backdrop = shared
-            if (backdrop != null) {
+            val many = multi
+            if (many != null) {
+              drawnX = many.offsetX(this)
+              drawnY = many.offsetY(this)
+              many.draw(canvas, this) { drawChild(canvas, it, drawingTime) }
+            } else if (backdrop != null) {
               drawnX = backdrop.offsetX(this)
               drawnY = backdrop.offsetY(this)
               backdrop.draw(canvas, this) { drawChild(canvas, it, drawingTime) }
@@ -234,6 +279,14 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
     return true
   }
 
+  /** Leaves the chain shared by views of several radii. Returns whether this view was drawing it. */
+  private fun leaveMulti(): Boolean {
+    val backdrop = multi ?: return false
+    multi = null
+    backdrop.leave(this)
+    return true
+  }
+
   /** Leaves the shared CPU blur. Returns whether this view was drawing it. */
   private fun leaveSharedCpu(): Boolean {
     val backdrop = sharedCpu ?: return false
@@ -244,7 +297,7 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
 
   /** Releases every renderer. Returns whether anything had been drawn. */
   private fun release(): Boolean {
-    val leftChain = leaveShared() or leaveSharedCpu()
+    val leftChain = leaveShared() or leaveSharedCpu() or leaveMulti()
     val layered = layers?.release() == true || leftChain
     val computed = cpu?.clear() == true
     val effected = Build.VERSION.SDK_INT >= 31 && effect?.updateSource(null, this) == true
@@ -257,8 +310,8 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
     val options = radii ?: return null
     if (width <= 0 || height <= 0) return null
     val density = (tag as ViewState).density
-    val start = (options.startRadius * density).coerceIn(0.0, 150.0).toFloat()
-    val end = (options.endRadius * density).coerceIn(0.0, 150.0).toFloat()
+    val start = (options.startRadius * density).coerceIn(0.0, MAXIMUM_RADIUS).toFloat()
+    val end = (options.endRadius * density).coerceIn(0.0, MAXIMUM_RADIUS).toFloat()
     if (start == 0f && end == 0f) return null
     // The axis only matters for a progressive blur. One value for uniform blur keeps views that share a radius on one
     // chain and one CPU bitmap.
@@ -326,6 +379,9 @@ private class BlurGroup(context: Context) : NitroViewGroup(context) {
      * the minimum that OpenGL ES 3.0 guarantees.
      */
     private var maximumLayerSize = 2048
+
+    /** The largest radius in pixels. */
+    const val MAXIMUM_RADIUS = 150.0
   }
 }
 
