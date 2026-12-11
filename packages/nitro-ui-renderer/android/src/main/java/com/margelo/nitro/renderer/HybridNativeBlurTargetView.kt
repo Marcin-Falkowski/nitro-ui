@@ -333,12 +333,45 @@ internal class BlurTargetGroup(context: Context) : NitroViewGroup(context) {
     val current = sharedCpuBackdrops[radius]
     if (current != null && current.host === parent) return current
     current?.release()
+    sharedCpuVersion++
     return SharedCpuBackdrop(this, radius, parent).also { sharedCpuBackdrops[radius] = it }
   }
+
+  /** Changes whenever a CPU blur over this view, or one of its members, joins or leaves. See [SharedCpuCapture.update]. */
+  internal var sharedCpuVersion = 0
 
   /** Called by a shared CPU blur that lost its last member. */
   internal fun forgetSharedCpuBackdrop(radius: Float, backdrop: SharedCpuBackdrop) {
     if (sharedCpuBackdrops[radius] === backdrop) sharedCpuBackdrops.remove(radius)
+    sharedCpuVersion++
+    // A single group does not share the capture.
+    if (sharedCpuBackdrops.size < 2) releaseSharedCpuCapture()
+  }
+
+  /**
+   * Drops the shared capture's bitmaps while no two groups share it: in a later frame while a group is left, which may
+   * have blurred from it in this one, and now when none is.
+   */
+  internal fun releaseSharedCpuCapture() {
+    val capture = sharedCapture ?: return
+    if (sharedCpuBackdrops.isEmpty()) {
+      capture.drop()
+      sharedCapture = null
+    } else {
+      capture.release()
+    }
+  }
+
+  /** The CPU blurs of every radius over this view, for [SharedCpuCapture]. */
+  internal val sharedCpuGroups: Collection<SharedCpuBackdrop> get() = sharedCpuBackdrops.values
+
+  private var sharedCapture: SharedCpuCapture? = null
+
+  /** The one software capture that the shared CPU blurs of all radii in `parent` blur from. */
+  internal fun sharedCpuCapture(parent: ViewGroup): SharedCpuCapture {
+    val current = sharedCapture
+    if (current != null && current.host === parent) return current
+    return SharedCpuCapture(parent).also { sharedCapture = it }
   }
 
   companion object {

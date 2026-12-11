@@ -145,15 +145,16 @@ namespace {
 } // namespace
 
 void BackdropBoxBlur::filter(alias_ref<jclass>, alias_ref<JBitmap> input, alias_ref<JBitmap> output, alias_ref<JArrayFloat> sigmas,
-                             jboolean vertical, jint left, jint top, jint right, jint bottom, jint sides) {
+                             jboolean vertical, jint inputX, jint inputY, jint width, jint height, jint left, jint top, jint right,
+                             jint bottom, jint sides) {
   auto env = Environment::current();
   BitmapPixels source(env, input.get());
   BitmapPixels target(env, output.get());
-  const auto width = static_cast<int>(source.info.width);
-  const auto height = static_cast<int>(source.info.height);
+  // The blur covers width x height pixels, read from the input at (inputX, inputY) and written to the output's top left.
   const auto gradient = vertical ? height : width;
-  if (width <= 0 || height <= 0 || target.info.width != source.info.width || target.info.height != source.info.height ||
-      sigmas->size() != static_cast<size_t>(gradient)) {
+  if (width <= 0 || height <= 0 || width > static_cast<int>(target.info.width) || height > static_cast<int>(target.info.height) ||
+      inputX < 0 || inputY < 0 || inputX + width > static_cast<int>(source.info.width) ||
+      inputY + height > static_cast<int>(source.info.height) || sigmas->size() < static_cast<size_t>(gradient)) {
     throw std::invalid_argument("Invalid backdrop blur dimensions.");
   }
   // Reuse scratch space across blur views on the UI thread.
@@ -174,7 +175,7 @@ void BackdropBoxBlur::filter(alias_ref<jclass>, alias_ref<JBitmap> input, alias_
 
   // The bitmaps hold premultiplied RGBA, so no conversion is needed beyond the extra fractional bits.
   for (int y = 0; y < height; ++y) {
-    const auto* row = reinterpret_cast<const Bytes*>(static_cast<const uint8_t*>(source.data) + static_cast<size_t>(y) * source.info.stride);
+    const auto* row = reinterpret_cast<const Bytes*>(static_cast<const uint8_t*>(source.data) + static_cast<size_t>(y + inputY) * source.info.stride) + inputX;
     auto* pixels = image.data() + static_cast<size_t>(y) * width;
     for (int x = 0; x < width; ++x) pixels[x] = __builtin_convertvector(row[x], Channels) << 8;
   }

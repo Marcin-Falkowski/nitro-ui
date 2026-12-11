@@ -10,7 +10,7 @@ public:
 
 private:
   static void filter(facebook::jni::alias_ref<jclass>, facebook::jni::alias_ref<JBitmap> input, facebook::jni::alias_ref<JBitmap> output,
-                     facebook::jni::alias_ref<facebook::jni::JArrayFloat> sigmas, jboolean vertical, jint left, jint top, jint right,
-                     jint bottom, jint sides);
+                     facebook::jni::alias_ref<facebook::jni::JArrayFloat> sigmas, jboolean vertical, jint inputX, jint inputY, jint width, jint height, jint left,
+                     jint top, jint right, jint bottom, jint sides);
 };
 } // namespace margelo::nitro::renderer
