@@ -3,7 +3,7 @@ title: Haptics
 description: Play the system's impact, notification, and selection feedback.
 ---
 
-`Haptics` plays the feedback people feel when they press a button, finish a task, or scroll a picker. The names match `expo-haptics`, so existing calls port with an import change.
+`Haptics` plays the feedback people feel when they press a button, finish a task, or scroll a picker. It covers the same three kinds of feedback as `expo-haptics`, but the calls are synchronous and take strings: `Haptics.impact('light')` instead of `impactAsync(ImpactFeedbackStyle.Light)`.
 
 ```tsx
 import { useMemo } from 'react'

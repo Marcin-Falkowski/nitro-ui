@@ -9,38 +9,49 @@ import {
 } from 'nitro-ui-renderer'
 import { Text } from './Text'
 
+interface HapticAction {
+  text: string
+  play: () => void
+}
+
 const impactStyles: HapticImpactStyle[] = ['light', 'medium', 'heavy', 'soft', 'rigid']
 const notificationTypes: HapticNotificationType[] = ['success', 'warning', 'error']
+
+const impactActions: HapticAction[] = impactStyles.map((style) => ({
+  text: `impact('${style}')`,
+  play: () => Haptics.impact(style),
+}))
+const notificationActions: HapticAction[] = notificationTypes.map((type) => ({
+  text: `notification('${type}')`,
+  play: () => Haptics.notification(type),
+}))
+const selectionAction: HapticAction = { text: 'selection()', play: () => Haptics.selection() }
 
 export function HapticsScreen() {
   return (
     <ScrollView>
       <ScrollViewContent layout={{ padding: 24 }}>
         <Text fontSize={13} color="gray" numberOfLines={1} iosRenderer="core-text">IMPACT</Text>
-        {impactStyles.map((style) => (
-          <Action key={style} text={`impact('${style}')`} onTap={() => Haptics.impact(style)} />
-        ))}
+        {impactActions.map((action) => <Action key={action.text} action={action} />)}
         <Text fontSize={13} color="gray" numberOfLines={1} iosRenderer="core-text" layout={{ marginTop: 28 }}>NOTIFICATION</Text>
-        {notificationTypes.map((type) => (
-          <Action key={type} text={`notification('${type}')`} onTap={() => Haptics.notification(type)} />
-        ))}
+        {notificationActions.map((action) => <Action key={action.text} action={action} />)}
         <Text fontSize={13} color="gray" numberOfLines={1} iosRenderer="core-text" layout={{ marginTop: 28 }}>SELECTION</Text>
-        <Action text="selection()" onTap={() => Haptics.selection()} />
+        <Action action={selectionAction} />
       </ScrollViewContent>
     </ScrollView>
   )
 }
 
-function Action({ text, onTap }: { text: string; onTap: () => void }) {
+function Action({ action }: { action: HapticAction }) {
   const gesture = useMemo(() => {
     const recognizer = new TapGestureRecognizer()
-    recognizer.onTap = onTap
+    recognizer.onTap = action.play
     return recognizer
-  }, [onTap])
+  }, [action])
 
   return (
     <Text fontSize={17} numberOfLines={1} iosRenderer="core-text" layout={{ paddingVertical: 10 }} gestureRecognizers={[gesture]}>
-      {text}
+      {action.text}
     </Text>
   )
 }

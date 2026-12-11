@@ -33,8 +33,13 @@ class HybridHaptics : HybridHapticsSpec() {
     }
 
     override fun selection() {
-      val isSegmentTickAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-      perform(if (isSegmentTickAvailable) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+      perform(
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+          HapticFeedbackConstants.SEGMENT_TICK
+        } else {
+          HapticFeedbackConstants.CLOCK_TICK
+        }
+      )
     }
 
     private fun perform(feedback: Int) {
