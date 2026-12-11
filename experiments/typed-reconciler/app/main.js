@@ -127,9 +127,11 @@ function time(name, rounds, run) {
   for (let i = 0; i < rounds / 10; i++) run(i)
   ops = 0
   const before = gcStats === null ? null : gcStats()
+  const processStart = processCpuTime()
   const start = threadCpuTime()
   for (let i = 0; i < rounds; i++) run(i)
   const elapsed = Math.round(threadCpuTime() - start)
+  const processElapsed = processCpuTime() - processStart
   print(name + '\t' + elapsed + '\t' + ops)
   if (before !== null) {
     const after = gcStats()
@@ -137,7 +139,7 @@ function time(name, rounds, run) {
     print('  gc\t' + name + '\tallocated KB/round ' + per('hermes_totalAllocatedBytes', 1024) +
       '\tyoung collections/round ' + per('hermes_yg_numCollections') + '\tfull collections/round ' + per('hermes_full_numCollections') +
       '\tyoung gc ms/round ' + per('hermes_yg_gcCPUTime') + '\tfull gc ms/round ' + per('hermes_full_gcCPUTime') +
-      '\theap MB ' + (after.hermes_heapSize / 1048576).toFixed(0) + '\tcpu ms/round ' + (elapsed / rounds).toFixed(2))
+      '\theap MB ' + (after.hermes_heapSize / 1048576).toFixed(0) + '\tcpu ms/round ' + (elapsed / rounds).toFixed(2) + '\tprocess cpu ms/round ' + (processElapsed / rounds).toFixed(2))
   }
 }
 

@@ -1,7 +1,8 @@
 // Minimal host: one Hermes runtime configured like packages/nitro-ui-runtime, the native units
 // first (as the runtime loads its static framework), then each .hbc file in order.
 //
-//   host [--global=NAME=value]... [--gc-occupancy=0.5] [--gc-init-heap-mb=32] [file.hbc]...
+//   host [--global=NAME=value]... [--gc-occupancy=0.5] [--gc-init-heap-mb=32] [--gc-alloc-in-young=1]
+//        [--gc-revert-at-tti=0] [file.hbc]...
 #include <hermes/hermes.h>
 #include <jsi/instrumentation.h>
 #include <jsi/jsi.h>
@@ -32,6 +33,10 @@ int main(int argc, char **argv) {
   for (int i = 1; i < argc; i++) {
     if (option(argv[i], "gc-occupancy", value)) gc.withOccupancyTarget(std::stod(value));
     if (option(argv[i], "gc-init-heap-mb", value)) gc.withInitHeapSize(std::stoul(value) << 20);
+    // With 0, a full young generation is handed to the old generation as it is instead of being collected,
+    // until the first old generation collection, or HermesInternal.ttiReached() with --gc-revert-at-tti=1.
+    if (option(argv[i], "gc-alloc-in-young", value)) gc.withAllocInYoung(value != "0");
+    if (option(argv[i], "gc-revert-at-tti", value)) gc.withRevertToYGAtTTI(value != "0");
   }
   auto config = ::hermes::vm::RuntimeConfig::Builder()
                     .withGCConfig(gc.build())
@@ -69,6 +74,15 @@ int main(int argc, char **argv) {
         return jsi::Value(now.tv_sec * 1e3 + now.tv_nsec / 1e6);
       });
   runtime->global().setProperty(*runtime, "threadCpuTime", threadCpuTime);
+  // CPU time of the whole process in ms: the JavaScript thread plus the garbage collector's thread.
+  auto processCpuTime = jsi::Function::createFromHostFunction(
+      *runtime, jsi::PropNameID::forAscii(*runtime, "processCpuTime"), 0,
+      [](jsi::Runtime &, const jsi::Value &, const jsi::Value *, size_t) {
+        timespec now;
+        clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &now);
+        return jsi::Value(now.tv_sec * 1e3 + now.tv_nsec / 1e6);
+      });
+  runtime->global().setProperty(*runtime, "processCpuTime", processCpuTime);
   for (int i = 1; i < argc; i++) {
     std::string arg = argv[i];
     if (!option(arg, "global", value)) continue;

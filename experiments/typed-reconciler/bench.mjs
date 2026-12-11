@@ -11,6 +11,10 @@
 //   untyped, typed                     the reconciler compiled by shermes to C, without or with types
 //   bytecode-untyped, bytecode-typed   the reconciler compiled by hermesc instead
 //   +patched                           compile and link against the patched Hermes (HERMES_PATCHED_BUILD)
+//   +vm=NAME                           the same with another Hermes build: HERMES_<NAME>_BUILD, or
+//                                      HERMES_ANDROID_<NAME>_BUILD on a device, headers from HERMES_<NAME>_SRC
+//                                      (default: the patched source)
+//   +--option=value                    pass an option to the host, for example +--gc-occupancy=0.75
 //   +native-app                        compile the app with shermes as well, instead of to bytecode
 //   +plain-exports                     export the reconciler's functions as plain properties instead of getters
 import { execFileSync } from 'node:child_process'
@@ -57,9 +61,10 @@ const deviceDirectory = '/data/local/tmp/typed-reconciler'
 const ndkBin = android ? join(required('ANDROID_NDK_HOME'), 'toolchains/llvm/prebuilt/darwin-x86_64/bin') : undefined
 
 /** Where the VM library and headers for a config come from: build-hermes.sh puts a patched source next to its build. */
-function hermes(isPatched) {
-  const build = required(`HERMES${android ? '_ANDROID' : ''}${isPatched ? '_PATCHED' : ''}_BUILD`)
-  return { build: build, source: isPatched ? (process.env.HERMES_PATCHED_SRC ?? join(build, 'source')) : hermesSource }
+function hermes(name) {
+  if (name === undefined) return { build: required(`HERMES${android ? '_ANDROID' : ''}_BUILD`), source: hermesSource }
+  const build = required(`HERMES${android ? '_ANDROID' : ''}_${name}_BUILD`)
+  return { build: build, source: process.env[`HERMES_${name}_SRC`] ?? process.env.HERMES_PATCHED_SRC ?? join(build, 'source') }
 }
 
 function toolchain({ build, source }) {
@@ -144,12 +149,14 @@ async function bundle(variant, typed, plainExports, directory) {
 /** Build one configuration and return the command that runs it. */
 async function prepare(variant, config) {
   const [base, ...flags] = config.split('+')
-  const unknown = flags.find((flag) => !['patched', 'native-app', 'plain-exports'].includes(flag))
+  const hostOptions = flags.filter((flag) => flag.startsWith('--'))
+  const vm = flags.find((flag) => flag === 'patched' || flag.startsWith('vm='))
+  const unknown = flags.find((flag) => !['patched', 'native-app', 'plain-exports'].includes(flag) && !flag.startsWith('vm=') && !flag.startsWith('--'))
   if (unknown !== undefined) throw new Error(`Unknown flag ${unknown} in ${config}`)
   const bytecode = base.startsWith('bytecode-')
   const typed = base.endsWith('typed') && !base.endsWith('untyped')
   const nativeApp = flags.includes('native-app')
-  const { cc, cxx, unitFlags, hostFlags, libraries } = toolchain(hermes(flags.includes('patched')))
+  const { cc, cxx, unitFlags, hostFlags, libraries } = toolchain(hermes(vm === undefined ? undefined : vm.replace('vm=', '').toUpperCase()))
   const directory = join(here, 'out', variant, config)
   mkdirSync(directory, { recursive: true })
   await bundle(variant, typed, flags.includes('plain-exports'), directory)
@@ -180,12 +187,12 @@ async function prepare(variant, config) {
   }
   const host = join(directory, 'host')
   run(cxx, [...hostFlags, ...defines, ...objects, ...libraries, '-o', host])
-  if (!android) return [host, `--global=SCALE=${scale}`, ...files]
+  if (!android) return [host, `--global=SCALE=${scale}`, ...hostOptions, ...files]
   const remote = `${deviceDirectory}/${variant}/${config.replaceAll('+', '_')}`
   run('adb', ['shell', `mkdir -p ${remote}`])
   run('adb', ['push', host, ...files, remote])
   const names = files.map((file) => file.slice(directory.length + 1))
-  return ['adb', 'shell', `cd ${remote} && taskset ${cpus} ./host --global=SCALE=${scale} ${names.join(' ')}`]
+  return ['adb', 'shell', `cd ${remote} && taskset ${cpus} ./host --global=SCALE=${scale} ${[...hostOptions, ...names].join(' ')}`]
 }
 
 function median(values) {

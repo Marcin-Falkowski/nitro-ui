@@ -65,24 +65,24 @@ Per round (one render of 1,000 items), typed or not:
   most of the collector's main thread share above. Types do not change it.
 - A fiber is 224 bytes in two heap cells (an 80 byte object with six slots, plus 144 bytes for the other 16
   fields). Fibers are about 40% of what a mount allocates.
-- Allocating fibers directly in the old generation skips the copy, but made mount 2.3x slower on the Mac:
-  old generation allocation in Hades takes a lock and goes through free lists. It would need a bump
-  allocated promotion area in Hades to pay off. The experiment is not part of the patch.
-- `new Fiber(...)` writes every field twice: `_sh_new_typed_object_with_buffer` fills all 22 slots from a
-  literal buffer with the field defaults, then the constructor stores them again. That function is 8 to 10%
-  of remount. On the Mac, half of its samples sit on one instruction that waits for memory, which is the first touch of
-  newly allocated memory and would move elsewhere rather than disappear. The other half, about 4 to 5% of
-  remount, is what a single initialization could save.
+- Allocating fibers directly in the old generation skips the copy, but made mount 2.3x slower on the Mac.
+  `2026-12-11-allocation-gc.md` shows why: every such allocation takes the collector's lock. The experiment
+  is not part of the patch.
+- `new Fiber(...)` writes every field more than once: `_sh_new_typed_object_with_buffer` fills all 22 slots
+  from a literal buffer with the field defaults, then the constructor stores them again. That function is 8
+  to 10% of remount. `0002-fill-literal-object-slots-once.patch`, added after these runs, makes the first
+  fill cheaper; see `2026-12-11-allocation-gc.md`.
 
 ## The app's bytecode and calls into the reconciler
 
 - Rolldown exports every binding of a CommonJS chunk through a getter. `reconciler.jsx(...)` in the app is
   then a property lookup Hermes cannot cache plus a call of the getter, for every element. Exporting plain
   properties (`+plain-exports`) is 5 to 8% faster in today's untyped build on every scenario that renders
-  elements, and 6 to 11% on top of the patched typed build. The real release bundle has the same shape: the example app's framework chunk exports
-  92 bindings through getters and the app reads `require_framework.View` wherever it renders a view. In the
-  real bundle most of those bindings are assigned lazily by `init_*()` wrappers, so the exports cannot be
-  assigned once at the end of the chunk as this experiment does. That needs its own change in the bundler.
+  elements, and 6 to 11% on top of the patched typed build. The real release bundle is different in the part that matters: the app
+  gets `jsx` from `require_framework.require_jsx_runtime()`, an object with plain properties, so only reads
+  such as `require_framework.View` go through a getter (74 getters at chunk level in the example app). A
+  bundler change that removes them (branch `hannojg/plain-framework-exports-bc1b4c`) takes a read from 17 ns
+  to 2 ns, but a paired run of the example app shows no measurable difference.
 - `+native-app` compiles the app with `shermes` too. It is 12 to 19% faster than bytecode on mount, remount
   and update-all, and no faster where the app's own code does not run (update-one). This is the ceiling for
   anything that makes the app's bytecode or the calls between the two units cheaper.
